@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { isReviewerOnly } from "../../middleware/permissions.js";
 import { AppError } from "../../utils/AppError.js";
-import { CompanyCategory } from "../../../generated/prisma/client.js";
+import { ApprovalStatus, CompanyCategory, PublicationStatus } from "../../../generated/prisma/client.js";
 import { sendSuccess } from "../../utils/response.js";
 import * as listingsService from "./listings.service.js";
 import { refreshListingScores } from "../scoring/scoring.service.js";
@@ -157,6 +157,9 @@ export const deleteListingHandler = async (req: Request, res: Response) => {
 
 // ─── Admin ───────────────────────────────────────────────────
 
+const APPROVAL_VALUES = new Set<unknown>(Object.values(ApprovalStatus));
+const PUBLICATION_VALUES = new Set<unknown>(Object.values(PublicationStatus));
+
 const parseAdminListingQuery = (req: Request): AdminListingQuery => {
 	const q = req.query as Record<string, string | undefined>;
 	const num = (v?: string) => (v != null && v !== "" && !Number.isNaN(Number(v)) ? Number(v) : undefined);
@@ -177,8 +180,10 @@ const parseAdminListingQuery = (req: Request): AdminListingQuery => {
 		companyId: q.companyId || undefined,
 		creatorId: q.creatorId || undefined,
 		reviewerId: q.reviewerId || undefined,
-		approvalStatus: q.approvalStatus || undefined,
-		publicationStatus: q.publicationStatus || undefined,
+		// Only known statuses reach the database; anything else means "all".
+		approvalStatus: APPROVAL_VALUES.has(q.approvalStatus) ? q.approvalStatus : undefined,
+		publicationStatus: PUBLICATION_VALUES.has(q.publicationStatus) ? q.publicationStatus : undefined,
+		flagged: q.flagged === "true",
 		scoreMin: num(q.scoreMin),
 		scoreMax: num(q.scoreMax),
 		dateFrom: date(q.dateFrom),

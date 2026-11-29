@@ -5,6 +5,7 @@ import { Building2, ExternalLink, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { AdminService } from "@/services/admin.service";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
 import {
   ActionButton,
@@ -20,6 +21,8 @@ import {
   FilterBar,
   FilterSelect,
   PageHeader,
+  filtersFromUrl,
+  overviewBack,
   Pagination,
   Pill,
   ReasonModal,
@@ -84,7 +87,9 @@ export default function AdminCompaniesView() {
   // Super admins assign reviewers; a reviewer only sees what is assigned to them.
   const { data: session } = useSession();
   const isSuperAdmin = (session?.user as any)?.role === "super_admin";
-  const [filters, setFilters] = useState(emptyFilters);
+  const searchParams = useSearchParams();
+  // Opened from an Overview card: start with its filter (e.g. ?status=AWAITING).
+  const [filters, setFilters] = useState(() => filtersFromUrl(searchParams, emptyFilters));
   const [page, setPage] = useState(1);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -92,7 +97,7 @@ export default function AdminCompaniesView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [decision, setDecision] = useState<{ company: any; status: Decision } | null>(null);
   // Opened from a notification (?company=…): show that company straight away.
-  const linkedCompanyId = useSearchParams().get("company");
+  const linkedCompanyId = searchParams.get("company");
   useEffect(() => {
     if (linkedCompanyId) setSelectedId(linkedCompanyId);
   }, [linkedCompanyId]);
@@ -149,6 +154,7 @@ export default function AdminCompaniesView() {
   return (
     <div className="animate-fade-in-up">
       <PageHeader
+        back={overviewBack(searchParams)}
         title="Company Approvals"
         subtitle={
           isSuperAdmin
@@ -182,7 +188,7 @@ export default function AdminCompaniesView() {
 
       <FilterBar onReset={() => { setFilters(emptyFilters); setPage(1); }}>
         <SearchField value={filters.search} onChange={(v) => setFilter("search", v)} placeholder="Company, email or owner email" />
-        <FilterSelect label="Status" value={filters.status} onChange={(v) => setFilter("status", v)} options={COMPANY_STATUS_OPTIONS} />
+        <FilterSelect label="Status" value={filters.status} onChange={(v) => setFilter("status", v)} options={[{ value: "AWAITING", label: "Awaiting decision" }, ...COMPANY_STATUS_OPTIONS]} />
         <FilterSelect label="Category" value={filters.category} onChange={(v) => setFilter("category", v)} options={CATEGORY_OPTIONS} />
         {isSuperAdmin && (
           <FilterSelect label="Reviewer" value={filters.reviewerId} onChange={(v) => setFilter("reviewerId", v)} options={reviewerOptions} />
@@ -379,6 +385,12 @@ function CompanyDrawer({
           <span className="flex items-center gap-2 flex-wrap">
             <StatusPill status={company.status} />
             <span>Reviewer: {company.assignedReviewer?.name ?? "Unassigned"}</span>
+            <Link
+              href={`/admin/companies/${company.id}`}
+              className="inline-flex items-center gap-1 text-[10px] uppercase tracking-widest text-luxury-gold hover:underline underline-offset-2"
+            >
+              Company 360 <ExternalLink size={11} aria-hidden="true" />
+            </Link>
           </span>
         )
       }

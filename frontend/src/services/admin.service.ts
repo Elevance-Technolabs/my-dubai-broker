@@ -8,6 +8,8 @@ const clean = (params?: Params) =>
     ? Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""))
     : undefined;
 
+export type AlertThresholds = { unassignedLeadMinutes: number; followUpGraceMinutes: number; reviewOverdueHours: number };
+
 export const AdminService = {
   getPlatformStats: async () => {
     return apiRequest<{
@@ -28,6 +30,12 @@ export const AdminService = {
       body: JSON.stringify({ status, rejectionReason: reason, reason, internalNote: internalNote || undefined }),
     });
   },
+
+  /** Company 360: identity, documents, team, listings, enquiries, deals and history. */
+  getCompany360: async (id: string) => apiRequest<any>(`/admin/companies/${id}/360`),
+
+  /** A user's company, role, listings, enquiry workload, response performance and activity. */
+  getUserProfile: async (id: string) => apiRequest<any>(`/admin/users/${id}/profile`),
 
   getCompanyDetail: async (id: string) => {
     return apiRequest<any>(`/admin/companies/${id}`);
@@ -137,8 +145,11 @@ export const AdminService = {
 
   recalculateScores: async () => apiRequest<any>("/admin/config/recalculate", { method: "POST" }),
 
+  updateAlertConfig: async (values: AlertThresholds, reason: string) =>
+    apiRequest<AlertThresholds>("/admin/config/alerts", { method: "PUT", body: JSON.stringify({ ...values, reason }) }),
+
   // ─── Audit log ───────────────────────────────────────────────
-  getAuditLog: async (filters?: { entityType?: string; page?: number }) => {
+  getAuditLog: async (filters?: Record<string, string | number | undefined>) => {
     return apiRequest<any>("/admin/audit-log", { params: clean(filters) });
   },
 };

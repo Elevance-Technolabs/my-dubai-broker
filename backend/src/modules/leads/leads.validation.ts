@@ -65,12 +65,35 @@ export const updateLeadStageSchema = z.object({
 		"WON",
 		"LOST",
 	]),
-	note: z.string().optional(),
+	note: z.string().trim().max(1000, "Keep the note under 1,000 characters").optional(),
+	// How the customer was reached, logged together with the stage change.
+	contact: z
+		.object({
+			type: z.enum(["CALL", "WHATSAPP", "EMAIL", "MEETING"], "Choose how you contacted the customer"),
+			note: z.string().trim().max(1000, "Keep the note under 1,000 characters").optional(),
+		})
+		.optional(),
 });
 
 export const addLeadActivitySchema = z.object({
-	type: z.enum(["CALL", "WHATSAPP", "EMAIL", "NOTE"]),
-	note: z.string().optional(),
+	type: z.enum(["CALL", "WHATSAPP", "EMAIL", "MEETING", "NOTE"], "Choose how you contacted the customer"),
+	note: z.string().trim().max(2000, "Keep the note under 2,000 characters").optional(),
+});
+
+const followUpDate = z.coerce
+	.date({ error: "Choose a valid date and time" })
+	.refine((d) => d.getTime() > Date.now() - 5 * 60 * 1000, "Choose a time in the future")
+	.refine((d) => d.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, "Choose a date within the next year");
+
+export const scheduleFollowUpSchema = z.object({
+	scheduledAt: followUpDate,
+	note: z.string().trim().max(1000, "Keep the note under 1,000 characters").optional(),
+});
+
+export const updateFollowUpSchema = z.object({
+	action: z.enum(["complete", "reschedule", "cancel"]),
+	scheduledAt: followUpDate.optional(),
+	note: z.string().trim().max(1000, "Keep the note under 1,000 characters").optional(),
 });
 
 export const assignLeadSchema = z.object({

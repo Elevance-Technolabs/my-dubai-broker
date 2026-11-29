@@ -10,6 +10,8 @@ import {
 	getCompanyLeadsHandler,
 	getLeadByIdHandler,
 	updateLeadStageHandler,
+	scheduleFollowUpHandler,
+	updateFollowUpHandler,
 	addLeadActivityHandler,
 	assignLeadHandler,
 } from "./leads.controller.js";
@@ -18,6 +20,8 @@ import {
 	updateLeadStageSchema,
 	addLeadActivitySchema,
 	assignLeadSchema,
+	scheduleFollowUpSchema,
+	updateFollowUpSchema,
 } from "./leads.validation.js";
 
 const router: Router = Router();
@@ -64,6 +68,20 @@ router.post(
 	requireCapability("leads.assign"),
 	validate({ body: assignLeadSchema }),
 	asyncHandler(assignLeadHandler),
+);
+
+router.post(
+	"/:id/follow-ups",
+	requireAuth,
+	validate({ body: scheduleFollowUpSchema }),
+	asyncHandler(scheduleFollowUpHandler),
+);
+
+router.patch(
+	"/:id/follow-ups/:followUpId",
+	requireAuth,
+	validate({ body: updateFollowUpSchema }),
+	asyncHandler(updateFollowUpHandler),
 );
 
 export default router;

@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { AdminService } from "@/services/admin.service";
+import { AdminService, type AlertThresholds } from "@/services/admin.service";
+import { auditChanges } from "@/lib/auditLabels";
 import {
   ActionButton,
   PageHeader,
@@ -10,7 +12,7 @@ import {
   ReasonModal,
   SectionCard,
   Spinner,
-  fmtDateTime,
+  fmtGst,
   humanize,
 } from "@/components/admin/AdminUI";
 import { cn } from "@/lib/utils/cn";
@@ -27,7 +29,12 @@ export default function AdminConfigurationView() {
   const [config, setConfig] = useState<any>(null);
   const [quality, setQuality] = useState<QualityRow[]>([]);
   const [ranking, setRanking] = useState<RankRow[]>([]);
-  const [saving, setSaving] = useState<"quality" | "ranking" | null>(null);
+  const [alerts, setAlerts] = useState<Record<keyof AlertThresholds, number | "">>({
+    unassignedLeadMinutes: "",
+    followUpGraceMinutes: "",
+    reviewOverdueHours: "",
+  });
+  const [saving, setSaving] = useState<"quality" | "ranking" | "alerts" | null>(null);
   const [recalculating, setRecalculating] = useState(false);
 
   const load = useCallback(async () => {
@@ -36,6 +43,7 @@ export default function AdminConfigurationView() {
       setConfig(res.data);
       setQuality(res.data.quality);
       setRanking(res.data.ranking);
+      if (res.data.alerts) setAlerts(res.data.alerts);
     } else toast.error(res.error || "Failed to load configuration");
   }, []);
 
@@ -60,8 +68,30 @@ export default function AdminConfigurationView() {
         ? `Active weights must add up to 100% (now ${rankingTotal}%).`
         : null;
 
+  const alertsChanged = config?.alerts && JSON.stringify(alerts) !== JSON.stringify(config.alerts);
+  const alertsError = ALERT_FIELDS.some((f) => {
+    const v = alerts[f.key];
+    return v === "" || !Number.isInteger(Number(v)) || Number(v) < f.min || Number(v) > f.max;
+  })
+    ? "Each threshold must be a whole number within its range."
+    : null;
+
   const save = async (reason: string) => {
-    if (saving === "quality") {
+    if (saving === "alerts") {
+      const res = await AdminService.updateAlertConfig(
+        {
+          unassignedLeadMinutes: Number(alerts.unassignedLeadMinutes),
+          followUpGraceMinutes: Number(alerts.followUpGraceMinutes),
+          reviewOverdueHours: Number(alerts.reviewOverdueHours),
+        },
+        reason,
+      );
+      if (!res.success) {
+        toast.error(res.error || "Failed to save alert thresholds");
+        return false;
+      }
+      toast.success("Alert thresholds saved");
+    } else if (saving === "quality") {
       const res = await AdminService.updateQualityConfig(
         quality.map((q) => ({ component: q.component, maxPoints: Number(q.maxPoints), isActive: q.isActive })),
         reason,
@@ -209,29 +239,91 @@ export default function AdminConfigurationView() {
         </SectionCard>
       </div>
 
-      <SectionCard title="Change history" className="mt-6">
+      {config.alerts && (
+        <SectionCard title="Alert thresholds" className="mt-6">
+          <p className="text-sm text-slate-600 mb-4">
+            When an issue becomes an overdue alert in the notification centre. The first-response window is set by each
+            company (Leads settings); approval reviews, availability and follow-ups use the values below.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {ALERT_FIELDS.map((f) => (
+              <label key={f.key} className="p-4 border border-gray-100 block">
+                <span className="block font-medium text-luxury-black text-sm">{f.label}</span>
+                <span className="block text-xs text-slate-500 mb-3">{f.hint}</span>
+                <span className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={f.min}
+                    max={f.max}
+                    step={1}
+                    value={alerts[f.key]}
+                    onChange={(e) => setAlerts((a) => ({ ...a, [f.key]: e.target.value === "" ? "" : Number(e.target.value) }))}
+                    className="w-24 h-10 px-2 border border-gray-200 text-sm text-right"
+                    aria-label={f.label}
+                  />
+                  <span className="text-sm text-slate-500">{f.unit}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {alertsError && <p className="text-xs text-red-500 mt-3">{alertsError}</p>}
+          <div className="flex justify-end gap-2 mt-4">
+            <ActionButton disabled={!alertsChanged} onClick={() => setAlerts(config.alerts)}>Undo</ActionButton>
+            <ActionButton tone="dark" disabled={!alertsChanged || !!alertsError} onClick={() => setSaving("alerts")}>
+              Save thresholds
+            </ActionButton>
+          </div>
+        </SectionCard>
+      )}
+
+      <SectionCard
+        title="Change history"
+        className="mt-6"
+        actions={
+          <Link
+            href="/admin/audit-log?entityType=configuration"
+            className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold"
+          >
+            Open in Audit Log →
+          </Link>
+        }
+      >
         {config.history.length === 0 ? (
           <p className="text-sm text-slate-500">No rule changes yet.</p>
         ) : (
           <div className="space-y-2">
-            {config.history.map((h: any, i: number) => (
-              <div key={i} className="p-3 bg-slate-50 text-sm">
-                <p className="font-medium text-luxury-black">{humanize(h.action.replace("config.", ""))}</p>
-                <p className="text-slate-700">{h.reason}</p>
-                <p className="text-xs text-slate-500 mt-1">
-                  {fmtDateTime(h.at)} · {h.actor}
-                </p>
-              </div>
-            ))}
+            {config.history.map((h: any, i: number) => {
+              const changes = configChanges(h.previousValue, h.newValue);
+              return (
+                <div key={i} className="p-3 bg-slate-50 text-sm">
+                  <p className="font-medium text-luxury-black">{humanize(h.action.replace("config.", ""))}</p>
+                  {changes.length > 0 && (
+                    <ul className="text-xs text-slate-600 mt-1 space-y-0.5">
+                      {changes.map((c) => (
+                        <li key={c}>{c}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {h.reason && <p className="text-slate-700 mt-1">“{h.reason}”</p>}
+                  <p className="text-xs text-slate-500 mt-1">
+                    {fmtGst(h.at)} · {h.actor}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         )}
       </SectionCard>
 
       <ReasonModal
         open={!!saving}
-        title={saving === "quality" ? "Save quality rules" : "Save ranking rules"}
-        description="A new rule version is created and every listing is recalculated. The reason is kept in the audit log."
-        confirmLabel="Save and recalculate"
+        title={saving === "alerts" ? "Save alert thresholds" : saving === "quality" ? "Save quality rules" : "Save ranking rules"}
+        description={
+          saving === "alerts"
+            ? "New thresholds apply from the next alert check (within 5 minutes). The reason is kept in the audit log."
+            : "A new rule version is created and every listing is recalculated. The reason is kept in the audit log."
+        }
+        confirmLabel={saving === "alerts" ? "Save thresholds" : "Save and recalculate"}
         reasonLabel="Reason for the change"
         onConfirm={save}
         onClose={() => setSaving(null)}
@@ -239,6 +331,18 @@ export default function AdminConfigurationView() {
     </div>
   );
 }
+
+const ALERT_FIELDS: { key: keyof AlertThresholds; label: string; hint: string; unit: string; min: number; max: number }[] = [
+  { key: "unassignedLeadMinutes", label: "Unassigned enquiry", hint: "Nobody assigned after", unit: "minutes", min: 1, max: 1440 },
+  { key: "followUpGraceMinutes", label: "Missed follow-up", hint: "Still open this long after its time", unit: "minutes", min: 0, max: 1440 },
+  { key: "reviewOverdueHours", label: "Approval review", hint: "Company or listing waiting for a decision", unit: "hours", min: 1, max: 720 },
+];
+
+/** Old → new lines for a configuration change (only what actually changed). */
+const configChanges = (previous: unknown, next: unknown) =>
+  auditChanges(previous, next)
+    .filter((c) => c.from !== c.to)
+    .map((c) => `${c.label}: ${c.from} → ${c.to}`);
 
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (

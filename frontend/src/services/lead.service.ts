@@ -11,6 +11,15 @@ export interface CreateLeadPayload {
   message?: string;
 }
 
+export type ContactType = "CALL" | "WHATSAPP" | "EMAIL" | "MEETING";
+
+export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
+  CALL: "Call",
+  WHATSAPP: "WhatsApp",
+  EMAIL: "Email",
+  MEETING: "Meeting",
+};
+
 export interface Lead {
   id: string;
   stage: string;
@@ -20,6 +29,9 @@ export interface Lead {
   message: string | null;
   createdAt: string;
   lastActivityAt: string | null;
+  /** First logged contact (call, WhatsApp, email, meeting); null = not answered yet. */
+  firstRespondedAt: string | null;
+  nextFollowUpAt: string | null;
   isDuplicate: boolean;
   listing: { id: string; title: string; publicRef: string };
   assignedTo: { id: string; name: string; email: string } | null;
@@ -46,17 +58,30 @@ export const LeadService = {
     return apiRequest("/leads", { params: stage ? { stage } : undefined });
   },
 
-  updateStage: async (id: string, stage: string, note?: string) => {
+  /** `contact`: how the customer was reached, logged with the change (needed for an unanswered lead → Contacted). */
+  updateStage: async (id: string, stage: string, note?: string, contact?: { type: ContactType; note?: string }) => {
     return apiRequest(`/leads/${id}/stage`, {
       method: "PATCH",
-      body: JSON.stringify({ stage, note }),
+      body: JSON.stringify({ stage, note, contact }),
     });
   },
 
-  addActivity: async (id: string, type: "CALL" | "WHATSAPP" | "EMAIL" | "NOTE", note?: string) => {
+  /** Logs a contact with the customer (counts as a response) or a note. */
+  addActivity: async (id: string, type: ContactType | "NOTE", note?: string) => {
     return apiRequest(`/leads/${id}/activities`, {
       method: "POST",
       body: JSON.stringify({ type, note }),
     });
   },
+
+  getById: async (id: string) => apiRequest<any>(`/leads/${id}`),
+
+  scheduleFollowUp: async (id: string, scheduledAt: string, note?: string) =>
+    apiRequest(`/leads/${id}/follow-ups`, { method: "POST", body: JSON.stringify({ scheduledAt, note }) }),
+
+  updateFollowUp: async (
+    id: string,
+    followUpId: string,
+    change: { action: "complete" | "reschedule" | "cancel"; scheduledAt?: string; note?: string },
+  ) => apiRequest(`/leads/${id}/follow-ups/${followUpId}`, { method: "PATCH", body: JSON.stringify(change) }),
 };

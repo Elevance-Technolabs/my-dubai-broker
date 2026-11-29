@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import {
   Building2,
@@ -19,15 +21,18 @@ type PlatformStats = {
   leads: { total: number; unresolved: number };
 };
 
+/** A count that opens the records behind it, already filtered. */
 function StatTile({
   icon: Icon,
   label,
   value,
+  href,
   tone = "slate",
 }: {
   icon: any;
   label: string;
   value: number;
+  href: string;
   tone?: "slate" | "amber" | "emerald" | "rose";
 }) {
   const toneClasses: Record<string, string> = {
@@ -38,7 +43,11 @@ function StatTile({
   };
 
   return (
-    <div className="bg-white border border-gray-100 p-6 flex items-center gap-4">
+    <Link
+      href={href}
+      aria-label={`${label}: ${value}. Open the list`}
+      className="group bg-white border border-gray-100 p-6 flex items-center gap-4 transition-colors hover:border-luxury-gold/60 focus-visible:outline-none focus-visible:border-luxury-gold"
+    >
       <div
         className={`w-12 h-12 flex items-center justify-center shrink-0 ${toneClasses[tone]}`}
       >
@@ -50,7 +59,12 @@ function StatTile({
           {label}
         </p>
       </div>
-    </div>
+      <ArrowRight
+        size={14}
+        className="ml-auto text-gray-300 transition-colors group-hover:text-luxury-gold rtl:rotate-180"
+        aria-hidden="true"
+      />
+    </Link>
   );
 }
 
@@ -121,38 +135,42 @@ export default function AdminOverviewView() {
       {!loading && stats && (
         <>
           <StatSection title="Companies">
-            <StatTile icon={Building2} label="Total" value={stats.companies.total} />
+            <StatTile icon={Building2} label="Total" value={stats.companies.total} href="/admin/companies?from=overview" />
             <StatTile
               icon={Clock}
               label="Pending Review"
               value={stats.companies.pendingReview}
+              href="/admin/companies?status=AWAITING&from=overview"
               tone="amber"
             />
           </StatSection>
 
           <StatSection title="Listings">
-            <StatTile icon={List} label="Total" value={stats.listings.total} />
+            <StatTile icon={List} label="Total" value={stats.listings.total} href="/admin/listings?from=overview" />
             <StatTile
               icon={Radio}
               label="Live"
               value={stats.listings.live}
+              href="/admin/listings?publicationStatus=LIVE&from=overview"
               tone="emerald"
             />
             <StatTile
               icon={Clock}
               label="Pending Review"
               value={stats.listings.pendingReview}
+              href="/admin/listing-approvals?from=overview"
               tone="amber"
             />
           </StatSection>
 
           {isSuperAdmin && (
           <StatSection title="Leads">
-            <StatTile icon={Contact} label="Total" value={stats.leads.total} />
+            <StatTile icon={Contact} label="Total" value={stats.leads.total} href="/admin/leads?from=overview" />
             <StatTile
               icon={AlertCircle}
               label="Unresolved"
               value={stats.leads.unresolved}
+              href="/admin/leads?response=unanswered&from=overview"
               tone="rose"
             />
           </StatSection>

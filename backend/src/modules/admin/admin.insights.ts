@@ -6,6 +6,7 @@ import { ratio } from "../scoring/metrics.service.js";
 import { COMPONENT_LABELS } from "../scoring/quality.service.js";
 import { recalculateAllScores } from "../scoring/scoring.service.js";
 import { VISIBILITY_COMPONENT_LABELS } from "../scoring/visibility.service.js";
+import { getAlertThresholds } from "../notifications/alerts.js";
 
 /**
  * Super Admin Leads, Reports and Configuration (plan Section 7).
@@ -31,26 +32,56 @@ export type AdminLeadQuery = {
 	search?: string;
 	dateFrom?: Date;
 	dateTo?: Date;
+	category?: string;
+	/** Where the enquiry came from (form name / UTM source). */
+	source?: string;
+	/** unanswered = open with no logged contact yet; overdue = that, past the company window; answered. */
+	response?: "unanswered" | "overdue" | "answered";
+	/** Next follow-up: overdue, due today, or upcoming. */
+	followUp?: "overdue" | "today" | "upcoming";
+	/** A reviewer only sees leads of companies or listings assigned to them. */
+	assignedTo?: string;
 };
 
 const loadAdminLeads = async (q: AdminLeadQuery) => {
 	const createdAt = range(q.dateFrom, q.dateTo);
+	const now = new Date();
+	const endOfToday = new Date(now);
+	endOfToday.setHours(23, 59, 59, 999);
 	const where: Prisma.LeadWhereInput = {
+		...(q.assignedTo
+			? { OR: [{ company: { assignedReviewerId: q.assignedTo } }, { listing: { assignedReviewerId: q.assignedTo } }] }
+			: {}),
 		...(q.companyId ? { companyId: q.companyId } : {}),
+		...(q.category ? { listing: { category: q.category as any } } : {}),
+		...(q.source
+			? { AND: [{ OR: [{ sourceForm: q.source }, { utmSource: q.source }] }] }
+			: {}),
+		...(q.response === "answered" ? { firstRespondedAt: { not: null } } : {}),
+		...(q.response === "unanswered" || q.response === "overdue"
+			? { firstRespondedAt: null, stage: { in: OPEN_STAGES as any } }
+			: {}),
+		...(q.followUp === "overdue" ? { nextFollowUpAt: { lt: now }, stage: { in: OPEN_STAGES as any } } : {}),
+		...(q.followUp === "today" ? { nextFollowUpAt: { gte: now, lte: endOfToday } } : {}),
+		...(q.followUp === "upcoming" ? { nextFollowUpAt: { gt: endOfToday } } : {}),
 		...(q.stage ? { stage: q.stage as any } : {}),
 		...(q.assignedToId === "unassigned" ? { assignedToId: null } : q.assignedToId ? { assignedToId: q.assignedToId } : {}),
 		...(createdAt ? { createdAt } : {}),
-		...(q.search
-			? {
-					OR: [
-						{ customerName: { contains: q.search, mode: "insensitive" } },
-						{ customerEmail: { contains: q.search, mode: "insensitive" } },
-						{ customerPhone: { contains: q.search } },
-						{ listing: { title: { contains: q.search, mode: "insensitive" } } },
-					],
-				}
-			: {}),
 	};
+	// Search is an OR as well: kept in AND so it never replaces the reviewer rule above.
+	if (q.search) {
+		const search: Prisma.LeadWhereInput = {
+			OR: [
+				{ customerName: { contains: q.search, mode: "insensitive" } },
+				{ customerEmail: { contains: q.search, mode: "insensitive" } },
+				{ customerPhone: { contains: q.search } },
+				{ id: q.search },
+				{ listing: { title: { contains: q.search, mode: "insensitive" } } },
+				{ listing: { publicRef: { contains: q.search, mode: "insensitive" } } },
+			],
+		};
+		where.AND = [...((where.AND as Prisma.LeadWhereInput[]) ?? []), search];
+	}
 	const leads = await prisma.lead.findMany({
 		where,
 		orderBy: { createdAt: "desc" },
@@ -65,24 +96,30 @@ const loadAdminLeads = async (q: AdminLeadQuery) => {
 			isDuplicate: true,
 			firstRespondedAt: true,
 			lastActivityAt: true,
+			nextFollowUpAt: true,
 			sourcePage: true,
+			sourceForm: true,
 			utmSource: true,
 			company: { select: { id: true, name: true, leadSlaMinutes: true } },
-			listing: { select: { id: true, title: true, publicRef: true } },
+			listing: { select: { id: true, title: true, publicRef: true, category: true } },
 			assignedTo: { select: { id: true, name: true, banned: true } },
 		},
 	});
-	const now = Date.now();
+	const nowMs = now.getTime();
 	return leads.map((l) => {
 		const sla = l.company.leadSlaMinutes ?? 60;
 		const responseMinutes = l.firstRespondedAt
 			? Math.round((l.firstRespondedAt.getTime() - l.createdAt.getTime()) / 60000)
 			: null;
-		const waitingMinutes = Math.round((now - l.createdAt.getTime()) / 60000);
+		const waitingMinutes = Math.round((nowMs - l.createdAt.getTime()) / 60000);
+		const open = OPEN_STAGES.includes(l.stage);
 		return {
 			...l,
 			slaMinutes: sla,
 			responseMinutes,
+			// How long past the response window an unanswered lead is.
+			overdueMinutes: !l.firstRespondedAt && open && waitingMinutes > sla ? waitingMinutes - sla : null,
+			followUpOverdue: !!l.nextFollowUpAt && open && l.nextFollowUpAt.getTime() < nowMs,
 			// No response yet and past the company's response window.
 			overdue: !l.firstRespondedAt && OPEN_STAGES.includes(l.stage) && waitingMinutes > sla,
 			respondedWithinSla: responseMinutes != null ? responseMinutes <= sla : null,
@@ -94,8 +131,16 @@ const loadAdminLeads = async (q: AdminLeadQuery) => {
 
 export const getAdminLeads = async (q: AdminLeadQuery) => {
 	const all = await loadAdminLeads(q);
-	const rows = q.overdueOnly ? all.filter((l) => l.overdue) : all;
+	const rows = q.overdueOnly || q.response === "overdue" ? all.filter((l) => l.overdue) : all;
 	const responded = all.filter((l) => l.responseMinutes != null);
+	// Choices for the Agent and Source filters, from the leads in view.
+	const agents = new Map<string, string>();
+	const sources = new Set<string>();
+	for (const l of all) {
+		if (l.assignedTo) agents.set(l.assignedTo.id, l.assignedTo.name);
+		const source = l.sourceForm ?? l.utmSource;
+		if (source) sources.add(source);
+	}
 	const byStage: Record<string, number> = {};
 	for (const l of all) byStage[l.stage] = (byStage[l.stage] ?? 0) + 1;
 	const page = Math.max(1, q.page ?? 1);
@@ -116,6 +161,9 @@ export const getAdminLeads = async (q: AdminLeadQuery) => {
 				all.filter((l) => l.windowClosed).length,
 			),
 			byStage,
+			followUpsOverdue: all.filter((l) => l.followUpOverdue).length,
+			agents: [...agents].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+			sources: [...sources].sort(),
 		},
 		pagination: { total: rows.length, page, limit, totalPages: Math.ceil(rows.length / limit) },
 	};
@@ -166,7 +214,10 @@ export const getReportSummary = async (q: ReportQuery) => {
 				isDuplicate: true,
 				firstRespondedAt: true,
 				listingId: true,
-				company: { select: { leadSlaMinutes: true } },
+				companyId: true,
+				assignedToId: true,
+				assignedTo: { select: { name: true } },
+				company: { select: { leadSlaMinutes: true, name: true } },
 			},
 		}),
 		prisma.performanceEvent.findMany({
@@ -219,6 +270,120 @@ export const getReportSummary = async (q: ReportQuery) => {
 	});
 	const titleOf = new Map(topListings.map((l) => [l.id, l]));
 
+	// ── Comparisons (companies and agents), verified deals, exceptions ──
+	const now = Date.now();
+	const dealScope: Prisma.DealClaimWhereInput = {
+		transactionDate: { gte: from, lte: to },
+		...(q.companyId ? { companyId: q.companyId } : {}),
+		...(q.category ? { listing: { category: q.category as any } } : {}),
+	};
+	const queued: Prisma.ListingWhereInput = {
+		...listingScope,
+		publicationStatus: { not: "DELETED" },
+		deletedAt: null,
+		OR: [{ approvalStatus: { in: ["SUBMITTED", "PENDING_REVIEW"] } }, { pendingChangesAt: { not: null } }],
+	};
+	const [approvedDeals, dealsByStatus, liveByCompany, overdueFollowUps, openNoResponse, reviewOverdue, staleAvailability, expiredLive] =
+		await Promise.all([
+			prisma.dealClaim.findMany({
+				where: { ...dealScope, status: "APPROVED" },
+				select: { companyId: true, agentId: true, dealType: true, currency: true, value: true },
+			}),
+			prisma.dealClaim.groupBy({ by: ["status"], where: dealScope, _count: { _all: true } }),
+			prisma.listing.groupBy({ by: ["companyId"], where: { ...listingScope, publicationStatus: "LIVE", deletedAt: null }, _count: { _all: true } }),
+			prisma.followUp.count({
+				where: {
+					completedAt: null,
+					cancelled: false,
+					scheduledAt: { lt: new Date(now) },
+					lead: { stage: { in: ["NEW", "CONTACTED", "QUALIFIED", "APPOINTMENT", "NEGOTIATION"] }, listing: listingScope },
+				},
+			}),
+			prisma.lead.findMany({
+				where: {
+					firstRespondedAt: null,
+					isDuplicate: false,
+					stage: { in: ["NEW", "CONTACTED", "QUALIFIED", "APPOINTMENT", "NEGOTIATION"] },
+					listing: listingScope,
+				},
+				select: { createdAt: true, company: { select: { leadSlaMinutes: true } } },
+				take: 5000,
+			}),
+			prisma.listing.count({
+				where: {
+					...queued,
+					AND: [
+						{
+							OR: [
+								{ approvalStatus: { in: ["SUBMITTED", "PENDING_REVIEW"] }, submittedAt: { lt: new Date(now - 48 * 3_600_000) } },
+								{ approvalStatus: { notIn: ["SUBMITTED", "PENDING_REVIEW"] }, pendingChangesAt: { lt: new Date(now - 48 * 3_600_000) } },
+							],
+						},
+					],
+				},
+			}),
+			prisma.listing.count({
+				where: { ...listingScope, publicationStatus: "LIVE", deletedAt: null, availability: { nextConfirmDue: { lt: new Date(now) } } },
+			}),
+			prisma.listing.count({ where: { ...listingScope, publicationStatus: "LIVE", deletedAt: null, expiresAt: { lt: new Date(now) } } }),
+		]);
+
+	type Perf = { id: string; name: string; enquiries: number; responded: number; windowClosed: number; inTime: number; minutes: number; won: number; deals: number };
+	const blank = (id: string, name: string): Perf => ({ id, name, enquiries: 0, responded: 0, windowClosed: 0, inTime: 0, minutes: 0, won: 0, deals: 0 });
+	const byCompany = new Map<string, Perf>();
+	const byAgent = new Map<string, Perf>();
+	for (const l of valid) {
+		const sla = l.company.leadSlaMinutes ?? 60;
+		const minutes = l.firstRespondedAt ? (l.firstRespondedAt.getTime() - l.createdAt.getTime()) / 60000 : null;
+		const targets = [
+			byCompany.get(l.companyId) ?? byCompany.set(l.companyId, blank(l.companyId, l.company.name)).get(l.companyId)!,
+			...(l.assignedToId
+				? [byAgent.get(l.assignedToId) ?? byAgent.set(l.assignedToId, blank(l.assignedToId, l.assignedTo?.name ?? "—")).get(l.assignedToId)!]
+				: []),
+		];
+		for (const t of targets) {
+			t.enquiries++;
+			if (minutes !== null) {
+				t.responded++;
+				t.minutes += minutes;
+			}
+			if (minutes !== null || (now - l.createdAt.getTime()) / 60000 > sla) t.windowClosed++;
+			if (minutes !== null && minutes <= sla) t.inTime++;
+			if (l.stage === "WON") t.won++;
+		}
+	}
+	for (const d of approvedDeals) {
+		const c = byCompany.get(d.companyId);
+		if (c) c.deals++;
+		const a = byAgent.get(d.agentId);
+		if (a) a.deals++;
+	}
+	const companyNames = await prisma.company.findMany({
+		where: { id: { in: liveByCompany.map((r) => r.companyId).filter((id) => !byCompany.has(id)) } },
+		select: { id: true, name: true },
+	});
+	for (const c of companyNames) byCompany.set(c.id, blank(c.id, c.name));
+	const live = new Map(liveByCompany.map((r) => [r.companyId, r._count._all]));
+	const finish = (p: Perf) => ({
+		id: p.id,
+		name: p.name,
+		enquiries: p.enquiries,
+		responseRate: ratio(p.inTime, p.windowClosed),
+		avgFirstResponseMinutes: p.responded ? Math.round(p.minutes / p.responded) : null,
+		won: p.won,
+		verifiedDeals: p.deals,
+	});
+
+	const dealTotals = new Map<string, { dealType: string; currency: string; count: number; value: number }>();
+	for (const d of approvedDeals) {
+		const k = `${d.dealType}|${d.currency}`;
+		const t = dealTotals.get(k) ?? { dealType: d.dealType, currency: d.currency, count: 0, value: 0 };
+		t.count++;
+		t.value += Number(d.value);
+		dealTotals.set(k, t);
+	}
+	const qualified = valid.filter((l) => QUALIFIED_STAGES.includes(l.stage)).length;
+
 	return {
 		range: { from, to },
 		generatedAt: new Date(),
@@ -270,6 +435,34 @@ export const getReportSummary = async (q: ReportQuery) => {
 			conversionRate: ratio(m.enquiries, m.views),
 		})),
 		daily: [...daily.values()],
+		funnel: [
+			{ key: "impressions", label: "Seen in search", count: totals.impressions },
+			{ key: "views", label: "Listing views", count: totals.views },
+			{ key: "enquiries", label: "Enquiries", count: valid.length },
+			{ key: "responded", label: "Responded", count: responded.length },
+			{ key: "qualified", label: "Qualified", count: qualified },
+			{ key: "won", label: "Won", count: leadsByStage.WON ?? 0 },
+		],
+		companyComparison: [...byCompany.values()]
+			.map((p) => ({ ...finish(p), liveListings: live.get(p.id) ?? 0 }))
+			.sort((a, b) => b.enquiries - a.enquiries || b.liveListings - a.liveListings)
+			.slice(0, 25),
+		agentComparison: [...byAgent.values()]
+			.map(finish)
+			.sort((a, b) => b.enquiries - a.enquiries)
+			.slice(0, 25),
+		verifiedDeals: {
+			totals: [...dealTotals.values()],
+			byStatus: countBy(dealsByStatus.map((r) => ({ key: r.status, count: r._count._all }))),
+		},
+		exceptions: {
+			overdueResponses: openNoResponse.filter((l) => l.createdAt.getTime() + (l.company.leadSlaMinutes ?? 60) * 60000 < now).length,
+			overdueFollowUps,
+			reviewsOverdue: reviewOverdue,
+			availabilityOverdue: staleAvailability,
+			expiredButLive: expiredLive,
+			rejectedDeals: dealsByStatus.find((r) => r.status === "REJECTED")?._count._all ?? 0,
+		},
 	};
 };
 
@@ -330,7 +523,7 @@ const latestGlobalRules = async <T extends { component: string; version: number 
 };
 
 export const getConfiguration = async () => {
-	const [quality, ranking, history] = await Promise.all([
+	const [quality, ranking, history, alerts] = await Promise.all([
 		prisma.qualityRule.findMany({ where: { category: null } }),
 		prisma.rankRule.findMany({ where: { category: null } }),
 		prisma.auditLog.findMany({
@@ -339,10 +532,12 @@ export const getConfiguration = async () => {
 			take: 20,
 			include: { actor: { select: { name: true } } },
 		}),
+		getAlertThresholds(),
 	]);
 	const q = await latestGlobalRules(quality);
 	const r = await latestGlobalRules(ranking);
 	return {
+		alerts,
 		quality: q
 			.map((rule) => ({
 				component: rule.component,

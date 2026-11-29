@@ -65,6 +65,16 @@ const reason = z
 	.min(3, "Reason must be at least 3 characters")
 	.max(500, "Reason must be at most 500 characters");
 
+const wholeNumber = (min: number, max: number) =>
+	z.number().int("Must be a whole number").min(min, `At least ${min}`).max(max, `At most ${max}`);
+
+export const alertConfigSchema = z.object({
+	reason,
+	unassignedLeadMinutes: wholeNumber(1, 1440),
+	followUpGraceMinutes: wholeNumber(0, 1440),
+	reviewOverdueHours: wholeNumber(1, 720),
+});
+
 export const qualityConfigSchema = z.object({
 	reason,
 	components: z

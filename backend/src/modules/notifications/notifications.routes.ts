@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../../middleware/auth.middleware.js";
 import { userHasCapability } from "../../middleware/permissions.js";
-import { UserRole } from "../../../generated/prisma/client.js";
+import { UserRole, type NotificationPriority, type Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -9,13 +9,29 @@ import { sendSuccess } from "../../utils/response.js";
 
 /** In-app notification centre (plan Section 17): each user sees only their own. */
 
+// Older alerts use the earlier three levels; they read as High / Medium / Low.
+const ACTION_PRIORITIES: NotificationPriority[] = ["CRITICAL", "HIGH", "MEDIUM", "URGENT", "ACTION_NEEDED"];
+const INFO_PRIORITIES: NotificationPriority[] = ["LOW", "INFORMATION"];
+
+/** The notification centre's tabs (PDF Change 21). Read is not resolved. */
+const FILTERS = {
+	all: {},
+	unread: { readAt: null },
+	action: { resolvedAt: null, priority: { in: ACTION_PRIORITIES } },
+	overdue: { resolvedAt: null, type: { endsWith: "_overdue" } },
+	information: { priority: { in: INFO_PRIORITIES } },
+} satisfies Record<string, Prisma.NotificationWhereInput>;
+type Filter = keyof typeof FILTERS;
+
 const listHandler = async (req: Request, res: Response) => {
 	const page = Math.max(1, Number(req.query.page) || 1);
 	const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
-	const unreadOnly = req.query.unreadOnly === "true";
-	const where = { userId: req.user.id, ...(unreadOnly ? { readAt: null } : {}) };
+	const raw = req.query.unreadOnly === "true" ? "unread" : String(req.query.filter ?? "all");
+	const filter: Filter = raw in FILTERS ? (raw as Filter) : "all";
+	const mine = { userId: req.user.id };
+	const where: Prisma.NotificationWhereInput = { ...mine, ...FILTERS[filter] };
 
-	const [notifications, total, unreadCount] = await Promise.all([
+	const [notifications, total, unreadCount, actionCount, overdueCount] = await Promise.all([
 		prisma.notification.findMany({
 			where,
 			orderBy: { createdAt: "desc" },
@@ -23,12 +39,15 @@ const listHandler = async (req: Request, res: Response) => {
 			take: limit,
 		}),
 		prisma.notification.count({ where }),
-		prisma.notification.count({ where: { userId: req.user.id, readAt: null } }),
+		prisma.notification.count({ where: { ...mine, readAt: null } }),
+		prisma.notification.count({ where: { ...mine, ...FILTERS.action } }),
+		prisma.notification.count({ where: { ...mine, ...FILTERS.overdue } }),
 	]);
 
 	sendSuccess(res, {
 		notifications,
 		unreadCount,
+		counts: { unread: unreadCount, action: actionCount, overdue: overdueCount },
 		pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
 	});
 };
@@ -72,7 +91,7 @@ const badgesHandler = async (req: Request, res: Response) => {
 	const unread = prisma.notification.count({ where: { userId: user.id, readAt: null } });
 
 	if (isStaff) {
-		const [notifications, companyApprovals, listingApprovals] = await Promise.all([
+		const [notifications, companyApprovals, listingApprovals, dealsPending] = await Promise.all([
 			unread,
 			prisma.company.count({ where: { ...mine, status: { in: ["SUBMITTED", "PENDING_REVIEW"] } } }),
 			prisma.listing.count({
@@ -82,8 +101,11 @@ const badgesHandler = async (req: Request, res: Response) => {
 					OR: [{ approvalStatus: { in: ["SUBMITTED", "PENDING_REVIEW"] } }, { pendingChangesAt: { not: null } }],
 				},
 			}),
+			prisma.dealClaim.count({
+				where: { status: "SUBMITTED", ...(role === "platform_reviewer" ? { company: { assignedReviewerId: user.id } } : {}) },
+			}),
 		]);
-		return sendSuccess(res, { notifications, companyApprovals, listingApprovals });
+		return sendSuccess(res, { notifications, companyApprovals, listingApprovals, dealsPending });
 	}
 
 	const companyId = user.companyId as string | undefined;

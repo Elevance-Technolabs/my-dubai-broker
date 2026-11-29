@@ -83,6 +83,8 @@ export type AdminListingQuery = {
 	sort?: string;
 	/** Approval queue: only submissions awaiting a decision, oldest first. */
 	queue?: boolean;
+	/** Only listings with at least one trust flag. */
+	flagged?: boolean;
 	/** One listing, e.g. opened from a notification link. */
 	listingId?: string;
 	/** Platform reviewer: only listings assigned to them. */
@@ -175,6 +177,47 @@ const actionRequiredFor = (l: any, now: number): string | null => {
 	return null;
 };
 
+const MIN_PHOTOS = 5;
+const normaliseTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * Trust flags for review (PDF Part A 03): possible duplicates (same title and
+ * category, or the same photos, elsewhere on the platform), unconfirmed or
+ * false availability, expired inventory, thin media and rejected deal claims.
+ */
+const trustFlagsFor = async (listings: { id: string; title: string; category: string; photoUrls: string[] }[]) => {
+	const flags = new Map<string, string[]>();
+	if (!listings.length) return flags;
+	const add = (id: string, flag: string) => flags.set(id, [...(flags.get(id) ?? []), flag]);
+
+	const [others, rejectedClaims] = await Promise.all([
+		prisma.listing.findMany({
+			where: { publicationStatus: { not: "DELETED" }, deletedAt: null },
+			select: { id: true, title: true, category: true, photoUrls: true },
+			take: MAX_ROWS,
+		}),
+		prisma.dealClaim.groupBy({
+			by: ["listingId"],
+			where: { status: "REJECTED", listingId: { in: listings.map((l) => l.id) } },
+			_count: { _all: true },
+		}),
+	]);
+	const byTitle = new Map<string, string[]>();
+	const byPhoto = new Map<string, string[]>();
+	for (const o of others) {
+		const key = `${o.category}|${normaliseTitle(o.title)}`;
+		byTitle.set(key, [...(byTitle.get(key) ?? []), o.id]);
+		for (const p of o.photoUrls) byPhoto.set(p, [...(byPhoto.get(p) ?? []), o.id]);
+	}
+	for (const l of listings) {
+		const sameTitle = (byTitle.get(`${l.category}|${normaliseTitle(l.title)}`) ?? []).filter((id) => id !== l.id);
+		const samePhotos = new Set(l.photoUrls.flatMap((p) => (byPhoto.get(p) ?? []).filter((id) => id !== l.id)));
+		if (sameTitle.length || samePhotos.size) add(l.id, "Possible duplicate");
+	}
+	for (const c of rejectedClaims) add(c.listingId, "Rejected deal claim");
+	return flags;
+};
+
 export const getAdminListingRows = async (q: AdminListingQuery) => {
 	const listings = await prisma.listing.findMany({
 		where: buildWhere(q),
@@ -204,6 +247,7 @@ export const getAdminListingRows = async (q: AdminListingQuery) => {
 		}),
 	]);
 	const ownerOf = new Map(owners.map((o) => [o.companyId, o.name]));
+	const sharedFlags = await trustFlagsFor(listings);
 	const reviewerName = new Map(reviewers.map((r) => [r.id, r.name]));
 	const now = Date.now();
 
@@ -212,7 +256,16 @@ export const getAdminListingRows = async (q: AdminListingQuery) => {
 		// Waiting since: the submission, or for an approved listing the edit.
 		const waitingSince = !AWAITING.includes(l.approvalStatus) && l.pendingChangesAt ? l.pendingChangesAt : l.submittedAt ?? l.createdAt;
 		const ageHours = Math.floor((now - waitingSince.getTime()) / 3600000);
+		const live = l.publicationStatus === "LIVE";
+		const flags = [
+			...(sharedFlags.get(l.id) ?? []),
+			...(live && l.availability && !l.availability.isAvailable ? ["Live but marked unavailable"] : []),
+			...(live && l.availability && l.availability.nextConfirmDue.getTime() < now ? ["Availability not reconfirmed"] : []),
+			...(live && l.expiresAt && l.expiresAt.getTime() < now ? ["Expired but still live"] : []),
+			...(l.photoUrls.length < MIN_PHOTOS ? [`Fewer than ${MIN_PHOTOS} photos`] : []),
+		];
 		return {
+			flags,
 			id: l.id,
 			thumbnail: l.coverImageUrl ? toPublicUrl(l.coverImageUrl) : l.photoUrls[0] ? toPublicUrl(l.photoUrls[0]) : null,
 			title: l.title,
@@ -264,6 +317,12 @@ export const getAdminListingRows = async (q: AdminListingQuery) => {
 		};
 	});
 
+	if (q.flagged) {
+		const kept = rows.filter((r) => r.flags.length > 0);
+		rows.length = 0;
+		rows.push(...kept);
+	}
+
 	type Row = (typeof rows)[number];
 	const num = (v: number | null) => (v == null ? -Infinity : v);
 	const time = (d: Date | null) => (d ? d.getTime() : Infinity);
@@ -295,6 +354,7 @@ export const getAdminListingTable = async (q: AdminListingQuery) => {
 		summary: {
 			overdue: rows.filter((r) => r.overdue).length,
 			unassigned: rows.filter((r) => !r.reviewerAssigned).length,
+			flagged: rows.filter((r) => r.flags.length > 0).length,
 		},
 		pagination: { total: rows.length, page, limit, totalPages: Math.ceil(rows.length / limit) },
 	};
@@ -302,7 +362,10 @@ export const getAdminListingTable = async (q: AdminListingQuery) => {
 
 const csvCell = (value: unknown) => {
 	if (value == null) return "";
-	const s = value instanceof Date ? value.toISOString() : String(value);
+	let s = value instanceof Date ? value.toISOString() : String(value);
+	// A cell starting with = + - @ (or a tab/return) would run as a formula in
+	// Excel or Sheets; a leading apostrophe makes it plain text.
+	if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
 	return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -351,7 +414,7 @@ export const setListingReviewer = async (listingId: string, reviewerId: string |
 			.create({
 				data: {
 					userId: reviewerId,
-					priority: "ACTION_NEEDED",
+					priority: "MEDIUM",
 					type: "listing_assigned",
 					title: "Listing assigned to you",
 					body: `"${listing.title}" was assigned to you for review.`,
@@ -386,7 +449,7 @@ export const addListingNote = async (listingId: string, body: string, isInternal
 		await prisma.notification.create({
 			data: {
 				userId: listing.creatorId,
-				priority: "ACTION_NEEDED",
+				priority: "MEDIUM",
 				type: "listing_review_comment",
 				title: "Reviewer comment",
 				body: `On "${listing.title}": ${body.trim()}`,

@@ -237,6 +237,68 @@ export const createListing = async (
 	}
 };
 
+// ─── Audit: what an edit changed ─────────────────────────────
+
+/** Plain values compared for the audit log (photos as a count plus their order). */
+const AUDIT_FIELDS = [
+	"title", "description", "offeringType", "assetType", "currency", "priceOnRequest", "negotiable",
+	"salePrice", "annualRent", "monthlyRent", "dailyRate", "charterRate",
+	"country", "city", "area", "address", "hideExactLocation", "latitude", "longitude", "operatingBase",
+	"videoUrl", "vrTourUrl", "licenseNumber", "internalReferenceCode", "primaryEmail", "primaryPhone",
+] as const;
+const DETAIL_KEYS = ["realEstateListing", "carListing", "yachtListing", "privateAviationListing", "collectibleListing"] as const;
+
+const plain = (v: unknown): unknown => {
+	if (v == null) return null;
+	if (v instanceof Date) return v.toISOString();
+	if (typeof v === "object" && "toNumber" in (v as object)) return Number(v as any);
+	if (typeof v === "string" && v.length > 300) return `${v.slice(0, 300)}…`;
+	return v;
+};
+const same = (a: unknown, b: unknown) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
+const detailsOf = (l: Record<string, any>) => {
+	for (const k of DETAIL_KEYS) if (l[k]) { const { id: _i, listingId: _l, ...rest } = l[k]; return rest as Record<string, unknown>; }
+	return {} as Record<string, unknown>;
+};
+
+/** Before/after of the fields an edit changed (direct edits). */
+const listingAuditDiff = (before: Record<string, any>, after: Record<string, any>) => {
+	const b: Record<string, unknown> = {};
+	const a: Record<string, unknown> = {};
+	for (const f of AUDIT_FIELDS) if (!same(before[f], after[f])) { b[f] = plain(before[f]); a[f] = plain(after[f]); }
+	const bp: string[] = before.photoUrls ?? [];
+	const ap: string[] = after.photoUrls ?? [];
+	if (bp.join() !== ap.join()) {
+		b.photos = `${bp.length} photos`;
+		a.photos = `${ap.length} photos${bp.length === ap.length ? " (reordered or replaced)" : ""}`;
+	}
+	const bd = detailsOf(before);
+	const ad = detailsOf(after);
+	for (const k of new Set([...Object.keys(bd), ...Object.keys(ad)])) {
+		if (!same(bd[k], ad[k])) { b[`details.${k}`] = plain(bd[k]); a[`details.${k}`] = plain(ad[k]); }
+	}
+	return { before: b, after: a };
+};
+
+/** Before/after for an edit held for review (the live listing is unchanged yet). */
+const pendingAuditDiff = (before: Record<string, any>, data: UpdateListingData, photoKeys?: string[]) => {
+	const b: Record<string, unknown> = {};
+	const a: Record<string, unknown> = {};
+	for (const f of AUDIT_FIELDS) {
+		if ((data as any)[f] === undefined) continue;
+		if (!same(before[f], (data as any)[f])) { b[f] = plain(before[f]); a[f] = plain((data as any)[f]); }
+	}
+	if (photoKeys && (before.photoUrls ?? []).join() !== photoKeys.join()) {
+		b.photos = `${(before.photoUrls ?? []).length} photos`;
+		a.photos = `${photoKeys.length} photos`;
+	}
+	const bd = detailsOf(before);
+	for (const [k, v] of Object.entries(data.details ?? {})) {
+		if (!same(bd[k], v)) { b[`details.${k}`] = plain(bd[k]); a[`details.${k}`] = plain(v); }
+	}
+	return { before: b, after: a };
+};
+
 // ─── Category details ────────────────────────────────────────
 
 // The columns each category's detail record has (generated from the schema).
@@ -416,6 +478,8 @@ export const updateListing = async (id: string, data: UpdateListingData, request
 
 	const holdForReview = existing.approvalStatus === ApprovalStatus.APPROVED && !isPlatformStaff(requester.role);
 	if (holdForReview) buildListingUpdate(existing.category, data); // validate now, apply on approval
+	// The listing as it was, for the audit record of what changed.
+	const before = await prisma.listing.findUniqueOrThrow({ where: { id }, include: listingIncludes });
 	if (data.details) data = { ...data, details: cleanCategoryDetails(existing.category, data.details) };
 
 	// The edit form shows the photos as they will be once pending changes are
@@ -465,6 +529,24 @@ export const updateListing = async (id: string, data: UpdateListingData, request
 			}
 		}
 		const updated = await tx.listing.findUniqueOrThrow({ where: { id }, include: listingIncludes });
+		// Every edit is recorded, small ones too (PDF Change 20). Edits to a live
+		// listing are recorded when submitted and again when approved.
+		const diff = holdForReview
+			? pendingAuditDiff(before, data, photoKeys)
+			: listingAuditDiff(before, updated);
+		if (Object.keys(diff.after).length) {
+			await tx.auditLog.create({
+				data: {
+					actorId: requester.userId,
+					companyId: existing.companyId,
+					action: holdForReview ? "listing.changes_submitted" : "listing.updated",
+					entityType: "listing",
+					entityId: id,
+					previousValue: diff.before as Prisma.InputJsonValue,
+					newValue: diff.after as Prisma.InputJsonValue,
+				},
+			});
+		}
 		return mapToListing(updated);
 	}, { min: MIN_LISTING_PHOTOS, max: MAX_LISTING_PHOTOS });
 
@@ -785,19 +867,19 @@ export const updateApprovalStatus = async (
 		Record<ApprovalStatus, { priority: string; type: string; title: string; body: string }>
 	> = {
 		[ApprovalStatus.APPROVED]: {
-			priority: "INFORMATION",
+			priority: "LOW",
 			type: "listing_approved",
 			title: "Listing Approved",
 			body: `Your listing "${listing.title}" is now live.`,
 		},
 		[ApprovalStatus.CHANGES_REQUIRED]: {
-			priority: "ACTION_NEEDED",
+			priority: "MEDIUM",
 			type: "listing_changes_required",
 			title: "Changes Required",
 			body: options.rejectionReason ?? options.reason ?? "Please review and update your listing.",
 		},
 		[ApprovalStatus.REJECTED]: {
-			priority: "URGENT",
+			priority: "HIGH",
 			type: "listing_rejected",
 			title: "Listing Rejected",
 			body: options.rejectionReason ?? options.reason ?? "Your listing was not approved.",
@@ -893,11 +975,15 @@ const notifyReviewers = async (
 	await prisma.notification.createMany({
 		data: recipients.map((userId) => ({
 			userId,
-			priority: "ACTION_NEEDED" as const,
+			priority: "MEDIUM" as const,
 			type: msg.type,
 			title: msg.title,
 			body: msg.body(listing.title, from, company?.name ?? "The company"),
 			actionUrl: `/admin/listing-approvals?listing=${listing.id}`,
+			// Closed by the alert check once the listing leaves the review queue.
+			dedupeKey: `listing:${listing.id}:review`,
+			lastTriggeredAt: new Date(),
+			emailPending: true,
 		})),
 	});
 };
@@ -917,7 +1003,7 @@ const notifySuperAdmins = async (
 	await prisma.notification.createMany({
 		data: admins.map((a) => ({
 			userId: a.id,
-			priority: "INFORMATION" as const,
+			priority: "LOW" as const,
 			type,
 			title,
 			body: body(company?.name ?? "The company"),
@@ -932,7 +1018,7 @@ const notifyCreator = async (
 	type: string,
 	title: string,
 	body: string,
-	priority: "INFORMATION" | "ACTION_NEEDED" | "URGENT" = "INFORMATION",
+	priority: "LOW" | "MEDIUM" | "HIGH" = "LOW",
 ) => {
 	await prisma.notification.create({
 		data: { userId: listing.creatorId, priority, type, title, body, actionUrl: `/listings/${listing.id}` },
@@ -1091,7 +1177,8 @@ export const approvePendingChanges = async (listingId: string, actorId: string, 
 				action: "listing.changes_approved",
 				entityType: "listing",
 				entityId: listingId,
-				newValue: JSON.parse(JSON.stringify(pending)) as Prisma.InputJsonValue,
+				// Who asked for the change (the approver is the actor).
+				newValue: JSON.parse(JSON.stringify({ ...pending, requestedById: listing.pendingChangesById })) as Prisma.InputJsonValue,
 				reason: note?.trim() || undefined,
 			},
 		});
@@ -1144,7 +1231,7 @@ export const rejectPendingChanges = async (listingId: string, actorId: string, r
 		"listing_changes_rejected",
 		"Changes not approved",
 		`Your changes to "${listing.title}" were not approved, so the listing stays as it was. Reason: ${reason.trim()}`,
-		"ACTION_NEEDED",
+		"MEDIUM",
 	).catch((e) => console.error("Changes-rejected notification failed:", e));
 };
 

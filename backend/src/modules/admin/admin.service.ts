@@ -35,7 +35,8 @@ export const getCompanyQueue = async (
 	filters: {
 		/** Platform reviewer: only companies assigned to them. */
 		assignedTo?: string;
-		status?: CompanyStatus;
+		/** A company status, or AWAITING = submitted or in review (the Overview "Pending review" card). */
+		status?: CompanyStatus | "AWAITING";
 		reviewerId?: string;
 		search?: string;
 		category?: string;
@@ -47,7 +48,11 @@ export const getCompanyQueue = async (
 	const skip = (page - 1) * limit;
 
 	const where: Prisma.CompanyWhereInput = {
-		...(filters.status ? { status: filters.status } : {}),
+		...(filters.status === "AWAITING"
+			? { status: { in: COMPANY_AWAITING } }
+			: filters.status
+				? { status: filters.status }
+				: {}),
 		...(filters.category ? { categories: { has: filters.category as any } } : {}),
 		...(filters.assignedTo
 			? { assignedReviewerId: filters.assignedTo }
@@ -221,7 +226,7 @@ export const setCompanyReviewer = async (companyId: string, reviewerId: string |
 			.create({
 				data: {
 					userId: reviewerId,
-					priority: "ACTION_NEEDED",
+					priority: "MEDIUM",
 					type: "company_assigned",
 					title: "Company assigned to you",
 					body: `${company.name} was assigned to you for review.`,
@@ -257,7 +262,7 @@ export const addCompanyNote = async (companyId: string, body: string, isInternal
 			await prisma.notification.create({
 				data: {
 					userId: owner.id,
-					priority: "ACTION_NEEDED",
+					priority: "MEDIUM",
 					type: "company_review_comment",
 					title: "Reviewer comment",
 					body: body.trim(),
@@ -437,25 +442,25 @@ export const updateCompanyStatus = async (
 				{ priority: string; type: string; title: string; body: string }
 			> = {
 				[CompanyStatus.APPROVED]: {
-					priority: "INFORMATION",
+					priority: "LOW",
 					type: "company_approved",
 					title: "Company Approved",
 					body: "Your company has been approved. You can now create and submit listings.",
 				},
 				[CompanyStatus.CHANGES_REQUIRED]: {
-					priority: "ACTION_NEEDED",
+					priority: "MEDIUM",
 					type: "company_changes_required",
 					title: "Changes Required",
 					body: `Please review and update your company documents: ${options.rejectionReason ?? options.reason ?? ""}`,
 				},
 				[CompanyStatus.REJECTED]: {
-					priority: "URGENT",
+					priority: "HIGH",
 					type: "company_rejected",
 					title: "Company Application Rejected",
 					body: options.rejectionReason ?? options.reason ?? "Your application has been rejected.",
 				},
 				[CompanyStatus.SUSPENDED]: {
-					priority: "URGENT",
+					priority: "HIGH",
 					type: "company_suspended",
 					title: "Company Suspended",
 					body: options.reason ?? "Your company account has been suspended.",
@@ -580,13 +585,16 @@ export const getPlatformStats = async (assignedTo?: string) => {
 		}),
 		prisma.listing.count({ where: { ...mine, publicationStatus: { not: "DELETED" } } }),
 		prisma.listing.count({ where: { ...mine, publicationStatus: "LIVE" } }),
+		// Same rule as the Listing Approvals queue, so the card and the list agree:
+		// new submissions plus edits to live listings waiting for review.
 		prisma.listing.count({
 			where: {
 				...mine,
 				publicationStatus: { not: "DELETED" },
-				approvalStatus: {
-					in: [ApprovalStatus.SUBMITTED, ApprovalStatus.PENDING_REVIEW],
-				},
+				OR: [
+					{ approvalStatus: { in: [ApprovalStatus.SUBMITTED, ApprovalStatus.PENDING_REVIEW] } },
+					{ pendingChangesAt: { not: null } },
+				],
 			},
 		}),
 		prisma.lead.count({ where: assignedTo ? { listing: mine } : {} }),
@@ -610,60 +618,7 @@ export const getPlatformStats = async (assignedTo?: string) => {
 	};
 };
 
-// ─── Audit Log ─────────────────────────────────────────────────
-
-export const getAuditLog = async (
-	page = 1,
-	limit = 50,
-	filters: {
-		entityType?: string;
-		actorId?: string;
-		companyId?: string;
-		from?: Date;
-		to?: Date;
-	} = {},
-) => {
-	const skip = (page - 1) * limit;
-
-	const where: Prisma.AuditLogWhereInput = {
-		...(filters.entityType ? { entityType: filters.entityType } : {}),
-		...(filters.actorId ? { actorId: filters.actorId } : {}),
-		...(filters.companyId ? { companyId: filters.companyId } : {}),
-		...(filters.from || filters.to
-			? {
-					createdAt: {
-						...(filters.from ? { gte: filters.from } : {}),
-						...(filters.to ? { lte: filters.to } : {}),
-					},
-				}
-			: {}),
-	};
-
-	const [entries, total] = await Promise.all([
-		prisma.auditLog.findMany({
-			where,
-			orderBy: { createdAt: "desc" },
-			skip,
-			take: limit,
-			include: {
-				actor: {
-					select: { id: true, name: true, email: true, role: true },
-				},
-			},
-		}),
-		prisma.auditLog.count({ where }),
-	]);
-
-	return {
-		entries,
-		pagination: {
-			total,
-			page,
-			limit,
-			totalPages: Math.ceil(total / limit),
-		},
-	};
-};
+// The Audit Log lives in admin.audit.ts.
 
 // ─── Platform-wide User Management ──────────────────────────────
 

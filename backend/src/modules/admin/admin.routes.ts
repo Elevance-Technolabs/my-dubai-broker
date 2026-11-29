@@ -6,6 +6,10 @@ import {
 	getPlatformStatsHandler,
 	getCompaniesHandler,
 	getCompanyByIdHandler,
+	getCompany360Handler,
+	getUserProfileHandler,
+	exportAuditLogHandler,
+	updateAlertConfigHandler,
 	updateCompanyStatusHandler,
 	getListingApprovalQueueHandler,
 	getAuditLogHandler,
@@ -31,6 +35,7 @@ import {
 	addNoteSchema,
 	inviteUserSchema,
 	qualityConfigSchema,
+	alertConfigSchema,
 	rankingConfigSchema,
 	setReviewerSchema,
 	updateDocumentSchema,
@@ -50,6 +55,7 @@ adminRouter.get("/stats", asyncHandler(getPlatformStatsHandler));
 // Company approval queue
 adminRouter.get("/companies", asyncHandler(getCompaniesHandler));
 adminRouter.get("/companies/:id", asyncHandler(getCompanyByIdHandler));
+adminRouter.get("/companies/:id/360", asyncHandler(getCompany360Handler));
 adminRouter.patch("/companies/:id/status", asyncHandler(updateCompanyStatusHandler));
 
 // Listing approval queue
@@ -61,10 +67,12 @@ adminRouter.get(
 	requireCapability("admin.view_audit_log"),
 	asyncHandler(getAuditLogHandler),
 );
+adminRouter.get("/audit-log/export", requireCapability("admin.view_audit_log"), asyncHandler(exportAuditLogHandler));
 
 // Platform-wide user management — super_admin only
 adminRouter.use("/users", requireCapability("admin.manage_users"));
 adminRouter.get("/users", asyncHandler(getAllUsersHandler));
+adminRouter.get("/users/:id/profile", asyncHandler(getUserProfileHandler));
 adminRouter.patch("/users/:id/role", validate({ body: updateRoleSchema }), asyncHandler(updateUserRoleHandler));
 adminRouter.post("/users/invite", validate({ body: inviteUserSchema }), asyncHandler(adminInviteUserHandler));
 adminRouter.post("/users/:id/deactivate", asyncHandler(adminDeactivateUserHandler));
@@ -101,6 +109,12 @@ adminRouter.put(
 	requireCapability("admin.manage_ranking"),
 	validate({ body: rankingConfigSchema }),
 	asyncHandler(updateRankingConfigHandler),
+);
+adminRouter.put(
+	"/config/alerts",
+	requireCapability("admin.manage_config"),
+	validate({ body: alertConfigSchema }),
+	asyncHandler(updateAlertConfigHandler),
 );
 adminRouter.post("/config/recalculate", requireCapability("admin.manage_config"), asyncHandler(recalculateScoresHandler));
 export { adminRouter };

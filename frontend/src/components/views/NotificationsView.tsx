@@ -3,27 +3,39 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertOctagon, ArrowRight, BellRing, Info } from "lucide-react";
-import { NotificationService, type AppNotification } from "@/services/notification.service";
-import { ActionButton, EmptyState, PageHeader, Pagination, Pill, Spinner, Tabs, fmtDateTime } from "@/components/admin/AdminUI";
+import { AlertOctagon, AlertTriangle, ArrowRight, BellRing, Info } from "lucide-react";
+import { NotificationService, type AppNotification, type NotificationFilter } from "@/services/notification.service";
+import { ActionButton, EmptyState, PageHeader, Pagination, Pill, Spinner, Tabs, fmtGst } from "@/components/admin/AdminUI";
 import { cn } from "@/lib/utils/cn";
 
-const PRIORITY = {
-  URGENT: { label: "Urgent", tone: "red" as const, Icon: AlertOctagon },
-  ACTION_NEEDED: { label: "Action needed", tone: "amber" as const, Icon: BellRing },
-  INFORMATION: { label: "Information", tone: "blue" as const, Icon: Info },
+const LEVELS = {
+  CRITICAL: { label: "Critical", tone: "red" as const, Icon: AlertOctagon, color: "text-rose-600" },
+  HIGH: { label: "High", tone: "amber" as const, Icon: AlertTriangle, color: "text-amber-500" },
+  MEDIUM: { label: "Medium", tone: "gold" as const, Icon: BellRing, color: "text-luxury-gold" },
+  LOW: { label: "Information", tone: "blue" as const, Icon: Info, color: "text-blue-500" },
+};
+// Alerts raised before the four levels existed.
+const LEGACY: Record<string, keyof typeof LEVELS> = { URGENT: "HIGH", ACTION_NEEDED: "MEDIUM", INFORMATION: "LOW" };
+const levelOf = (p: string) => LEVELS[(LEGACY[p] ?? p) as keyof typeof LEVELS] ?? LEVELS.LOW;
+
+const EMPTY: Record<NotificationFilter, string> = {
+  all: "No notifications yet.",
+  unread: "You're all caught up.",
+  action: "Nothing needs your action right now.",
+  overdue: "Nothing is overdue.",
+  information: "No information updates.",
 };
 
-/** Notification centre (plan Section 17) — every role sees only its own. */
+/** Notification centre (PDF Change 21): every role sees only its own. Read is not the same as resolved. */
 export default function NotificationsView() {
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [filter, setFilter] = useState<NotificationFilter>("all");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await NotificationService.list({ page, limit: 20, unreadOnly: filter === "unread" || undefined });
+    const res = await NotificationService.list({ page, limit: 20, filter });
     if (res.success) setData(res.data);
     else toast.error(res.error || "Failed to load notifications");
     setLoading(false);
@@ -42,6 +54,7 @@ export default function NotificationsView() {
         ? {
             ...d,
             unreadCount: Math.max(0, (d.unreadCount ?? 1) - 1),
+            counts: d.counts ? { ...d.counts, unread: Math.max(0, d.counts.unread - 1) } : d.counts,
             notifications: d.notifications.map((x: AppNotification) => (x.id === n.id ? { ...x, readAt } : x)),
           }
         : d,
@@ -61,12 +74,13 @@ export default function NotificationsView() {
   };
 
   const items: AppNotification[] = data?.notifications ?? [];
+  const counts = data?.counts;
 
   return (
     <div className="animate-fade-in-up max-w-4xl">
       <PageHeader
         title="Notifications"
-        subtitle={data ? `${data.unreadCount} unread` : undefined}
+        subtitle={data ? `${data.unreadCount} unread${counts?.action ? ` · ${counts.action} need action` : ""}` : undefined}
         actions={<ActionButton className="h-10" disabled={!data?.unreadCount} onClick={markAll}>Mark all as read</ActionButton>}
       />
       <Tabs
@@ -78,33 +92,41 @@ export default function NotificationsView() {
         }}
         tabs={[
           { key: "all", label: "All" },
-          { key: "unread", label: "Unread", count: data?.unreadCount },
+          { key: "unread", label: "Unread", count: counts?.unread ?? data?.unreadCount },
+          { key: "action", label: "Action needed", count: counts?.action },
+          { key: "overdue", label: "Overdue", count: counts?.overdue },
+          { key: "information", label: "Information" },
         ]}
       />
       {loading && !data ? (
         <Spinner />
       ) : items.length === 0 ? (
-        <EmptyState message={filter === "unread" ? "You're all caught up." : "No notifications yet."} />
+        <EmptyState message={EMPTY[filter]} />
       ) : (
-        <div className="space-y-2">
+        <div className={cn("space-y-2", loading ? "opacity-60" : "")}>
           {items.map((n) => {
-            const p = PRIORITY[n.priority] ?? PRIORITY.INFORMATION;
+            const level = levelOf(n.priority);
+            const resolved = !!n.resolvedAt;
             const content = (
               <div
                 className={cn(
                   "flex gap-4 p-4 border transition-colors",
                   n.readAt ? "bg-white border-gray-100" : "bg-gold/5 border-gold/30",
+                  resolved ? "opacity-70" : "",
                 )}
               >
-                <p.Icon size={20} className={cn("shrink-0 mt-0.5", n.priority === "URGENT" ? "text-rose-500" : n.priority === "ACTION_NEEDED" ? "text-amber-500" : "text-blue-500")} />
+                <level.Icon size={20} className={cn("shrink-0 mt-0.5", resolved ? "text-gray-300" : level.color)} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className={cn("text-sm text-luxury-black", n.readAt ? "" : "font-medium")}>{n.title}</p>
-                    <Pill tone={p.tone}>{p.label}</Pill>
+                    <Pill tone={level.tone}>{level.label}</Pill>
+                    {resolved && <Pill tone="green">Resolved</Pill>}
+                    {(n.occurrences ?? 1) > 1 && <Pill>Raised {n.occurrences} times</Pill>}
                   </div>
                   <p className="text-sm text-gray-600 mt-1">{n.body}</p>
-                  <p className="text-xs text-gray-400 mt-1.5 flex items-center gap-3">
-                    {fmtDateTime(n.createdAt)}
+                  <p className="text-xs text-gray-400 mt-1.5 flex items-center gap-3 flex-wrap">
+                    {fmtGst(n.lastTriggeredAt ?? n.createdAt)}
+                    {resolved && <span>Resolved {fmtGst(n.resolvedAt)}</span>}
                     {n.actionUrl && (
                       <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.15em] text-luxury-gold">
                         Open <ArrowRight size={11} />

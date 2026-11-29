@@ -4,6 +4,8 @@ export type UploadContext =
   | "company-cover"
   | "company-listing-logo"
   | "company-document"
+  /** Private proof for a closed-deal claim. */
+  | "deal-evidence"
   | "product-image";
 
 export interface PresignedUpload {

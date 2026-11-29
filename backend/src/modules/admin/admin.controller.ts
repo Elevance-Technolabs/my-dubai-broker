@@ -4,6 +4,11 @@ import { sendSuccess } from "../../utils/response.js";
 import { AppError } from "../../utils/AppError.js";
 import * as adminService from "./admin.service.js";
 import * as adminInsights from "./admin.insights.js";
+import { getCompany360 } from "./admin.company360.js";
+import { getUserProfile } from "./admin.userProfile.js";
+import { exportAuditLogCsv, getAuditLog } from "./admin.audit.js";
+import { updateAlertThresholds } from "../notifications/alerts.js";
+import { alertConfigSchema } from "./admin.validation.js";
 import { recalculateAllScores } from "../scoring/scoring.service.js";
 import { mapCompanyMedia } from "../companies/companies.mapper.js";
 import { CompanyStatus, ApprovalStatus } from "../../../generated/prisma/client.js";
@@ -20,12 +25,21 @@ export const getPlatformStatsHandler = async (req: Request, res: Response) => {
 
 // ─── Company Queue ─────────────────────────────────────────────
 
+/** A query value only if it is one of the allowed ones (else no filter). */
+const oneOf = <T extends string>(v: string | undefined, allowed: readonly T[]): T | undefined =>
+	v && (allowed as readonly string[]).includes(v) ? (v as T) : undefined;
+
+// Only known values reach the database; anything else means "all".
+const COMPANY_STATUS_FILTERS = new Set(["AWAITING", ...Object.values(CompanyStatus)]);
+const companyStatusFilter = (v?: string) =>
+	v && COMPANY_STATUS_FILTERS.has(v) ? (v as CompanyStatus | "AWAITING") : undefined;
+
 export const getCompaniesHandler = async (req: Request, res: Response) => {
 	const page = Number(req.query.page) || 1;
 	const limit = Number(req.query.limit) || 20;
 	const result = await adminService.getCompanyQueue(page, limit, {
 		assignedTo: assignedToOf(req),
-		status: queryString(req, "status") as CompanyStatus | undefined,
+		status: companyStatusFilter(queryString(req, "status")),
 		search: queryString(req, "search"),
 		category: queryString(req, "category"),
 		reviewerId: queryString(req, "reviewerId"),
@@ -35,6 +49,16 @@ export const getCompaniesHandler = async (req: Request, res: Response) => {
 	});
 	const companies = await Promise.all(result.companies.map(mapCompanyMedia));
 	sendSuccess(res, { ...result, companies });
+};
+
+export const getUserProfileHandler = async (req: Request, res: Response) => {
+	sendSuccess(res, await getUserProfile(req.params.id as string));
+};
+
+export const getCompany360Handler = async (req: Request, res: Response) => {
+	const data = await getCompany360(req.params.id as string);
+	// Documents are opened through short-lived signed links (staff only).
+	sendSuccess(res, { ...data, company: await mapCompanyMedia(data.company) });
 };
 
 export const getCompanyByIdHandler = async (req: Request, res: Response) => {
@@ -79,14 +103,27 @@ export const getAuditLogHandler = async (req: Request, res: Response) => {
 	const page = Number(req.query.page) || 1;
 	const limit = Number(req.query.limit) || 50;
 
-	const result = await adminService.getAuditLog(page, limit, {
-		entityType: req.query.entityType as string | undefined,
-		actorId: req.query.actorId as string | undefined,
-		companyId: req.query.companyId as string | undefined,
-		from: req.query.from ? new Date(req.query.from as string) : undefined,
-		to: req.query.to ? new Date(req.query.to as string) : undefined,
-	});
-	sendSuccess(res, result);
+	sendSuccess(res, await getAuditLog({ page, limit, ...auditQuery(req) }));
+};
+
+/** Audit filters from the query string; unknown values are ignored. */
+const auditQuery = (req: Request) => ({
+	entityType: oneOf(queryString(req, "entityType"), ["listing", "company", "user", "document", "deal", "configuration", "invitation", "lead"]),
+	entityId: queryString(req, "entityId")?.slice(0, 100),
+	actorId: queryString(req, "actorId")?.slice(0, 100),
+	companyId: queryString(req, "companyId")?.slice(0, 100),
+	category: oneOf(queryString(req, "category"), ["REAL_ESTATE", "CARS", "YACHTS", "PRIVATE_AVIATION", "COLLECTIBLES"]),
+	action: queryString(req, "action")?.slice(0, 100),
+	severity: oneOf(queryString(req, "severity"), ["major", "minor"] as const),
+	from: queryDate(req, "from"),
+	to: queryDate(req, "to", true),
+});
+
+export const exportAuditLogHandler = async (req: Request, res: Response) => {
+	const csv = await exportAuditLogCsv(auditQuery(req));
+	res.setHeader("Content-Type", "text/csv; charset=utf-8");
+	res.setHeader("Content-Disposition", `attachment; filename="audit-log-${new Date().toISOString().slice(0, 10)}.csv"`);
+	res.send(csv);
 };
 
 // ─── Platform-wide User Management ────────────────────────────
@@ -175,12 +212,17 @@ export const getAdminLeadsHandler = async (req: Request, res: Response) => {
 			page: Number(req.query.page) || 1,
 			limit: Number(req.query.limit) || 25,
 			companyId: queryString(req, "companyId"),
-			stage: queryString(req, "stage"),
 			assignedToId: queryString(req, "assignedToId"),
 			overdueOnly: req.query.overdueOnly === "true",
 			search: queryString(req, "search"),
 			dateFrom: queryDate(req, "dateFrom"),
 			dateTo: queryDate(req, "dateTo", true),
+			category: oneOf(queryString(req, "category"), ["REAL_ESTATE", "CARS", "YACHTS", "PRIVATE_AVIATION", "COLLECTIBLES"]),
+			source: queryString(req, "source"),
+			response: oneOf(queryString(req, "response"), ["unanswered", "overdue", "answered"] as const),
+			followUp: oneOf(queryString(req, "followUp"), ["overdue", "today", "upcoming"] as const),
+			stage: oneOf(queryString(req, "stage"), ["NEW", "CONTACTED", "QUALIFIED", "APPOINTMENT", "NEGOTIATION", "WON", "LOST"]),
+			assignedTo: assignedToOf(req),
 		}),
 	);
 };
@@ -216,6 +258,11 @@ export const updateQualityConfigHandler = async (req: Request, res: Response) =>
 export const updateRankingConfigHandler = async (req: Request, res: Response) => {
 	const result = await adminInsights.updateRankingConfig(req.body.components, req.body.reason, req.user.id);
 	sendSuccess(res, result, "Ranking rules updated and visibility recalculated");
+};
+
+export const updateAlertConfigHandler = async (req: Request, res: Response) => {
+	const { reason, ...values } = alertConfigSchema.parse(req.body);
+	sendSuccess(res, await updateAlertThresholds(values, reason, req.user.id), "Alert thresholds updated");
 };
 
 export const recalculateScoresHandler = async (_req: Request, res: Response) => {

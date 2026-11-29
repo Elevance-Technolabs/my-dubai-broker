@@ -19,6 +19,8 @@ export const UPLOAD_CONTEXTS = [
 	"company-cover",
 	"company-listing-logo",
 	"company-document",
+	// Private proof for a closed-deal claim (title deed, Ejari, contract...).
+	"deal-evidence",
 	"product-image",
 ] as const;
 
@@ -46,7 +48,7 @@ const createPresignSchema = (
 export const presignUploadSchema = createPresignSchema(
 	ALLOWED_CONTENT_TYPES,
 	"Only JPEG, PNG, WebP images and PDF files are allowed",
-).refine((d) => d.contentType !== "application/pdf" || d.uploadContext === "company-document", {
+).refine((d) => d.contentType !== "application/pdf" || d.uploadContext === "company-document" || d.uploadContext === "deal-evidence", {
 	message: "Only JPEG, PNG and WebP images are allowed",
 	path: ["contentType"],
 });

@@ -16,6 +16,7 @@ import uploadsRouter from "./modules/uploads/uploads.routes.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
 import yachtsRouter from "./modules/yachts/yachts.routes.js";
 import eventsRouter from "./modules/events/events.routes.js";
+import dealsRouter from "./modules/deals/deals.routes.js";
 import notificationsRouter from "./modules/notifications/notifications.routes.js";
 
 const router: Router = Router();
@@ -47,5 +48,6 @@ router.use("/yachts", yachtsRouter);
 router.use("/uploads", uploadsRouter);
 router.use("/events", eventsRouter);
 router.use("/notifications", notificationsRouter);
+router.use("/deals", dealsRouter);
 
 export default router;

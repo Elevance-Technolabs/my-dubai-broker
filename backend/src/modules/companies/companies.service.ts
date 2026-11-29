@@ -451,11 +451,14 @@ const notifyStaffOfResubmission = async (company: { id: string; name: string; as
 	await prisma.notification.createMany({
 		data: recipients.map((userId) => ({
 			userId,
-			priority: "ACTION_NEEDED" as const,
+			priority: "MEDIUM" as const,
 			type: "company_resubmitted",
 			title: "Company registration resubmitted",
 			body: `${company.name} updated their registration after your change request. Please review it again.`,
 			actionUrl: `/admin/companies?company=${company.id}`,
+			dedupeKey: `company:${company.id}:review`,
+			lastTriggeredAt: new Date(),
+			emailPending: true,
 		})),
 	});
 };

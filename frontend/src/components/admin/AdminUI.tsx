@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, ChevronDown, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { X, ChevronDown, ChevronLeft, ChevronRight, Download, ArrowLeft } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
 import { API_BASE_URL } from "@/core/env";
 import { getAuthToken } from "@/lib/auth-token";
@@ -22,6 +23,20 @@ export const fmtDateTime = (v?: string | Date | null) =>
         hour: "2-digit",
         minute: "2-digit",
       })
+    : "—";
+
+/** Date and time in UAE time (GST, UTC+4), whatever the viewer's own time zone. */
+export const fmtGst = (v?: string | Date | null) =>
+  v
+    ? `${new Date(v).toLocaleString("en-GB", {
+        timeZone: "Asia/Dubai",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })} GST`
     : "—";
 
 export const fmtNumber = (v?: number | null) => (v == null ? "—" : v.toLocaleString("en-US"));
@@ -63,16 +78,51 @@ export const humanize = (v?: string | null) =>
 
 // ─── Layout pieces ──────────────────────────────────────────────
 
+/**
+ * Starting filters from the page link, e.g. /admin/listings?publicationStatus=LIVE
+ * (Overview cards and notifications). Only keys the page already has are used.
+ */
+export function filtersFromUrl<T extends Record<string, string>>(
+  params: { get: (key: string) => string | null } | null,
+  empty: T,
+): T {
+  const out = { ...empty };
+  if (!params) return out;
+  for (const key of Object.keys(empty) as (keyof T & string)[]) {
+    const v = params.get(key);
+    if (v != null && v.length <= 200) (out as Record<string, string>)[key] = v;
+  }
+  return out;
+}
+
+/** Return link shown above a page that was opened from another page (e.g. an Overview card). */
+export function BackLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center gap-2 mb-6 text-[10px] uppercase tracking-widest text-gray-400 hover:text-luxury-gold transition-colors"
+    >
+      <ArrowLeft size={12} className="rtl:rotate-180" aria-hidden="true" />
+      {label}
+    </Link>
+  );
+}
+
 export function PageHeader({
   title,
   subtitle,
   actions,
+  back,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  /** Shows a return link above the title. */
+  back?: { href: string; label: string } | null;
 }) {
   return (
+    <>
+    {back && <BackLink href={back.href} label={back.label} />}
     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
       <div>
         <h1 className="text-4xl font-serif text-luxury-black mb-2">{title}</h1>
@@ -80,8 +130,13 @@ export function PageHeader({
       </div>
       {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
     </div>
+    </>
   );
 }
+
+/** The return link for a page opened from the Super Admin Overview (?from=overview). */
+export const overviewBack = (params: { get: (key: string) => string | null } | null) =>
+  params?.get("from") === "overview" ? { href: "/admin", label: "Return to overview" } : null;
 
 const TONES = {
   slate: "bg-slate-100 text-slate-700",
@@ -683,6 +738,16 @@ export function InlineSpinner({ className }: { className?: string }) {
  * Button in the site's style (square, uppercase, widely spaced): the admin
  * counterpart of components/ui/Button, sized for tables and dialogs.
  */
+/** Link styled like an ActionButton (for navigation; never nest a button in a link). */
+export const actionLinkClass = (tone: "outline" | "dark" = "outline", size: "sm" | "md" = "sm") =>
+  cn(
+    "inline-flex items-center justify-center gap-2 border font-satoshi font-medium uppercase tracking-[0.15em] whitespace-nowrap transition-all duration-300",
+    size === "md" ? "h-11 px-7 text-[11px]" : "h-9 px-4 text-[10px]",
+    tone === "dark"
+      ? "bg-luxury-black border-luxury-black text-white hover:bg-slate-800 hover:border-slate-800"
+      : "bg-white border-gray-200 text-luxury-black hover:border-luxury-gold hover:text-luxury-gold",
+  );
+
 export function ActionButton({
   children,
   onClick,

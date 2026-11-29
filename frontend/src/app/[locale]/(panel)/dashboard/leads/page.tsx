@@ -1,13 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Copy, ChevronDown } from "lucide-react";
+import { Copy, ChevronDown, PhoneCall, BadgeCheck, CalendarClock, PanelRightOpen } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
-import { LeadService, type Lead } from "@/services/lead.service";
+import { LeadService, type Lead, type ContactType } from "@/services/lead.service";
+import { DealService, DEAL_STATUS_LABELS, type DealClaim } from "@/services/deal.service";
 import { COMPANY_MANAGEMENT_ROLES, UserRole } from "@/types/enums";
 import { cn } from "@/lib/utils/cn";
-import { InlineSpinner } from "@/components/admin/AdminUI";
+import { ActionButton, InlineSpinner, ReasonModal, fmtGst, fmtMinutes } from "@/components/admin/AdminUI";
+import LogContactModal from "@/components/leads/LogContactModal";
+import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
+import ReportDealModal from "@/components/deals/ReportDealModal";
+
+const DEAL_TONE: Record<string, string> = {
+  SUBMITTED: "bg-amber-50 text-amber-700 border-amber-100",
+  MORE_INFO_REQUIRED: "bg-orange-50 text-orange-700 border-orange-100",
+  APPROVED: "bg-emerald-50 text-emerald-700 border-emerald-100",
+  REJECTED: "bg-rose-50 text-rose-700 border-rose-100",
+};
+
+const minutesBetween = (a: string, b: string) =>
+  Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000));
 
 const STAGES = [
   "NEW",
@@ -39,7 +54,18 @@ const STAGE_TONE: Record<string, string> = {
   LOST: "bg-rose-50 text-rose-700 border-rose-100",
 };
 
+// Suspense: the page reads ?lead= (notification links) from the URL.
 export default function LeadsPage() {
+  return (
+    <Suspense>
+      <LeadsView />
+    </Suspense>
+  );
+}
+
+function LeadsView() {
+  // Opened from a notification (?lead=...): that lead is highlighted.
+  const focusLeadId = useSearchParams().get("lead");
   const { data: session } = useSession();
   const userRole = (session?.user as any)?.role as UserRole | undefined;
   const canSeeAllCompanyLeads = !!userRole && COMPANY_MANAGEMENT_ROLES.includes(userRole);
@@ -49,6 +75,17 @@ export default function LeadsPage() {
   const [filter, setFilter] = useState<string>("ALL");
   // Leads whose stage is being saved, so their dropdown shows a loader.
   const [savingStage, setSavingStage] = useState<Record<string, boolean>>({});
+  // Closed-deal claims by lead.
+  const [claims, setClaims] = useState<Record<string, DealClaim>>({});
+  // Dialogs: log a contact (also asked when moving an unanswered lead to Contacted), lost reason, deal report.
+  const [contactFor, setContactFor] = useState<{ lead: Lead; toStage?: string } | null>(null);
+  const [lostFor, setLostFor] = useState<Lead | null>(null);
+  const [dealFor, setDealFor] = useState<Lead | null>(null);
+  // Lead details (history, follow-ups); a notification link opens it straight away.
+  const [detailsId, setDetailsId] = useState<string | null>(focusLeadId);
+  useEffect(() => {
+    if (focusLeadId) setDetailsId(focusLeadId);
+  }, [focusLeadId]);
 
   const fetchLeads = async () => {
     setIsLoading(true);
@@ -65,27 +102,90 @@ export default function LeadsPage() {
     setIsLoading(false);
   };
 
+  // Deal claims change rarely; loaded once per visit.
+  useEffect(() => {
+    DealService.listMine().then((res) => {
+      if (res.success && res.data) setClaims(Object.fromEntries(res.data.map((c) => [c.leadId, c])));
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!focusLeadId || isLoading) return;
+    document.getElementById(`lead-${focusLeadId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusLeadId, isLoading]);
+
+  const replaceLead = (id: string, patch: Partial<Lead>) =>
+    setLeads((list) => list.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+
+  /** Changes made in the details panel (follow-ups) show on the card too. */
+  const onDetailsChanged = useCallback(
+    (fresh: any) =>
+      replaceLead(fresh.id, {
+        stage: fresh.stage,
+        firstRespondedAt: fresh.firstRespondedAt,
+        lastActivityAt: fresh.lastActivityAt,
+        nextFollowUpAt: fresh.nextFollowUpAt,
+      }),
+    [],
+  );
+
   useEffect(() => {
     fetchLeads();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter, canSeeAllCompanyLeads]);
 
-  const handleStageChange = async (id: string, stage: string) => {
+  const handleStageChange = async (
+    id: string,
+    stage: string,
+    extra?: { note?: string; contact?: { type: ContactType; note?: string } },
+  ): Promise<boolean> => {
     const previous = leads.find((l) => l.id === id);
-    if (!previous || previous.stage === stage) return;
+    if (!previous || (previous.stage === stage && !extra?.contact)) return false;
+    // Moving an unanswered lead to Contacted needs the contact it is based on.
+    if (stage === "CONTACTED" && !previous.firstRespondedAt && !extra?.contact) {
+      setContactFor({ lead: previous, toStage: stage });
+      return false;
+    }
+    if (stage === "LOST" && !extra?.note) {
+      setLostFor(previous);
+      return false;
+    }
     setSavingStage((s) => ({ ...s, [id]: true }));
     // Show the new stage straight away; put it back if saving fails.
     setLeads((list) => list.map((l) => (l.id === id ? { ...l, stage } : l)));
-    const response = await LeadService.updateStage(id, stage);
+    const response = await LeadService.updateStage(id, stage, extra?.note, extra?.contact);
     setSavingStage((s) => ({ ...s, [id]: false }));
     if (response.success) {
+      const saved = response.data as Lead | undefined;
+      if (saved) replaceLead(id, { stage: saved.stage, firstRespondedAt: saved.firstRespondedAt });
       toast.success(`Stage updated to ${STAGE_LABELS[stage] ?? stage}`);
       // When a filter is on, a lead that no longer matches leaves the list.
       if (filter !== "ALL" && stage !== filter) setLeads((list) => list.filter((l) => l.id !== id));
-    } else {
-      setLeads((list) => list.map((l) => (l.id === id ? { ...l, stage: previous.stage } : l)));
-      toast.error(response.error || "Failed to update stage");
+      return true;
     }
+    replaceLead(id, { stage: previous.stage });
+    toast.error(response.error || "Failed to update stage");
+    return false;
+  };
+
+  /** Saves a logged contact; with a pending stage change, both together. */
+  const saveContact = async (type: ContactType, note: string) => {
+    if (!contactFor) return false;
+    const { lead, toStage } = contactFor;
+    if (toStage) return handleStageChange(lead.id, toStage, { contact: { type, note: note || undefined } });
+    const res = await LeadService.addActivity(lead.id, type, note || undefined);
+    if (!res.success) {
+      toast.error(res.error || "Could not save the contact");
+      return false;
+    }
+    const now = new Date().toISOString();
+    replaceLead(lead.id, {
+      firstRespondedAt: lead.firstRespondedAt ?? now,
+      stage: lead.stage === "NEW" ? "CONTACTED" : lead.stage,
+      lastActivityAt: now,
+    });
+    toast.success("Contact saved");
+    return true;
   };
 
   return (
@@ -129,9 +229,13 @@ export default function LeadsPage() {
       ) : (
         <div className="border border-gray-100 divide-y divide-gray-100">
           {leads.map((lead) => (
-            <div key={lead.id} className="px-6 py-5">
-              <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                <div className="min-w-0">
+            <div
+              key={lead.id}
+              id={`lead-${lead.id}`}
+              className={cn("px-6 py-5", focusLeadId === lead.id ? "bg-luxury-gold/5" : "")}
+            >
+              <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-sm font-medium text-luxury-black">
                       {lead.customerName}
@@ -165,9 +269,54 @@ export default function LeadsPage() {
                       <span>Assigned to {lead.assignedTo.name}</span>
                     )}
                   </div>
+                  <div className="flex items-center gap-3 mt-2 text-[11px] flex-wrap">
+                    {lead.firstRespondedAt ? (
+                      <span className="text-emerald-700">
+                        First response {fmtMinutes(minutesBetween(lead.createdAt, lead.firstRespondedAt))}
+                      </span>
+                    ) : (
+                      !["WON", "LOST"].includes(lead.stage) && <span className="text-amber-700">Not answered yet</span>
+                    )}
+                    {lead.nextFollowUpAt && !["WON", "LOST"].includes(lead.stage) && (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1",
+                          new Date(lead.nextFollowUpAt).getTime() < Date.now() ? "text-rose-600 font-medium" : "text-gray-500",
+                        )}
+                      >
+                        <CalendarClock size={11} aria-hidden="true" />
+                        {new Date(lead.nextFollowUpAt).getTime() < Date.now() ? "Follow-up overdue" : "Next follow-up"}{" "}
+                        {fmtGst(lead.nextFollowUpAt)}
+                      </span>
+                    )}
+                    {claims[lead.id] && (
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border inline-flex items-center gap-1",
+                          DEAL_TONE[claims[lead.id]!.status],
+                        )}
+                      >
+                        <BadgeCheck size={10} aria-hidden="true" /> Deal: {DEAL_STATUS_LABELS[claims[lead.id]!.status]}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-3 shrink-0 flex-wrap">
+                  <ActionButton onClick={() => setDetailsId(lead.id)}>
+                    <PanelRightOpen size={12} aria-hidden="true" /> Details
+                  </ActionButton>
+                  <ActionButton onClick={() => setContactFor({ lead })}>
+                    <PhoneCall size={12} aria-hidden="true" /> Log contact
+                  </ActionButton>
+                  {!lead.isDuplicate &&
+                    (!claims[lead.id] ? (
+                      <ActionButton onClick={() => setDealFor(lead)}>Report closed deal</ActionButton>
+                    ) : claims[lead.id]!.status === "MORE_INFO_REQUIRED" ? (
+                      <ActionButton tone="gold" onClick={() => setDealFor(lead)}>
+                        Update deal
+                      </ActionButton>
+                    ) : null)}
                   <div className="relative">
                     <select
                       value={lead.stage}
@@ -194,6 +343,45 @@ export default function LeadsPage() {
             </div>
           ))}
         </div>
+      )}
+
+      <LeadDetailDrawer
+        leadId={detailsId}
+        audience="company"
+        onClose={() => setDetailsId(null)}
+        onChanged={onDetailsChanged}
+      />
+
+      <LogContactModal
+        open={!!contactFor}
+        customerName={contactFor?.lead.customerName}
+        title={contactFor?.toStage ? "Mark as contacted" : "Log contact"}
+        confirmLabel={contactFor?.toStage ? "Save and mark contacted" : "Save contact"}
+        onClose={() => setContactFor(null)}
+        onSubmit={saveContact}
+      />
+
+      <ReasonModal
+        open={!!lostFor}
+        title="Mark lead as lost"
+        description="Why was this enquiry lost? This is kept in the lead history."
+        reasonLabel="Reason"
+        confirmLabel="Mark as lost"
+        tone="danger"
+        onClose={() => setLostFor(null)}
+        onConfirm={async (reason) => (lostFor ? handleStageChange(lostFor.id, "LOST", { note: reason }) : false)}
+      />
+
+      {dealFor && (
+        <ReportDealModal
+          open
+          leadId={dealFor.id}
+          customerName={dealFor.customerName}
+          listingTitle={dealFor.listing.title}
+          existing={claims[dealFor.id] ?? null}
+          onClose={() => setDealFor(null)}
+          onSaved={(claim) => setClaims((c) => ({ ...c, [claim.leadId]: claim }))}
+        />
       )}
     </div>
   );

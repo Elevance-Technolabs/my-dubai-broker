@@ -20,6 +20,7 @@ import {
   BarChart3,
   Settings2,
   Bell,
+  HandCoins,
 } from "lucide-react";
 import { NotificationService, type SidebarBadges } from "@/services/notification.service";
 import { cn } from "@/lib/utils/cn";
@@ -287,6 +288,17 @@ export default function Sidebar() {
               href="/admin/leads"
               isActive={pathname?.startsWith("/admin/leads")}
               onClick={closeSidebar}
+            />
+          )}
+
+          {isPlatformStaff && (
+            <SidebarItem
+              icon={HandCoins}
+              label="Verified Deals"
+              href="/admin/deals"
+              isActive={pathname?.startsWith("/admin/deals")}
+              onClick={closeSidebar}
+              badge={badges.dealsPending}
             />
           )}
 

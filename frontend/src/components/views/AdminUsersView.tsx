@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import Link from "next/link";
 import { Copy, UserPlus } from "lucide-react";
 import { AdminService } from "@/services/admin.service";
 import { useSession } from "@/lib/auth-client";
@@ -162,10 +163,22 @@ export default function AdminUsersView() {
               {users.map((u) => (
                 <tr key={u.id} className="hover:bg-slate-50/50">
                   <td className="px-5 py-4">
-                    <p className="font-medium text-luxury-black">{u.name}</p>
+                    <Link href={`/admin/users/${u.id}`} className="font-medium text-luxury-black hover:text-luxury-gold">
+                      {u.name}
+                    </Link>
                     <p className="text-xs text-slate-500">{u.email}</p>
                   </td>
-                  {type === "partner" && <td className="px-5 py-4 text-slate-700">{u.company?.name ?? "—"}</td>}
+                  {type === "partner" && (
+                    <td className="px-5 py-4 text-slate-700">
+                      {u.company ? (
+                        <Link href={`/admin/companies/${u.company.id}`} className="hover:text-luxury-gold underline-offset-2 hover:underline">
+                          {u.company.name}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
                   <td className="px-5 py-4">
                     <select
                       value={u.role}

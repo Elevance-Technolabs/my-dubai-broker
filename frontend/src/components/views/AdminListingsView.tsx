@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ImageOff, LayoutGrid, Rows3 } from "lucide-react";
+import { AlertTriangle, ExternalLink, ImageOff, LayoutGrid, Rows3 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminService } from "@/services/admin.service";
 import { listingService } from "@/services/listing.service";
@@ -23,6 +23,8 @@ import {
   OFFERING_OPTIONS,
   PUBLICATION_OPTIONS,
   PageHeader,
+  filtersFromUrl,
+  overviewBack,
   Pagination,
   Pill,
   ReasonModal,
@@ -86,12 +88,12 @@ const emptyFilters = {
   dateFrom: "",
   dateTo: "",
   sort: "",
+  flagged: "",
 };
 
 export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
   const { data: session } = useSession();
   const isSuperAdmin = (session?.user as any)?.role === "super_admin";
-  const [filters, setFilters] = useState(emptyFilters);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -102,6 +104,8 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
   const [selected, setSelected] = useState<any>(null);
   const [decision, setDecision] = useState<{ row: any; status: Decision } | null>(null);
   const searchParams = useSearchParams();
+  // Opened from an Overview card: start with its filter (e.g. ?publicationStatus=LIVE).
+  const [filters, setFilters] = useState(() => filtersFromUrl(searchParams, emptyFilters));
   const linkedListingId = searchParams.get("listing");
 
   // Opened from a notification: show that listing's details straight away.
@@ -257,6 +261,7 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
   return (
     <div className="animate-fade-in-up">
       <PageHeader
+        back={overviewBack(searchParams)}
         title={mode === "queue" ? "Listing Approvals" : "All Listings"}
         subtitle={
           !isSuperAdmin
@@ -305,7 +310,14 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
         ) : (
           <StatTile label="Assigned to you" value={data?.pagination?.total ?? "—"} />
         )}
-        <StatTile label="Showing" value={rows.length} hint={`Page ${page}`} />
+        <StatTile
+          label="Trust flags"
+          value={data?.summary?.flagged ?? "—"}
+          tone={(data?.summary?.flagged ?? 0) > 0 ? "amber" : "slate"}
+          hint="Duplicates, availability, expiry, media, claims"
+          onClick={() => setFilter("flagged", filters.flagged ? "" : "true")}
+          active={!!filters.flagged}
+        />
       </div>
 
       <FilterBar onReset={() => { setFilters(emptyFilters); setPage(1); }}>
@@ -327,6 +339,12 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
         {mode === "all" && (
           <FilterSelect label="Publication" value={filters.publicationStatus} onChange={(v) => setFilter("publicationStatus", v)} options={PUBLICATION_OPTIONS} />
         )}
+        <FilterSelect
+          label="Trust flags"
+          value={filters.flagged}
+          onChange={(v) => setFilter("flagged", v)}
+          options={[{ value: "true", label: "Flagged only" }]}
+        />
         <NumberField label="Score min" value={filters.scoreMin} min={0} max={100} onChange={(v) => setFilter("scoreMin", v)} />
         <NumberField label="Score max" value={filters.scoreMax} min={0} max={100} onChange={(v) => setFilter("scoreMax", v)} />
         <DateField label="Created from" value={filters.dateFrom} onChange={(v) => setFilter("dateFrom", v)} />
@@ -375,6 +393,9 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
                   {row.visibilityLevel && <Pill tone="blue">{row.visibilityLevel}</Pill>}
                   {row.pendingChanges && <Pill tone="gold">Changes pending</Pill>}
                   {row.overdue && <Pill tone="red">Overdue</Pill>}
+                  {(row.flags ?? []).map((f: string) => (
+                    <Pill key={f} tone="red">{f}</Pill>
+                  ))}
                 </div>
                 {row.actionRequired && <p className="text-xs text-amber-700">{row.actionRequired}</p>}
                 <div className="flex flex-wrap gap-2 pt-3" onClick={(e) => e.stopPropagation()}>
@@ -430,6 +451,9 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
                     <div className="flex flex-col items-start gap-1">
                       <StatusPill status={row.approvalStatus} label={row.approvalLabel} />
                       {row.pendingChanges && <Pill tone="gold">Changes pending</Pill>}
+                      {(row.flags ?? []).map((f: string) => (
+                        <Pill key={f} tone="red">{f}</Pill>
+                      ))}
                     </div>
                   </td>
                   <td className="px-4 py-3"><StatusPill status={row.publicationStatus} label={row.publicationLabel} /></td>
@@ -588,6 +612,31 @@ function ListingDrawer({
         <div className="p-4 bg-luxury-gold/5 border-l-2 border-luxury-gold text-sm text-luxury-black">
           <span className="font-medium">Reason shown to partner: </span>
           {listing.adminRejectionReason}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        {listing.publicationStatus === "LIVE" && listing.approvalStatus === "APPROVED" ? (
+          <a
+            href={`/details/${listing.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-luxury-gold hover:underline underline-offset-2"
+          >
+            View live listing <ExternalLink size={11} aria-hidden="true" />
+          </a>
+        ) : (
+          <span className="text-xs text-gray-400">Not on the public website ({listing.publicationLabel ?? listing.publicationStatus}).</span>
+        )}
+        <span className="text-xs text-gray-400">Sponsored placement: none (organic ranking only).</span>
+      </div>
+      {(row.flags ?? []).length > 0 && (
+        <div className="p-4 bg-rose-50/60 border-l-2 border-rose-500 text-sm">
+          <p className="font-medium text-luxury-black mb-1">Check before approving</p>
+          <ul className="list-disc ml-5 text-gray-600">
+            {row.flags.map((f: string) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
         </div>
       )}
       {(listing.media?.photos ?? []).length > 0 && (
