@@ -1,12 +1,14 @@
 "use client";
 "use no memo";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { MapPin, Plus, X as XIcon } from "lucide-react";
 import Input from "@/components/ui/Input";
 import { cn } from "@/lib/utils/cn";
 import { isDirectVideoFile, toVideoEmbed } from "@/lib/utils/videoEmbed";
+import { SearchableSelect } from "@/components/admin/AdminUI";
+import { listingService } from "@/services/listing.service";
 
 export const LABEL = "text-[10px] uppercase tracking-widest text-gray-500";
 
@@ -191,6 +193,92 @@ export function ListingExtrasFields() {
  * A list of features: tick common ones, or type your own. Saved as a list of
  * names, shown under "Features" on the public page.
  */
+const OTHER = "__other__";
+
+/**
+ * Real Estate Developer: a searchable list kept by the Super Admin, with
+ * "Other" last for a developer not on it. A name typed under Other is saved
+ * on this listing only and never added to the list.
+ */
+export function DeveloperField({
+  name = "developer",
+  label,
+  placeholder = "Select developer",
+}: {
+  name?: string;
+  label: string;
+  placeholder?: string;
+}) {
+  const { watch, setValue, formState } = useFormContext();
+  const value: string = watch(name) ?? "";
+  const [developers, setDevelopers] = useState<string[] | null>(null);
+  const [other, setOther] = useState(false);
+  const error = (formState.errors as Record<string, { message?: string } | undefined>)[name]?.message;
+
+  useEffect(() => {
+    let cancelled = false;
+    listingService.getDevelopers().then((res) => {
+      if (!cancelled) setDevelopers(res.success && res.data ? res.data : []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // A saved name that is not on the list (typed under Other earlier) opens as
+  // Other, whether the list or the listing's values arrive first.
+  useEffect(() => {
+    if (developers && value && !developers.some((d) => d.toLowerCase() === value.toLowerCase())) setOther(true);
+  }, [developers, value]);
+
+  const set = (v: string) => setValue(name, v, { shouldDirty: true, shouldValidate: true });
+  const listed = developers?.find((d) => d.toLowerCase() === value.toLowerCase());
+
+  return (
+    <div className="flex flex-col min-w-0">
+      <label htmlFor={`${name}-select`} className={cn(LABEL, "mb-2 ml-1")}>
+        {label}
+      </label>
+      <SearchableSelect
+        id={`${name}-select`}
+        ariaLabel={label}
+        value={other ? OTHER : listed ?? ""}
+        onChange={(v) => {
+          if (v === OTHER) {
+            setOther(true);
+            if (listed) set("");
+          } else {
+            setOther(false);
+            set(v);
+          }
+        }}
+        options={[...(developers ?? []).map((d) => ({ value: d, label: d })), { value: OTHER, label: "Other" }]}
+        placeholder={developers ? placeholder : "Loading developers…"}
+        allLabel={value || other ? "None" : null}
+        searchPlaceholder="Search developers"
+        invalid={!!error && !other}
+        triggerClassName="h-[42px] px-4 min-w-0"
+      />
+      {other && (
+        <input
+          type="text"
+          autoFocus={!value}
+          value={value}
+          maxLength={120}
+          onChange={(e) => set(e.target.value)}
+          placeholder="Enter developer name"
+          aria-label="Developer name"
+          className={cn(
+            "mt-2 w-full border px-4 py-2.5 text-sm font-sans focus:outline-none focus:border-gold transition-colors placeholder:text-gray-400",
+            error ? "border-red-500 bg-red-50" : "border-gray-200",
+          )}
+        />
+      )}
+      {error && <p className="text-sm text-red-500 mt-0.5">{error}</p>}
+    </div>
+  );
+}
+
 export function FeaturePicker({
   name,
   label,
@@ -242,8 +330,8 @@ export function FeaturePicker({
               className={cn(
                 "inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] transition-colors",
                 on
-                  ? "border-luxury-gold bg-luxury-gold/10 text-luxury-black"
-                  : "border-gray-200 bg-white text-gray-500 hover:border-gray-400",
+                  ? "border-luxury-gold bg-luxury-gold/10 text-luxury-black font-medium"
+                  : "border-gray-300 bg-white text-gray-600 hover:border-luxury-gold hover:text-luxury-black",
               )}
             >
               {on ? <XIcon size={10} /> : <Plus size={10} />}
@@ -263,12 +351,12 @@ export function FeaturePicker({
             }
           }}
           placeholder={placeholder}
-          className="w-full border border-gray-200 px-4 py-2 text-sm focus:border-gold focus:outline-none placeholder:text-gray-300"
+          className="w-full border border-gray-300 px-4 py-2 text-sm focus:border-gold focus:outline-none placeholder:text-gray-400"
         />
         <button
           type="button"
           onClick={addDraft}
-          className="shrink-0 border border-gray-200 px-4 text-[10px] uppercase tracking-widest text-gray-600 hover:border-luxury-gold hover:text-luxury-gold"
+          className="shrink-0 border border-gray-300 px-4 text-[10px] uppercase tracking-widest text-gray-600 hover:border-luxury-gold hover:text-luxury-gold"
         >
           Add
         </button>

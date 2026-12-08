@@ -8,7 +8,8 @@ import { getCompany360 } from "./admin.company360.js";
 import { getUserProfile } from "./admin.userProfile.js";
 import { exportAuditLogCsv, getAuditLog } from "./admin.audit.js";
 import { updateAlertThresholds } from "../notifications/alerts.js";
-import { alertConfigSchema } from "./admin.validation.js";
+import { alertConfigSchema, developersConfigSchema } from "./admin.validation.js";
+import { updateDevelopers } from "../listings/developers.js";
 import { recalculateAllScores } from "../scoring/scoring.service.js";
 import { mapCompanyMedia } from "../companies/companies.mapper.js";
 import { CompanyStatus, ApprovalStatus } from "../../../generated/prisma/client.js";
@@ -258,6 +259,11 @@ export const updateQualityConfigHandler = async (req: Request, res: Response) =>
 export const updateRankingConfigHandler = async (req: Request, res: Response) => {
 	const result = await adminInsights.updateRankingConfig(req.body.components, req.body.reason, req.user.id);
 	sendSuccess(res, result, "Ranking rules updated and visibility recalculated");
+};
+
+export const updateDevelopersConfigHandler = async (req: Request, res: Response) => {
+	const { reason, developers } = developersConfigSchema.parse(req.body);
+	sendSuccess(res, await updateDevelopers(developers, reason, req.user.id), "Developer list updated");
 };
 
 export const updateAlertConfigHandler = async (req: Request, res: Response) => {

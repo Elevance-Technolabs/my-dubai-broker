@@ -1,6 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 import { clearApiCache } from "@/core/api";
-import { adminClient } from "better-auth/client/plugins";
+import { adminClient, emailOTPClient } from "better-auth/client/plugins";
 import { clearAuthToken, getAuthToken, setAuthToken } from "./auth-token";
 
 export const authClient = createAuthClient({
@@ -19,11 +19,11 @@ export const authClient = createAuthClient({
         additionalFields: {
             role: {
                 type: "string",
-                // "viewer" is the least-privileged real role — every account
+                // "agent" is the least-privileged role — every account
                 // creation path (onboarding, invitations) sets this
                 // explicitly server-side regardless, this is just the
                 // client-side type/default matching the server config.
-                defaultValue: "viewer"
+                defaultValue: "agent"
             },
             companyId: {
                 type: "string",
@@ -31,13 +31,13 @@ export const authClient = createAuthClient({
             }
         }
     },
-    plugins: [adminClient()]
+    plugins: [adminClient(), emailOTPClient()]
 });
 
 // Sign-up is never called directly from the browser — every account is
 // created server-side (company onboarding, invitation acceptance), so
 // there's no `signUp` export here.
-export const { signIn, useSession, requestPasswordReset, resetPassword } = authClient;
+export const { signIn, useSession, requestPasswordReset, resetPassword, emailOtp } = authClient;
 
 // Always drop the stored bearer token, even if the server call fails —
 // otherwise a stale token would keep the user "signed in" on this device.

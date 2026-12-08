@@ -31,7 +31,7 @@ type RuleCheck = {
 };
 
 type ScoringListing = Prisma.ListingGetPayload<{
-	include: { availability: true; company: { select: { status: true } } };
+	include: { availability: true; company: { select: { status: true } }; permits: { select: { id: true } } };
 }>;
 
 export type QualityCheckResult = {
@@ -102,7 +102,10 @@ const evaluateCheck = (
 		case "videoUrl":
 			return { passed: !!l.videoUrl, action: "Add a video" };
 		case "licenseNumber":
-			return { passed: !!l.licenseNumber?.trim(), action: "Add the permit, licence or registration number" };
+			// Real Estate: an approved permit (listing_permits) takes the place of the number.
+			return l.category === "REAL_ESTATE"
+				? { passed: l.permits.length > 0, action: "Get the listing's permit approved" }
+				: { passed: !!l.licenseNumber?.trim(), action: "Add the permit, licence or registration number" };
 		case "company.status":
 			return { passed: l.company?.status === "APPROVED", action: "Company verification must be approved" };
 		case "city":
@@ -194,7 +197,11 @@ export const computeQuality = async (listing: ScoringListing) => {
 export const recalculateQuality = async (listingId: string) => {
 	const listing = await prisma.listing.findUnique({
 		where: { id: listingId },
-		include: { availability: true, company: { select: { status: true } } },
+		include: {
+			availability: true,
+			company: { select: { status: true } },
+			permits: { where: { status: "ACTIVE" }, select: { id: true } },
+		},
 	});
 	if (!listing) return null;
 

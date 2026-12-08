@@ -7,12 +7,12 @@ import { effectiveDocumentStatus } from "../admin/admin.service.js";
 /**
  * Company owner / manager / agent dashboard (plan Sections 5–6): what is
  * live, what needs attention, how listings perform and what to do next.
- * Owners, managers and viewers see the whole company; agents and
- * coordinators see only their own listings (and agents their own leads).
+ * Owners and managers see the whole company; agents see only their own
+ * listings and leads.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
-const COMPANY_WIDE_ROLES = ["company_owner", "company_manager", "viewer"];
+const COMPANY_WIDE_ROLES = ["company_owner", "company_manager"];
 const LEAD_ROLES = ["company_owner", "company_manager", "agent"];
 const OPEN_STAGES = ["NEW", "CONTACTED", "QUALIFIED", "APPOINTMENT", "NEGOTIATION"];
 
@@ -20,7 +20,7 @@ type Requester = { userId: string; companyId?: string | null; role: string };
 
 export const getCompanyDashboard = async (
 	requester: Requester,
-	q: { from?: Date; to?: Date; category?: string },
+	q: { from?: Date; to?: Date; category?: string; agentId?: string },
 ) => {
 	if (!requester.companyId) throw new AppError("You must belong to a company.", 403);
 	const companyId = requester.companyId;
@@ -31,16 +31,29 @@ export const getCompanyDashboard = async (
 	const to = q.to ?? new Date();
 	const from = q.from ?? new Date(to.getTime() - 30 * DAY);
 
+	// Agent filter (owners and managers): one team member's listings (the
+	// agent who created them) and the leads assigned to them. Agents already
+	// see only their own work, so it does not apply.
+	const team = companyWide
+		? await prisma.user.findMany({
+				where: { companyId, role: { in: ["company_owner", "company_manager", "agent"] } },
+				select: { id: true, name: true, role: true, banned: true },
+				orderBy: { name: "asc" },
+			})
+		: [];
+	const agent = q.agentId ? team.find((m) => m.id === q.agentId) ?? null : null;
+	if (q.agentId && !agent) throw new AppError("That agent is not part of your company.", 400);
+
 	const listingScope: Prisma.ListingWhereInput = {
 		companyId,
 		publicationStatus: { not: "DELETED" },
-		...(companyWide ? {} : { creatorId: requester.userId }),
+		...(companyWide ? (agent ? { creatorId: agent.id } : {}) : { creatorId: requester.userId }),
 		...(q.category ? { category: q.category as any } : {}),
 	};
 	const leadScope: Prisma.LeadWhereInput = {
 		companyId,
 		isDuplicate: false,
-		...(isManagement ? {} : { assignedToId: requester.userId }),
+		...(isManagement ? (agent ? { assignedToId: agent.id } : {}) : { assignedToId: requester.userId }),
 		...(q.category ? { listing: { category: q.category as any } } : {}),
 	};
 
@@ -80,16 +93,18 @@ export const getCompanyDashboard = async (
 					},
 				})
 			: Promise.resolve([]),
-		isManagement
+		// Company documents are not anyone's own work: left out when one agent is selected.
+		isManagement && !agent
 			? prisma.companyDocument.findMany({
 					where: { companyId },
 					select: { id: true, documentType: true, status: true, expiryDate: true },
 				})
 			: Promise.resolve([]),
 		prisma.statusHistory.findMany({
-			where: companyWide
-				? { OR: [{ companyId }, { listing: { companyId } }] }
-				: { listing: { companyId, creatorId: requester.userId } },
+			where:
+				companyWide && !agent
+					? { OR: [{ companyId }, { listing: { companyId } }] }
+					: { listing: { companyId, creatorId: agent?.id ?? requester.userId } },
 			orderBy: { createdAt: "desc" },
 			take: 15,
 			select: { createdAt: true, entityType: true, fromStatus: true, toStatus: true, reason: true, actorId: true, listing: { select: { id: true, title: true } } },
@@ -150,7 +165,7 @@ export const getCompanyDashboard = async (
 					},
 				]
 			: []),
-		...(isManagement
+		...(isManagement && !agent
 			? [
 					{
 						key: "documents",
@@ -295,6 +310,9 @@ export const getCompanyDashboard = async (
 	return {
 		scope: companyWide ? "company" : "own",
 		role: requester.role,
+		agent: agent ? { id: agent.id, name: agent.name } : null,
+		// Choices for the Agent filter (owners and managers).
+		team: team.map((m) => ({ id: m.id, name: m.name, role: m.role, active: !m.banned })),
 		company: { name: company.name, status: company.status, leadSlaMinutes: sla },
 		range: { from, to },
 		counts: {

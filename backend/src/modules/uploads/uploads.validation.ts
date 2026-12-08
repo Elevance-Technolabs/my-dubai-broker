@@ -21,6 +21,8 @@ export const UPLOAD_CONTEXTS = [
 	"company-document",
 	// Private proof for a closed-deal claim (title deed, Ejari, contract...).
 	"deal-evidence",
+	// A Real Estate listing's permit (PDF, private).
+	"listing-permit",
 	"product-image",
 ] as const;
 
@@ -43,12 +45,14 @@ const createPresignSchema = (
 		uploadContext: z.enum(UPLOAD_CONTEXTS).optional(),
 	});
 
-// Signed-in uploads are images, except company documents (a registration
-// resubmitted after changes were requested), which may also be PDFs.
+// Signed-in uploads are images, except documents that may be PDFs: company
+// documents (a registration resubmitted after changes were requested), deal
+// evidence and listing permits.
+const PDF_CONTEXTS = ["company-document", "deal-evidence", "listing-permit"];
 export const presignUploadSchema = createPresignSchema(
 	ALLOWED_CONTENT_TYPES,
 	"Only JPEG, PNG, WebP images and PDF files are allowed",
-).refine((d) => d.contentType !== "application/pdf" || d.uploadContext === "company-document" || d.uploadContext === "deal-evidence", {
+).refine((d) => d.contentType !== "application/pdf" || PDF_CONTEXTS.includes(d.uploadContext ?? ""), {
 	message: "Only JPEG, PNG and WebP images are allowed",
 	path: ["contentType"],
 });

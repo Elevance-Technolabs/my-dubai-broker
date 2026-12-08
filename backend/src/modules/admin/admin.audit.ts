@@ -47,7 +47,7 @@ const buildWhere = async (q: AuditQuery): Promise<Prisma.AuditLogWhereInput> => 
 	if (q.from || q.to) and.push({ createdAt: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } });
 	if (q.category) {
 		// Events of companies in that category (company, listing, deal and team events all carry companyId).
-		const companies = await prisma.company.findMany({ where: { categories: { has: q.category as any } }, select: { id: true } });
+		const companies = await prisma.company.findMany({ where: { category: q.category as any }, select: { id: true } });
 		const ids = companies.map((c) => c.id);
 		and.push({ OR: [{ companyId: { in: ids } }, { entityId: { in: ids } }] });
 	}

@@ -54,7 +54,7 @@ export const listingBaseShape = {
     "Use a YouTube, Vimeo or Google Drive video link (or a direct .mp4 link)",
   ),
   vrTourUrl: urlField("Virtual tour link"),
-  qualityNarrative: requiredText("Quality narrative"),
+  qualityNarrative: requiredText("Why this listing deserves to be seen"),
   primaryEmail: emailField("Email"),
   primaryPhone: phoneField("Phone number"),
   internalReferenceCode: optionalText("Reference code", 100),
@@ -185,7 +185,8 @@ export const toCommonPayload = (data: {
   primaryEmail: string;
   primaryPhone: string;
   internalReferenceCode?: string;
-  licenseNumber: string;
+  /** Not for Real Estate, which has a permit instead. */
+  licenseNumber?: string;
   country?: string;
   city?: string;
   area?: string;

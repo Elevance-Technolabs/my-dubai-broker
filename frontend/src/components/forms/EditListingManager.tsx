@@ -7,6 +7,7 @@ import YachtListingForm from "./YachtListingForm";
 import RealEstateListingForm from "./RealEstateListingForm";
 import JetListingForm from "./JetListingForm";
 import HelicopterListingForm from "./HelicopterListingForm";
+import { LISTING_FORMS } from "./ListingManager";
 import {
   CarListingDict,
   HomeDict,
@@ -237,7 +238,6 @@ export default function EditListingManager({
                     : "RENT_YEARLY"
                   : "SALE",
           propertyType: listing.assetType ?? "",
-          permitNumber: text(d.permitNumber),
           building: text(d.building),
           bedrooms: d.bedrooms,
           bathrooms: d.bathrooms,
@@ -297,9 +297,9 @@ export default function EditListingManager({
         <CarListingForm
           dict={carDict}
           locale={locale}
-          categoryId=""
+          categoryId={LISTING_FORMS.cars.id}
           onCategoryChange={noop}
-          categories={[]}
+          categories={[LISTING_FORMS.cars]}
           mode="edit"
           listingId={listingId}
           initialData={initialData as any}
@@ -310,9 +310,9 @@ export default function EditListingManager({
         <JetListingForm
           dict={jetDict}
           locale={locale}
-          categoryId=""
+          categoryId={LISTING_FORMS.jets.id}
           onCategoryChange={noop}
-          categories={[]}
+          categories={[LISTING_FORMS.jets]}
           mode="edit"
           listingId={listingId}
           initialData={initialData as any}
@@ -323,9 +323,9 @@ export default function EditListingManager({
         <HelicopterListingForm
           dict={helicopterDict}
           locale={locale}
-          categoryId=""
+          categoryId={LISTING_FORMS.helicopters.id}
           onCategoryChange={noop}
-          categories={[]}
+          categories={[LISTING_FORMS.helicopters]}
           mode="edit"
           listingId={listingId}
           initialData={initialData as any}
@@ -336,9 +336,9 @@ export default function EditListingManager({
         <YachtListingForm
           dict={yachtDict}
           locale={locale}
-          categoryId=""
+          categoryId={LISTING_FORMS.yachts.id}
           onCategoryChange={noop}
-          categories={[]}
+          categories={[LISTING_FORMS.yachts]}
           mode="edit"
           listingId={listingId}
           initialData={initialData as any}
@@ -349,9 +349,9 @@ export default function EditListingManager({
         <RealEstateListingForm
           dict={realEstateDict}
           locale={locale}
-          categoryId=""
+          categoryId={LISTING_FORMS.realEstate.id}
           onCategoryChange={noop}
-          categories={[]}
+          categories={[LISTING_FORMS.realEstate]}
           mode="edit"
           listingId={listingId}
           initialData={initialData as any}

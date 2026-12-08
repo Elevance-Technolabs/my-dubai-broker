@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.middleware.js";
-import { requireCapability } from "../../middleware/permissions.js";
+import { requireCapability, requireCompanyOwnerOrManager } from "../../middleware/permissions.js";
 import { rateLimit } from "../../middleware/rateLimit.js";
 import { validate } from "../../middleware/validate.js";
 import {
@@ -9,6 +9,7 @@ import {
 	getMyCompanyHandler,
 	getCompanyDashboardHandler,
 	getCompanyUsersHandler,
+	getTeamMemberProfileHandler,
 	deactivateUserHandler,
 	reactivateUserHandler,
 	updateUserPermissionsHandler,
@@ -37,12 +38,10 @@ router.post(
 	asyncHandler(updateOnboardingHandler),
 );
 
-router.get(
-	"/me/users",
-	requireAuth,
-	requireCapability("team.deactivate_users"),
-	asyncHandler(getCompanyUsersHandler),
-);
+// The team list and each member's profile: owner and managers (read only).
+// Deactivating and changing permissions stay owner-only (team.* capabilities).
+router.get("/me/users", requireAuth, requireCompanyOwnerOrManager, asyncHandler(getCompanyUsersHandler));
+router.get("/me/users/:userId/profile", requireAuth, requireCompanyOwnerOrManager, asyncHandler(getTeamMemberProfileHandler));
 router.post(
 	"/me/users/:userId/deactivate",
 	requireAuth,

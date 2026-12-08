@@ -43,6 +43,13 @@ export default function AdminPanelLayout({
   const isStaff = !!role && PLATFORM_STAFF_ROLES.includes(role as any);
   const cached = userId && companyCache?.userId === userId ? companyCache.company : undefined;
 
+  // Darker dashboard text (globals.css .panel-ui) also for pop-ups and side
+  // panels, which are rendered straight into <body>.
+  useEffect(() => {
+    document.body.classList.add("panel-ui");
+    return () => document.body.classList.remove("panel-ui");
+  }, []);
+
   const [company, setCompany] = useState<any>(cached ?? null);
   const [loading, setLoading] = useState(cached === undefined && !isStaff);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +113,7 @@ export default function AdminPanelLayout({
       {company && company.status !== CompanyStatus.APPROVED ? (
         <CompanyStatusView company={company} />
       ) : (
-        <div className="bg-white min-h-screen">
+        <div className="panel-ui bg-white min-h-screen">
           <Sidebar />
           <main className="lg:pl-64 min-h-screen">
             <div className="container bg-[#FCFCFC] mx-auto px-8 py-12 min-h-screen">

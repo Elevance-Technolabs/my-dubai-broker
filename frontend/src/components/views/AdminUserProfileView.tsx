@@ -110,7 +110,7 @@ export default function AdminUserProfileView({ id }: { id: string }) {
               "Platform staff"
             )}
           </Row>
-          {u.company && <Row label="Category">{u.company.categories.map(humanize).join(", ")}</Row>}
+          {u.company && <Row label="Category">{humanize(u.company.category)}</Row>}
           <Row label="Role">{humanize(u.role)}</Row>
           <Row label="Phone">{u.phone ?? "—"}</Row>
           {u.brn && <Row label="BRN">{u.brn}</Row>}

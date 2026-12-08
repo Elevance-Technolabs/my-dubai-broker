@@ -218,7 +218,7 @@ export default function AdminCompaniesView() {
             <thead>
               <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
                 <th className="px-5 py-4 font-medium">Company</th>
-                <th className="px-5 py-4 font-medium">Categories</th>
+                <th className="px-5 py-4 font-medium">Category</th>
                 {isSuperAdmin && <th className="px-5 py-4 font-medium">Reviewer</th>}
                 <th className="px-5 py-4 font-medium">Submitted</th>
                 <th className="px-5 py-4 font-medium">Waiting</th>
@@ -246,11 +246,7 @@ export default function AdminCompaniesView() {
                     </button>
                   </td>
                   <td className="px-5 py-4">
-                    <div className="flex flex-wrap gap-1 max-w-[220px]">
-                      {(c.categories ?? []).map((cat: string) => (
-                        <Pill key={cat}>{CATEGORY_LABELS[cat] ?? humanize(cat)}</Pill>
-                      ))}
-                    </div>
+                    <Pill>{CATEGORY_LABELS[c.category] ?? humanize(c.category)}</Pill>
                   </td>
                   {isSuperAdmin && (
                     <td className="px-5 py-4">
@@ -451,7 +447,7 @@ function CompanyDrawer({
                 <Field label="Team members" value={String(company.users?.length ?? 0)} />
                 <Field label="Listings" value={String(company._count?.listings ?? 0)} />
                 <Field label="Leads" value={String(company._count?.leads ?? 0)} />
-                <Field label="Categories" value={(company.categories ?? []).map((c: string) => CATEGORY_LABELS[c] ?? c).join(", ")} />
+                <Field label="Category" value={CATEGORY_LABELS[company.category] ?? humanize(company.category)} />
                 <Field label="Submitted" value={fmtDateTime(company.onboardingCompletedAt ?? company.createdAt)} />
               </SectionCard>
               <SectionCard title="Assigned reviewer" className="md:col-span-2">

@@ -100,6 +100,14 @@ enum PublicationStatus {
   SOLD_OUT
 }
 
+/// A Real Estate listing's advertising permit (see ListingPermit).
+enum PermitStatus {
+  PENDING // waiting for review (a new listing's permit, or a renewal)
+  ACTIVE // the listing's current permit
+  REJECTED // a renewal the reviewer did not accept
+  SUPERSEDED // replaced by a newer permit
+}
+
 /// Company lifecycle. SUSPENDED is a post-approval state.
 enum CompanyStatus {
   DRAFT
@@ -135,8 +143,6 @@ enum UserRole {
   company_owner
   company_manager
   agent
-  listing_coordinator
-  viewer
 }
 
 enum UploadStatus {
@@ -230,7 +236,8 @@ model User {
   sessions      Session[]
   accounts      Account[]
 
-  role UserRole @default(viewer)
+  // Every path that creates a user sets the role; agent is the least-privileged one.
+  role UserRole @default(agent)
 
   // Company membership
   company   Company? @relation(fields: [companyId], references: [id])
@@ -273,6 +280,8 @@ model User {
   reviewingListings   Listing[]        @relation("ListingReviewer")
   deletedListings     Listing[]        @relation("ListingDeletedBy")
   reviewNotes         ReviewNote[]
+  permitsSubmitted    ListingPermit[]  @relation("PermitSubmitter")
+  permitsReviewed     ListingPermit[]  @relation("PermitReviewer")
 
   @@map("user")
 }
@@ -346,8 +355,9 @@ model Company {
   status          CompanyStatus @default(DRAFT)
   rejectionReason String?
 
-  // Enabled categories (max 1 in Phase 1, enforced at API level)
-  categories CompanyCategory[]
+  // The one category the company sells in. Chosen at sign-up and fixed:
+  // selling in another category needs a separate company account.
+  category CompanyCategory
 
   // Profile
   name           String   @unique
@@ -586,6 +596,7 @@ model Listing {
   availability      Availability?
   approvalReviews   ApprovalReview[]
   statusHistory     StatusHistory[]    @relation("ListingStatusHistory")
+  permits           ListingPermit[]
   qualitySnapshot   QualitySnapshot?
   rankSnapshot      RankSnapshot?
   leads             Lead[]
@@ -617,6 +628,36 @@ model Availability {
 
 // ─── Real Estate ────────────────────────────────────────────
 
+/// A Real Estate listing's permit. A listing is live only while its ACTIVE
+/// permit is in date; renewals are reviewed by the listing's reviewer or a
+/// super admin before they replace it. Never shown on the public website.
+model ListingPermit {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  listingId String
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  number      String
+  /// Private storage key of the permit PDF; opened only through a signed link.
+  documentKey String
+  /// The last day the permit is valid (a Dubai date).
+  expiresOn   DateTime     @db.Date
+  status      PermitStatus @default(PENDING)
+
+  submittedById   String
+  submittedBy     User      @relation("PermitSubmitter", fields: [submittedById], references: [id])
+  reviewedById    String?
+  reviewedBy      User?     @relation("PermitReviewer", fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  rejectionReason String?
+
+  @@index([listingId, status])
+  @@index([status, expiresOn])
+  @@map("listing_permits")
+}
+
 model RealEstateListing {
   id        String  @id @default(cuid())
   listingId String  @unique
@@ -626,7 +667,6 @@ model RealEstateListing {
   emirate      String?
   community    String?
   building     String?
-  permitNumber String?
 
   bedrooms    Int?
   bathrooms   Int?
@@ -1180,8 +1220,9 @@ model Notification {
   occurrences     Int       @default(1)
   lastTriggeredAt DateTime?
 
-  // Waiting to be emailed once an email provider is connected.
-  emailPending Boolean @default(false)
+  // Waiting to be emailed: every notification is emailed once, when it is
+  // first raised (modules/notifications/notificationEmails.ts).
+  emailPending Boolean @default(true)
 
   // Delivery channels
   deliveredInApp Boolean @default(false)

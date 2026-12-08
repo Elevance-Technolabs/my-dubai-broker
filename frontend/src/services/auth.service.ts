@@ -1,4 +1,4 @@
-import { authClient, signIn, signOut, requestPasswordReset, resetPassword } from "@/lib/auth-client";
+import { authClient, emailOtp, signIn, signOut, requestPasswordReset, resetPassword } from "@/lib/auth-client";
 import { AuthResponse, LoginPayload } from "@/types/auth";
 import { ApiResponse } from "@/types/types";
 
@@ -14,6 +14,15 @@ export const FrontendAuthService = {
         });
 
         if (error) {
+            // A new account must confirm its email first; signing in has just
+            // emailed it a fresh 6-digit code.
+            if (error.code === "EMAIL_NOT_VERIFIED") {
+                return {
+                    success: false,
+                    code: error.code,
+                    error: "Please confirm your email address. We have sent you a new 6-digit code.",
+                };
+            }
             return { success: false, error: error.message || "Login failed" };
         }
 
@@ -45,6 +54,32 @@ export const FrontendAuthService = {
         }
 
         return { success: true, data: authData as any };
+    },
+
+    /** Confirms a new account's email address with the 6-digit code emailed to it. */
+    async verifyEmailCode(email: string, code: string): Promise<ApiResponse<null>> {
+        const { error } = await emailOtp.verifyEmail({ email, otp: code });
+        if (error) {
+            const message =
+                error.code === "TOO_MANY_ATTEMPTS"
+                    ? "Too many wrong attempts. Send a new code and try again."
+                    : error.code === "OTP_EXPIRED"
+                      ? "This code has expired. Send a new code and try again."
+                      : error.code === "INVALID_OTP"
+                        ? "That code is not correct. Check the email and try again."
+                        : error.message || "Could not confirm your email";
+            return { success: false, code: error.code, error: message };
+        }
+        return { success: true, data: null };
+    },
+
+    /** Emails a new 6-digit code (the previous one stops working). */
+    async sendEmailCode(email: string): Promise<ApiResponse<null>> {
+        const { error } = await emailOtp.sendVerificationOtp({ email, type: "email-verification" });
+        if (error) {
+            return { success: false, error: error.message || "Could not send a new code" };
+        }
+        return { success: true, data: null };
     },
 
     async forgotPassword(email: string, redirectTo: string): Promise<ApiResponse<any>> {

@@ -1,4 +1,5 @@
 import {
+	CompanyCategory,
 	CompanyOnboardingStep,
 	CompanyStatus,
 } from "../../../generated/prisma/client.js";
@@ -30,6 +31,53 @@ const UPLOAD_FIELDS = [
 
 const IMAGE_UPLOAD_FIELDS = ["companyLogo", "coverImage", "listingLogo"];
 
+/** The licences each category needs (upload field names). */
+const CATEGORY_DOCUMENTS: Record<CompanyCategory, string[]> = {
+	REAL_ESTATE: ["tradeLicense", "reraLicense"],
+	CARS: ["carTradeLicense", "carDealerLicense", "showroomRegistration"],
+	YACHTS: ["marineTradeLicense", "boatDealerCertificate"],
+	PRIVATE_AVIATION: ["aviationDealerLicense", "aocOperatorDocument"],
+	COLLECTIBLES: ["collectiblesTradeLicense", "consignmentAuthority"],
+};
+/** The owner's identity documents, needed for every category. */
+const OWNER_DOCUMENTS = ["emiratesId", "passport"];
+
+const DOCUMENT_NAMES: Record<string, string> = {
+	tradeLicense: "Trade license",
+	reraLicense: "RERA license",
+	carTradeLicense: "Car trade license",
+	carDealerLicense: "Car dealer license",
+	showroomRegistration: "Showroom registration",
+	marineTradeLicense: "Marine trade license",
+	boatDealerCertificate: "Boat dealer certificate",
+	aviationDealerLicense: "Aviation dealer license",
+	aocOperatorDocument: "AOC operator document",
+	collectiblesTradeLicense: "Collectibles trade license",
+	consignmentAuthority: "Ownership or consignment authority",
+	emiratesId: "Emirates ID",
+	passport: "Passport",
+};
+
+/**
+ * A company registers for one category: only that category's licences and
+ * the owner's ID documents are accepted, and each one must be uploaded now
+ * or already be on file (`onFile`, document types, when resubmitting).
+ */
+const assertDocumentsFitCategory = (category: CompanyCategory, data: any, onFile: Set<string> = new Set()) => {
+	const allowed = [...CATEGORY_DOCUMENTS[category], ...OWNER_DOCUMENTS];
+	const problems: string[] = [];
+	for (const field of UPLOAD_FIELDS) {
+		if (IMAGE_UPLOAD_FIELDS.includes(field)) continue;
+		const uploaded = !!data[`${field}UploadId`];
+		if (uploaded && !allowed.includes(field)) {
+			problems.push(`${DOCUMENT_NAMES[field]} is not a document for this category.`);
+		} else if (allowed.includes(field) && !uploaded && !onFile.has(toSnake(field))) {
+			problems.push(`${DOCUMENT_NAMES[field]} is required.`);
+		}
+	}
+	if (problems.length) throw new AppError(problems.join(" "), 400);
+};
+
 const toSnake = (field: string) =>
 	field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
@@ -52,6 +100,12 @@ export const updateOnboarding = async (data: any) => {
 	if (!name) throw new Error("Company name is required");
 	if (!ownerEmail || !password)
 		throw new Error("Owner email and password are required");
+	// Checked before the account is created, so a refused application leaves nothing behind.
+	assertDocumentsFitCategory(data.category, data);
+	// better-auth does not report a taken email while verification is
+	// required (it answers as if the sign-up worked), so check it here.
+	const taken = await prisma.user.findUnique({ where: { email: String(ownerEmail).trim().toLowerCase() }, select: { id: true } });
+	if (taken) throw new AppError("An account with this email already exists. Sign in instead, or use a different email.", 409);
 
 	// 1. Create User using better-auth
 	let userResponse;
@@ -82,14 +136,23 @@ export const updateOnboarding = async (data: any) => {
 	// anything below fails, delete the just-created account (sessions/accounts
 	// cascade) — otherwise it's left as a company-less user and a retry with
 	// the same email fails with "user already exists".
+	let company;
 	try {
-		return await createOnboardedCompany(data, userId, uploadFields, uploadIds);
+		company = await createOnboardedCompany(data, userId, uploadFields, uploadIds);
 	} catch (error) {
 		await prisma.user.delete({ where: { id: userId } }).catch((cleanupError) => {
 			console.error("Failed to roll back onboarding user:", cleanupError);
 		});
 		throw error;
 	}
+
+	// The account works once the owner enters the 6-digit code emailed now.
+	// If this email fails, the verification screen can send a new code.
+	await auth.api
+		.sendVerificationOTP({ body: { email: userResponse.user.email, type: "email-verification" } })
+		.catch((error) => console.error("Failed to send the sign-up verification code:", error));
+
+	return company;
 };
 
 const createOnboardedCompany = (
@@ -100,7 +163,7 @@ const createOnboardedCompany = (
 ) => {
 	const {
 		name, description, address, contactEmail, contactPhone, websiteUrl,
-		languages, socialMedia, categories,
+		languages, socialMedia, category,
 	} = data;
 
 	return withAttachedUploads(null, uploadIds, async (tx, keys) => {
@@ -140,7 +203,7 @@ const createOnboardedCompany = (
 				websiteUrl,
 				languages: languages || ["English"],
 				socialMedia: socialMedia || {},
-				categories: categories || [],
+				category,
 				...mediaKeys,
 				...(documentRows.length > 0
 					? { documents: { create: documentRows } }
@@ -185,7 +248,7 @@ export const getOnboardingStatus = async (userId: string) => {
 	return {
 		step: company.onboardingStep,
 		isCompleted: company.onboardingStep === CompanyOnboardingStep.COMPLETED,
-		categories: company.categories,
+		category: company.category,
 	};
 };
 
@@ -344,6 +407,8 @@ export const resubmitRegistration = async (userId: string, data: any) => {
 		throw new AppError("The registration can only be updated when the platform has asked for changes.", 400);
 	}
 
+	assertDocumentsFitCategory(company.category, data, new Set(company.documents.map((d) => d.documentType)));
+
 	const uploadFields = UPLOAD_FIELDS.filter((field) => data[`${field}UploadId`]);
 	const uploadIds: string[] = [...new Set(uploadFields.map((field) => data[`${field}UploadId`] as string))];
 	const date = (v?: string) => (v ? new Date(v) : null);
@@ -369,7 +434,6 @@ export const resubmitRegistration = async (userId: string, data: any) => {
 					contactPhone: data.contactPhone,
 					websiteUrl: data.websiteUrl || null,
 					languages: data.languages,
-					categories: data.categories,
 					...(data.socialMedia ? { socialMedia: data.socialMedia } : {}),
 					...mediaKeys,
 					status: CompanyStatus.SUBMITTED,
@@ -458,7 +522,6 @@ const notifyStaffOfResubmission = async (company: { id: string; name: string; as
 			actionUrl: `/admin/companies?company=${company.id}`,
 			dedupeKey: `company:${company.id}:review`,
 			lastTriggeredAt: new Date(),
-			emailPending: true,
 		})),
 	});
 };

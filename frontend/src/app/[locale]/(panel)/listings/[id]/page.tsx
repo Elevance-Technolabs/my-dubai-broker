@@ -22,6 +22,7 @@ import { COMPANY_MANAGEMENT_ROLES, LISTING_CREATE_ROLES, UserRole } from "@/type
 import { toast } from "sonner";
 import { ActionButton, FieldLabel, Modal, fmtDateTime, inputClass } from "@/components/admin/AdminUI";
 import { cn } from "@/lib/utils/cn";
+import { ListingPermitPanel } from "@/components/forms/listing/ListingPermit";
 
 // Shape returned by the backend's mapToListing (listings.mapper.ts) — the
 // shared `Listing` type in types/listing.ts predates the unified API.
@@ -29,6 +30,7 @@ interface ListingDetail {
   id: string;
   title: string;
   description?: string | null;
+  category: string;
   categoryLabel: string;
   approvalStatus: string;
   approvalLabel: string;
@@ -363,6 +365,12 @@ export default function ListingDetailsPage() {
                 ))}
               </ul>
             )}
+          </div>
+        )}
+
+        {listing.category === "REAL_ESTATE" && (
+          <div className="mb-8">
+            <ListingPermitPanel listingId={listing.id} viewer="company" canUpload={canEdit && !isDeleted} />
           </div>
         )}
 

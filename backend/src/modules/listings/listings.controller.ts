@@ -13,6 +13,7 @@ import {
 	type AdminListingQuery,
 } from "./listings.admin.js";
 import { confirmAvailability, getListingInsights } from "./listings.insights.js";
+import { approvePermit, getListingPermits, rejectPermit, submitPermit } from "./listings.permits.js";
 
 const requesterOf = (req: Request) => ({
 	userId: req.user.id,
@@ -136,6 +137,30 @@ export const rejectPendingChangesHandler = async (req: Request, res: Response) =
 	const id = req.params.id as string;
 	await listingsService.rejectPendingChanges(id, req.user.id, reasonOf(req) ?? "");
 	sendSuccess(res, null, "Changes rejected");
+};
+
+// ─── Real Estate permit ──────────────────────────────────────
+
+export const getListingPermitsHandler = async (req: Request, res: Response) => {
+	sendSuccess(res, await getListingPermits(req.params.id as string, requesterOf(req)));
+};
+
+export const submitPermitHandler = async (req: Request, res: Response) => {
+	const result = await submitPermit(req.params.id as string, requesterOf(req), req.body);
+	sendSuccess(res, result, "Permit sent for review", 201);
+};
+
+export const approvePermitHandler = async (req: Request, res: Response) => {
+	const id = req.params.id as string;
+	await approvePermit(id, req.user.id);
+	// A listing back on the website gets fresh scores.
+	void refreshListingScores(id);
+	sendSuccess(res, null, "Permit approved");
+};
+
+export const rejectPermitHandler = async (req: Request, res: Response) => {
+	await rejectPermit(req.params.id as string, req.user.id, req.body.reason);
+	sendSuccess(res, null, "Permit rejected");
 };
 
 export const deleteListingHandler = async (req: Request, res: Response) => {

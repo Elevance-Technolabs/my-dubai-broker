@@ -134,7 +134,7 @@ const badgesHandler = async (req: Request, res: Response) => {
 					where: { companyId, creatorId: { in: waiting }, approvalStatus: "DRAFT", publicationStatus: { not: "DELETED" } },
 				});
 			});
-	} else if (role === "agent" || role === "listing_coordinator") {
+	} else if (role === "agent") {
 		listings = prisma.listing.count({
 			where: { companyId, creatorId: user.id, approvalStatus: "CHANGES_REQUIRED", publicationStatus: { not: "DELETED" } },
 		});

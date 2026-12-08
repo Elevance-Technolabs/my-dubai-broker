@@ -3,15 +3,19 @@ import { AppError } from "../../utils/AppError.js";
 import { verifiedTotals } from "../deals/deals.service.js";
 
 /**
- * User profile for Super Admin (PDF Part A 05): who the person is, their
+ * User profile (PDF Part A 05, Owner Change 12): who the person is, their
  * company and role, the listings they own, their enquiry workload and
  * response performance, verified deals and account activity.
+ *
+ * Used by the Super Admin, and by a company owner / manager for their own
+ * team (`companyId`): then the person must belong to that company, and the
+ * profile also lists the leads assigned to them and their work on leads.
  */
 
 const OPEN_STAGES = ["NEW", "CONTACTED", "QUALIFIED", "APPOINTMENT", "NEGOTIATION"];
 const DAY = 24 * 60 * 60 * 1000;
 
-export const getUserProfile = async (id: string) => {
+export const getUserProfile = async (id: string, opts: { companyId?: string } = {}) => {
 	const user = await prisma.user.findUnique({
 		where: { id },
 		select: {
@@ -26,14 +30,15 @@ export const getUserProfile = async (id: string) => {
 			emailVerified: true,
 			brn: true,
 			permissions: true,
-			company: { select: { id: true, name: true, categories: true, status: true, leadSlaMinutes: true } },
+			company: { select: { id: true, name: true, category: true, status: true, leadSlaMinutes: true } },
 			agentProfile: { select: { displayName: true, languages: true, specialities: true } },
 		},
 	});
-	if (!user) throw new AppError("User not found", 404);
+	if (!user || (opts.companyId && user.company?.id !== opts.companyId)) throw new AppError("User not found", 404);
+	const forCompany = !!opts.companyId;
 
 	const since = new Date(Date.now() - 90 * DAY);
-	const [listings, leads, lastSession, activity, deals, reviewsDone] = await Promise.all([
+	const [listings, leads, lastSession, activity, deals, reviewsDone, leadRows, leadWork] = await Promise.all([
 		prisma.listing.findMany({
 			where: { creatorId: id },
 			orderBy: { createdAt: "desc" },
@@ -59,6 +64,40 @@ export const getUserProfile = async (id: string) => {
 				action: { in: ["listing.approval.approved", "listing.approval.rejected", "listing.approval.changes_required", "company.status.approved", "company.status.rejected", "company.status.changes_required", "deal.approved", "deal.rejected"] },
 			},
 		}),
+		// Company view: the leads assigned to this person, newest first.
+		forCompany
+			? prisma.lead.findMany({
+					where: { assignedToId: id, companyId: opts.companyId },
+					orderBy: { createdAt: "desc" },
+					take: 30,
+					select: {
+						id: true,
+						customerName: true,
+						stage: true,
+						createdAt: true,
+						firstRespondedAt: true,
+						nextFollowUpAt: true,
+						isDuplicate: true,
+						listing: { select: { id: true, title: true, publicRef: true } },
+					},
+				})
+			: Promise.resolve([]),
+		// Company view: what this person did on leads (calls, notes, status changes, follow-ups).
+		forCompany
+			? prisma.leadActivity.findMany({
+					where: { actorId: id, lead: { companyId: opts.companyId } },
+					orderBy: { createdAt: "desc" },
+					take: 50,
+					select: {
+						id: true,
+						type: true,
+						note: true,
+						metadata: true,
+						createdAt: true,
+						lead: { select: { id: true, customerName: true } },
+					},
+				})
+			: Promise.resolve([]),
 	]);
 
 	const sla = user.company?.leadSlaMinutes ?? 60;
@@ -92,6 +131,15 @@ export const getUserProfile = async (id: string) => {
 		},
 		deals,
 		reviewsDone,
+		...(forCompany
+			? {
+					leadRows: leadRows.map((l) => ({
+						...l,
+						overdue: !l.firstRespondedAt && OPEN_STAGES.includes(l.stage) && now - l.createdAt.getTime() > sla * 60000,
+					})),
+					leadWork,
+				}
+			: {}),
 		activity: activity.map((a) => ({
 			at: a.createdAt,
 			action: a.action,

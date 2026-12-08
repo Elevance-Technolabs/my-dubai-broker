@@ -35,10 +35,9 @@
             "indoor": "Indoor Features (comma separated)",
             "community": "Community Features (comma separated)",
             "propertyTags": "Tags (comma separated)",
-            "licenseNumber": "License Number",
             "primaryEmail": "Email Address",
             "primaryPhone": "Phone Number",
-            "qualityNarrative": "Quality Narrative",
+            "qualityNarrative": "لماذا يستحق هذا الإعلان أن يُرى",
             "internalReferenceCode": "Internal Ref Code",
             "photoUrls": "Photo URLs",
             "videoUrl": "Video URL"

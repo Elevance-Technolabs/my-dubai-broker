@@ -153,7 +153,7 @@ export default function ListingPhotosField({ name = "photos" }: { name?: string 
       <div
         className={cn(
           "relative w-full aspect-4/3 border bg-white transition-colors",
-          dropAt === 0 ? "border-luxury-gold ring-2 ring-luxury-gold/30" : "border-gray-200",
+          dropAt === 0 ? "border-luxury-gold ring-2 ring-luxury-gold/30" : "border-gray-300",
         )}
         onDragOver={(e) => onDragOver(e, 0)}
         onDragLeave={() => setDropAt(null)}

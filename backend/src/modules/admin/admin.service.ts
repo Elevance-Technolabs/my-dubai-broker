@@ -7,7 +7,6 @@ import {
 import { prisma } from "../../prisma/client.js";
 import { invalidateUserAccess } from "../../lib/accessCache.js";
 import { AppError } from "../../utils/AppError.js";
-import { sendEmail, emailTemplates } from "../../lib/email.js";
 import { deactivateUser as deactivateCompanyUser, reactivateUser as reactivateCompanyUser } from "../companies/companies.service.js";
 import { createInvitation, createStaffInvitation } from "../invitations/invitations.service.js";
 import { env } from "../../lib/env.js";
@@ -53,7 +52,7 @@ export const getCompanyQueue = async (
 			: filters.status
 				? { status: filters.status }
 				: {}),
-		...(filters.category ? { categories: { has: filters.category as any } } : {}),
+		...(filters.category ? { category: filters.category as any } : {}),
 		...(filters.assignedTo
 			? { assignedReviewerId: filters.assignedTo }
 			: filters.reviewerId === "unassigned"
@@ -374,7 +373,7 @@ export const updateCompanyStatus = async (
 
 	const previousStatus = company.status;
 
-	const { updated, ownerEmail, notificationBody } = await prisma.$transaction(async (tx) => {
+	const updated = await prisma.$transaction(async (tx) => {
 		const updated = await tx.company.update({
 			where: { id },
 			data: {
@@ -431,10 +430,8 @@ export const updateCompanyStatus = async (
 		// Notify the company owner
 		const owner = await tx.user.findFirst({
 			where: { companyId: id, role: "company_owner" },
-			select: { id: true, email: true },
+			select: { id: true },
 		});
-
-		let notificationBody: string | undefined;
 
 		if (owner) {
 			const notificationConfig: Record<
@@ -469,7 +466,6 @@ export const updateCompanyStatus = async (
 
 			const cfg = notificationConfig[status];
 			if (cfg) {
-				notificationBody = cfg.body;
 				await tx.notification.create({
 					data: {
 						userId: owner.id,
@@ -483,17 +479,8 @@ export const updateCompanyStatus = async (
 			}
 		}
 
-		return { updated, ownerEmail: owner?.email, notificationBody };
+		return updated;
 	});
-
-	if (ownerEmail && notificationBody) {
-		const { subject, html } = emailTemplates.companyStatusChanged({
-			companyName: company.name,
-			status,
-			reason: notificationBody,
-		});
-		await sendEmail({ to: ownerEmail, subject, html });
-	}
 
 	return updated;
 };
@@ -627,8 +614,6 @@ const COMPANY_ROLES: UserRole[] = [
 	UserRole.company_owner,
 	UserRole.company_manager,
 	UserRole.agent,
-	UserRole.listing_coordinator,
-	UserRole.viewer,
 ];
 
 export const getAllUsers = async (

@@ -21,7 +21,8 @@ import {
   humanize,
 } from "@/components/admin/AdminUI";
 
-const ACTIVITY_LABELS: Record<string, string> = {
+/** Plain names for lead history entries (shared with the team member profile). */
+export const ACTIVITY_LABELS: Record<string, string> = {
   CALL: "Call",
   WHATSAPP: "WhatsApp",
   EMAIL: "Email",

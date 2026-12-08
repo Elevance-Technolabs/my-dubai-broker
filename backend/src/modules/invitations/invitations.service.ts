@@ -63,15 +63,14 @@ export const createInvitation = async (
 	});
 
 	const inviteUrl = `${env.FRONTEND_URL}/invite/${token}`;
-	const { subject, html } = emailTemplates.invitation({
+	const { subject, html, text } = emailTemplates.invitation({
 		companyName: company.name,
 		role: data.role,
 		inviteUrl,
 	});
-	await sendEmail({ to: data.email, subject, html });
-	// No real provider is wired up yet (see PENDING.md) — sendEmail only logs.
-	// The caller still surfaces the link in the UI too, as a dev-friendly
-	// fallback until a real provider (Resend) actually delivers this.
+	await sendEmail({ to: data.email, subject, html, text });
+	// The link is also shown to whoever sent the invitation, so it can be
+	// shared another way if the email does not arrive.
 	return invitation;
 };
 
@@ -118,8 +117,8 @@ export const createStaffInvitation = async (sentById: string, data: { email: str
 	});
 
 	const inviteUrl = `${env.FRONTEND_URL}/invite/${token}`;
-	const { subject, html } = emailTemplates.invitation({ companyName: PLATFORM_TEAM_NAME, role: data.role, inviteUrl, platformTeam: true });
-	await sendEmail({ to: data.email, subject, html });
+	const { subject, html, text } = emailTemplates.invitation({ companyName: PLATFORM_TEAM_NAME, role: data.role, inviteUrl, platformTeam: true });
+	await sendEmail({ to: data.email, subject, html, text });
 	return invitation;
 };
 
@@ -223,6 +222,8 @@ export const acceptInvitation = async (
 				role: invitation.role,
 				phone: data.phoneNumber ?? null,
 				permissions: invitation.permissions ?? undefined,
+				// The invitation link went to this address, so it is confirmed.
+				emailVerified: true,
 			},
 		});
 

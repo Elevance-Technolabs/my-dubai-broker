@@ -8,6 +8,7 @@ import { listingService } from "@/services/listing.service";
 import { useSession } from "@/lib/auth-client";
 import { useSearchParams } from "next/navigation";
 import ListingInsightsTabs from "@/components/listing-insights/ListingInsightsTabs";
+import { ListingPermitPanel } from "@/components/forms/listing/ListingPermit";
 import {
   APPROVAL_OPTIONS,
   ASSET_TYPE_OPTIONS,
@@ -392,6 +393,7 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
                   {row.qualityScore != null && <Pill tone="gold">Quality {row.qualityScore}</Pill>}
                   {row.visibilityLevel && <Pill tone="blue">{row.visibilityLevel}</Pill>}
                   {row.pendingChanges && <Pill tone="gold">Changes pending</Pill>}
+                  {row.permitPending && <Pill tone="gold">Permit renewal</Pill>}
                   {row.overdue && <Pill tone="red">Overdue</Pill>}
                   {(row.flags ?? []).map((f: string) => (
                     <Pill key={f} tone="red">{f}</Pill>
@@ -451,6 +453,7 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
                     <div className="flex flex-col items-start gap-1">
                       <StatusPill status={row.approvalStatus} label={row.approvalLabel} />
                       {row.pendingChanges && <Pill tone="gold">Changes pending</Pill>}
+                      {row.permitPending && <Pill tone="gold">Permit renewal</Pill>}
                       {(row.flags ?? []).map((f: string) => (
                         <Pill key={f} tone="red">{f}</Pill>
                       ))}
@@ -504,6 +507,7 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
           onClose={() => setSelected(null)}
           onDecision={(status) => setDecision({ row: selectedRow, status })}
           onChangesDecision={(kind) => setChangesDecision({ row: selectedRow, kind })}
+          onPermitChanged={load}
           reviewerSelect={reviewerSelect(selectedRow, "w-56")}
         />
       )}
@@ -551,12 +555,15 @@ function ListingDrawer({
   onClose,
   onDecision,
   onChangesDecision,
+  onPermitChanged,
   reviewerSelect,
 }: {
   row: any;
   onClose: () => void;
   onDecision: (status: Decision) => void;
   onChangesDecision: (kind: "approve" | "reject") => void;
+  /** A permit renewal was approved or rejected. */
+  onPermitChanged: () => void;
   reviewerSelect: React.ReactNode;
 }) {
   const [listing, setListing] = useState<any>(null);
@@ -608,6 +615,9 @@ function ListingDrawer({
           )}
         </SectionCard>
       )}
+      {listing.category === "REAL_ESTATE" && (
+        <ListingPermitPanel listingId={listing.id} viewer="staff" canDecide={!listing.deleted} onChanged={onPermitChanged} />
+      )}
       {!listing.deleted && listing.adminRejectionReason && ["CHANGES_REQUIRED", "REJECTED"].includes(listing.approvalStatus) && (
         <div className="p-4 bg-luxury-gold/5 border-l-2 border-luxury-gold text-sm text-luxury-black">
           <span className="font-medium">Reason shown to partner: </span>
@@ -655,7 +665,7 @@ function ListingDrawer({
             <Row label="Asset type" value={row.assetTypeLabel} />
             <Row label="Offering" value={listing.pricing?.offeringLabel} />
             <Row label="Price" value={fmtMoney(row.price, row.currency, row.priceOnRequest)} />
-            <Row label="Permit / licence" value={listing.licenseNumber} />
+            {listing.category !== "REAL_ESTATE" && <Row label="Licence" value={listing.licenseNumber} />}
             <Row label="Location" value={row.location} />
           </dl>
         </SectionCard>

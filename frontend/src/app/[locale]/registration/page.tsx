@@ -11,6 +11,7 @@ import {
   ActionButton,
   CATEGORY_OPTIONS,
   DOCUMENT_LABELS,
+  Pill,
   FieldError,
   FieldLabel,
   Spinner,
@@ -64,7 +65,6 @@ function EditRegistration() {
     contactEmail: "",
     contactPhone: "",
     websiteUrl: "",
-    categories: [] as string[],
     languages: [] as string[],
   });
   const [files, setFiles] = useState<Record<string, File | null>>({});
@@ -84,7 +84,6 @@ function EditRegistration() {
           contactEmail: c.contactEmail ?? "",
           contactPhone: c.contactPhone ?? "",
           websiteUrl: c.websiteUrl ?? "",
-          categories: c.categories ?? [],
           languages: c.languages ?? [],
         });
         const d: Record<string, DocDetails> = {};
@@ -120,21 +119,16 @@ function EditRegistration() {
   }
 
   const docsByType = new Map<string, any>((company.documents ?? []).map((d: any) => [d.documentType, d]));
-  const neededFields = [...new Set([...form.categories.flatMap((c) => CATEGORY_DOCUMENTS[c] ?? []), ...OWNER_DOCUMENTS])];
-  // Also show documents already on file for categories no longer selected.
-  const shownFields = [
-    ...neededFields,
-    ...Object.values(CATEGORY_DOCUMENTS)
-      .flat()
-      .filter((f) => !neededFields.includes(f) && docsByType.has(toSnake(f))),
-  ];
+  // The category is fixed at sign-up, so are the documents it needs.
+  const neededFields = [...(CATEGORY_DOCUMENTS[company.category] ?? []), ...OWNER_DOCUMENTS];
+  const categoryLabel = CATEGORY_OPTIONS.find((o) => o.value === company.category)?.label ?? company.category;
 
   const set = (key: keyof typeof form, value: any) => {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: "" }));
   };
-  const toggle = (key: "categories" | "languages", value: string) =>
-    set(key, form[key].includes(value) ? form[key].filter((v) => v !== value) : [...form[key], value]);
+  const toggleLanguage = (value: string) =>
+    set("languages", form.languages.includes(value) ? form.languages.filter((v) => v !== value) : [...form.languages, value]);
   const setDetail = (type: string, key: keyof DocDetails, value: string) => {
     setDetails((d) => ({
       ...d,
@@ -152,7 +146,6 @@ function EditRegistration() {
     if (form.contactPhone.trim().length < 5) e.contactPhone = "Contact phone must be at least 5 characters.";
     if (form.websiteUrl.trim() && !/^https?:\/\/\S+\.\S+/.test(form.websiteUrl.trim()))
       e.websiteUrl = "Website must be a valid URL (including https://).";
-    if (form.categories.length === 0) e.categories = "Choose at least one category.";
     if (form.languages.length === 0) e.languages = "Choose at least one language.";
     for (const field of neededFields) {
       const type = toSnake(field);
@@ -178,11 +171,10 @@ function EditRegistration() {
         contactEmail: form.contactEmail.trim(),
         contactPhone: form.contactPhone.trim(),
         websiteUrl: form.websiteUrl.trim(),
-        categories: form.categories,
         languages: form.languages,
         documentDetails: {} as Record<string, any>,
       };
-      for (const field of shownFields) {
+      for (const field of neededFields) {
         const type = toSnake(field);
         const file = files[field];
         if (file) {
@@ -267,16 +259,20 @@ function EditRegistration() {
           </div>
         </Section>
 
-        <Section title="Categories and languages">
-          <FieldLabel required>Categories</FieldLabel>
-          <Chips options={CATEGORY_OPTIONS} selected={form.categories} onToggle={(v) => toggle("categories", v)} />
-          <FieldError message={errors.categories} />
+        <Section title="Category and languages">
+          <FieldLabel>Category</FieldLabel>
+          <div className="flex flex-wrap items-center gap-3">
+            <Pill tone="gold">{categoryLabel}</Pill>
+            <span className="text-xs text-gray-500">
+              Chosen at sign-up and cannot be changed. To sell in another category, register a separate account.
+            </span>
+          </div>
           <div className="mt-6">
             <FieldLabel required>Languages</FieldLabel>
             <Chips
               options={[...new Set([...LANGUAGES, ...form.languages])].map((l) => ({ value: l, label: l }))}
               selected={form.languages}
-              onToggle={(v) => toggle("languages", v)}
+              onToggle={toggleLanguage}
             />
             <FieldError message={errors.languages} />
           </div>
@@ -287,19 +283,18 @@ function EditRegistration() {
             Upload a new file only for the documents you need to replace. Details can be corrected without a new file.
           </p>
           <div className="space-y-5">
-            {shownFields.map((field) => {
+            {neededFields.map((field) => {
               const type = toSnake(field);
               const doc = docsByType.get(type);
               const d = details[type] ?? { documentNumber: "", issuingAuthority: "", issueDate: "", expiryDate: "" };
               const file = files[field];
-              const required = neededFields.includes(field);
               return (
                 <div key={field} className={cn("border p-6", errors[`doc_${type}`] ? "border-red-300" : "border-gray-100")}>
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5">
                     <div>
                       <p className="font-serif text-xl text-luxury-black">
                         {DOCUMENT_LABELS[type] ?? type}
-                        {required && <span className="text-red-500 text-sm"> *</span>}
+                        <span className="text-red-500 text-sm"> *</span>
                       </p>
                       <p className="text-xs text-gray-400 mt-1">
                         {file ? `New file: ${file.name}` : doc ? `Uploaded ${fmtDate(doc.createdAt)}` : "Not uploaded yet"}

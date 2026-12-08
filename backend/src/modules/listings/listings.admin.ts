@@ -92,6 +92,8 @@ export type AdminListingQuery = {
 };
 
 const AWAITING = ["SUBMITTED", "PENDING_REVIEW"];
+/** A renewed permit waiting for review on a listing that is already approved. */
+const PERMIT_WAITING: Prisma.ListingWhereInput = { approvalStatus: "APPROVED", permits: { some: { status: "PENDING" } } };
 
 const buildWhere = (q: AdminListingQuery): Prisma.ListingWhereInput => ({
 	// A link to one listing (from a notification) always opens it, even if it
@@ -102,14 +104,14 @@ const buildWhere = (q: AdminListingQuery): Prisma.ListingWhereInput => ({
 });
 
 const buildListWhere = (q: AdminListingQuery): Prisma.ListingWhereInput => ({
-	// The queue holds submissions awaiting a decision and approved listings
-	// whose edits are waiting for review.
+	// The queue holds submissions awaiting a decision, and approved listings
+	// whose edits or renewed permit are waiting for review.
 	// AND, not a bare OR: the search below is an OR too, and two OR keys in
 	// one object would overwrite each other (the search used to drop the queue rule).
 	...(q.queue
 		? q.approvalStatus
 			? { approvalStatus: q.approvalStatus as any }
-			: { AND: [{ OR: [{ approvalStatus: { in: AWAITING as any } }, { pendingChangesAt: { not: null } }] }] }
+			: { AND: [{ OR: [{ approvalStatus: { in: AWAITING as any } }, { pendingChangesAt: { not: null } }, PERMIT_WAITING] }] }
 		: q.approvalStatus
 			? { approvalStatus: q.approvalStatus as any }
 			: {}),
@@ -151,6 +153,7 @@ const buildListWhere = (q: AdminListingQuery): Prisma.ListingWhereInput => ({
 					{ publicRef: { contains: q.search, mode: "insensitive" } },
 					{ internalReferenceCode: { contains: q.search, mode: "insensitive" } },
 					{ licenseNumber: { contains: q.search, mode: "insensitive" } },
+					{ permits: { some: { number: { contains: q.search, mode: "insensitive" } } } },
 					{ city: { contains: q.search, mode: "insensitive" } },
 					{ area: { contains: q.search, mode: "insensitive" } },
 					{ company: { name: { contains: q.search, mode: "insensitive" } } },
@@ -167,6 +170,8 @@ const priceOf = (l: { salePrice: any; annualRent: any; monthlyRent: any; dailyRa
 
 const actionRequiredFor = (l: any, now: number): string | null => {
 	if (l.pendingChangesAt) return "Changes to the listing are waiting for review";
+	if (l.approvalStatus === "APPROVED" && l.permits?.length) return "Renewed permit waiting for review";
+	if (l.publicationStatus === "EXPIRED" && l.category === "REAL_ESTATE") return "Permit expired: listing is off the website";
 	if (l.approvalStatus === "CHANGES_REQUIRED") return "Partner must apply the requested changes";
 	if (AWAITING.includes(l.approvalStatus)) return "Awaiting platform review";
 	if (l.approvalStatus === "DRAFT") return "Draft — not submitted";
@@ -230,6 +235,7 @@ export const getAdminListingRows = async (q: AdminListingQuery) => {
 			qualitySnapshot: { select: { score: true, rating: true, calculatedAt: true } },
 			rankSnapshot: { select: { visibilityLevel: true, percentile: true, calculatedAt: true } },
 			availability: true,
+			permits: { where: { status: "PENDING" }, select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
 		},
 	});
 
@@ -253,8 +259,11 @@ export const getAdminListingRows = async (q: AdminListingQuery) => {
 
 	const rows = listings.map((l) => {
 		const m = metrics.get(l.id);
-		// Waiting since: the submission, or for an approved listing the edit.
-		const waitingSince = !AWAITING.includes(l.approvalStatus) && l.pendingChangesAt ? l.pendingChangesAt : l.submittedAt ?? l.createdAt;
+		// Waiting since: the submission, or for an approved listing the edit or the renewed permit.
+		const permitPending = l.approvalStatus === "APPROVED" && l.permits.length > 0;
+		const waitingSince = AWAITING.includes(l.approvalStatus)
+			? l.submittedAt ?? l.createdAt
+			: l.pendingChangesAt ?? (permitPending ? l.permits[0]!.createdAt : l.submittedAt ?? l.createdAt);
 		const ageHours = Math.floor((now - waitingSince.getTime()) / 3600000);
 		const live = l.publicationStatus === "LIVE";
 		const flags = [
@@ -310,8 +319,9 @@ export const getAdminListingRows = async (q: AdminListingQuery) => {
 			expiresAt: l.expiresAt,
 			submittedAt: l.submittedAt,
 			ageHours,
-			overdue: (AWAITING.includes(l.approvalStatus) || !!l.pendingChangesAt) && ageHours > REVIEW_OVERDUE_HOURS,
+			overdue: (AWAITING.includes(l.approvalStatus) || !!l.pendingChangesAt || permitPending) && ageHours > REVIEW_OVERDUE_HOURS,
 			pendingChanges: !!l.pendingChangesAt,
+			permitPending,
 			createdAt: l.createdAt,
 			updatedAt: l.updatedAt,
 		};

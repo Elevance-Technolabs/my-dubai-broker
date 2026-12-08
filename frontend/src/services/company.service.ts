@@ -39,6 +39,11 @@ export const CompanyService = {
     return apiRequest<CompanyUser[]>("/companies/me/users");
   },
 
+  /** A team member's profile: listings, assigned leads, response performance and activity (owner / manager). */
+  async getTeamMemberProfile(userId: string) {
+    return apiRequest<any>(`/companies/me/users/${userId}/profile`);
+  },
+
   async deactivateUser(userId: string, reason?: string) {
     return apiRequest(`/companies/me/users/${userId}/deactivate`, {
       method: "POST",
@@ -60,7 +65,7 @@ export const CompanyService = {
   },
 
   /** Owner / manager / agent dashboard numbers and action items. */
-  async getDashboard(params?: { from?: string; to?: string; category?: string }) {
+  async getDashboard(params?: { from?: string; to?: string; category?: string; agentId?: string }) {
     return apiRequest<any>("/companies/me/dashboard", {
       params: params
         ? Object.fromEntries(Object.entries(params).filter(([, v]) => v))

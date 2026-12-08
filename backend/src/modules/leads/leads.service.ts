@@ -1,8 +1,6 @@
 import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
-import { sendEmail, emailTemplates } from "../../lib/email.js";
-import { env } from "../../lib/env.js";
 import { notify, resolveNotifications } from "../../lib/notify.js";
 import { userHasCapability } from "../../middleware/permissions.js";
 
@@ -122,19 +120,6 @@ export const createLead = async (data: CreateLeadInput) => {
 		priority: "HIGH",
 		dedupeKey: `lead:${lead.id}:new`,
 	});
-
-	const assignee = await prisma.user.findUnique({
-		where: { id: listing.creatorId },
-		select: { email: true },
-	});
-	if (assignee) {
-		const { subject, html } = emailTemplates.newLead({
-			listingTitle: listing.title,
-			customerName: data.customerName,
-			leadUrl: `${env.FRONTEND_URL}/dashboard/leads`,
-		});
-		await sendEmail({ to: assignee.email, subject, html });
-	}
 
 	return lead;
 };

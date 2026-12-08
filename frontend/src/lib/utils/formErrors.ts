@@ -120,6 +120,9 @@ export const yachtFieldMap: Record<string, string> = {
 export const realEstateFieldMap: Record<string, string> = {
   ...LISTING_BASE_MAP,
   "details.communityFeatures": "communityFeatures",
+  "permit.number": "permitNumber",
+  "permit.documentUploadId": "permitDocument",
+  "permit.expiresOn": "permitExpiresOn",
 };
 
 export const jetFieldMap: Record<string, string> = {

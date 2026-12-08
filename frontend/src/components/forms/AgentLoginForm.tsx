@@ -15,6 +15,7 @@ import Button from "@/components/ui/Button";
 import { toast } from "sonner";
 import { summarizeFieldErrors } from "@/lib/utils/formErrors";
 import { FrontendAuthService } from "@/services/auth.service";
+import EmailCodeVerification from "@/components/auth/EmailCodeVerification";
 import type { Locale } from "@/i18n/config";
 
 interface AgentLoginFormProps {
@@ -34,6 +35,21 @@ export default function AgentLoginForm({ onSuccess, locale }: AgentLoginFormProp
 
   const [isLoading, setIsLoading] = React.useState(false);
   const [rememberMe, setRememberMe] = React.useState(true);
+  // A new account must confirm its email (6-digit code) before it can sign in;
+  // the credentials are kept in memory to sign in right after.
+  const [unverified, setUnverified] = React.useState<LoginFormData | null>(null);
+
+  const signInAfterVerifying = async () => {
+    if (!unverified) return;
+    const response = await FrontendAuthService.login({ ...unverified, rememberMe });
+    if (response.success) {
+      toast.success("Email confirmed. Signed in successfully!");
+      onSuccess?.(unverified);
+    } else {
+      toast.error(response.error || "Email confirmed. Please sign in again.");
+      setUnverified(null);
+    }
+  };
 
   const onInvalid = (errors: Parameters<typeof summarizeFieldErrors>[0]) => {
     toast.error(summarizeFieldErrors(errors));
@@ -53,6 +69,9 @@ export default function AgentLoginForm({ onSuccess, locale }: AgentLoginFormProp
         if (onSuccess) {
           onSuccess(data);
         }
+      } else if (response.code === "EMAIL_NOT_VERIFIED") {
+        toast.info(response.error);
+        setUnverified(data);
       } else {
         toast.error(
           response.error || "Failed to sign in. Please check your credentials.",
@@ -64,6 +83,18 @@ export default function AgentLoginForm({ onSuccess, locale }: AgentLoginFormProp
       setIsLoading(false);
     }
   };
+
+  if (unverified) {
+    return (
+      <EmailCodeVerification
+        email={unverified.email}
+        onVerified={signInAfterVerifying}
+        onBack={() => setUnverified(null)}
+        backLabel="Back to sign in"
+        continuingLabel="SIGNING IN..."
+      />
+    );
+  }
 
   return (
     <FormProvider {...methods}>

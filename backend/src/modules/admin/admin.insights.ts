@@ -7,6 +7,7 @@ import { COMPONENT_LABELS } from "../scoring/quality.service.js";
 import { recalculateAllScores } from "../scoring/scoring.service.js";
 import { VISIBILITY_COMPONENT_LABELS } from "../scoring/visibility.service.js";
 import { getAlertThresholds } from "../notifications/alerts.js";
+import { getDevelopers } from "../listings/developers.js";
 
 /**
  * Super Admin Leads, Reports and Configuration (plan Section 7).
@@ -481,9 +482,9 @@ export const exportReportCsv = async (type: string, q: ReportQuery) => {
 				},
 			});
 			return toCsv(
-				["Company", "Status", "Categories", "Contact email", "Reviewer", "Users", "Listings", "Leads", "Created"],
+				["Company", "Status", "Category", "Contact email", "Reviewer", "Users", "Listings", "Leads", "Created"],
 				companies.map((c) => [
-					c.name, c.status, c.categories.join(" / "), c.contactEmail, c.assignedReviewer?.name,
+					c.name, c.status, c.category, c.contactEmail, c.assignedReviewer?.name,
 					c._count.users, c._count.listings, c._count.leads, c.createdAt,
 				]),
 			);
@@ -523,7 +524,7 @@ const latestGlobalRules = async <T extends { component: string; version: number 
 };
 
 export const getConfiguration = async () => {
-	const [quality, ranking, history, alerts] = await Promise.all([
+	const [quality, ranking, history, alerts, developers] = await Promise.all([
 		prisma.qualityRule.findMany({ where: { category: null } }),
 		prisma.rankRule.findMany({ where: { category: null } }),
 		prisma.auditLog.findMany({
@@ -533,11 +534,13 @@ export const getConfiguration = async () => {
 			include: { actor: { select: { name: true } } },
 		}),
 		getAlertThresholds(),
+		getDevelopers(),
 	]);
 	const q = await latestGlobalRules(quality);
 	const r = await latestGlobalRules(ranking);
 	return {
 		alerts,
+		developers,
 		quality: q
 			.map((rule) => ({
 				component: rule.component,

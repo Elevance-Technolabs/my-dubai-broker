@@ -2,12 +2,7 @@ import { z } from "zod";
 
 // company_owner is created directly during onboarding, not invited; platform
 // roles (super_admin, platform_reviewer) are never company-scoped invites.
-export const INVITABLE_ROLES = [
-	"company_manager",
-	"agent",
-	"listing_coordinator",
-	"viewer",
-] as const;
+export const INVITABLE_ROLES = ["company_manager", "agent"] as const;
 
 export const createInvitationSchema = z.object({
 	email: z.string("Email is required").email("Enter a valid email address"),

@@ -2,13 +2,15 @@
 "use no memo";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { useForm, FormProvider } from "react-hook-form";
+import { useForm, FormProvider, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   defaultOnboardingValues,
   ONBOARDING_DOCUMENT_LABELS,
   AssetCategory,
   assetCategories,
+  CATEGORY_DOCUMENT_FIELDS,
+  OWNER_DOCUMENT_FIELDS,
   onboardingStep1Schema,
   onboardingStep2Schema,
   onboardingStep3Schema,
@@ -39,11 +41,14 @@ import { useParams, useRouter } from "next/navigation";
 import { UploadService } from "@/services/upload.service";
 import type { ImagePreset } from "@/lib/utils/imageOptimize";
 import { CompanyService } from "@/services/company.service";
+import EmailCodeVerification from "@/components/auth/EmailCodeVerification";
 import {
   applyServerFieldErrors,
   summarizeFieldErrors,
 } from "@/lib/utils/formErrors";
 import { CATEGORY_LABEL_TO_ENUM, CategoryLabel } from "@/types/enums";
+
+type OnboardingValues = typeof defaultOnboardingValues;
 
 interface OnboardingWizardProps {
   dict: OnboardingDict;
@@ -85,7 +90,7 @@ const ONBOARDING_KNOWN_FIELDS = [
 ];
 
 const STEP_FIELDS: Record<number, string[]> = {
-  1: ["categories"],
+  1: ["category"],
   2: [
     "tradeLicense",
     "reraLicense",
@@ -155,7 +160,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 const steps = [
-  { id: 1, title: "Categories" },
+  { id: 1, title: "Category" },
   { id: 2, title: "Verification" },
   { id: 3, title: "Profile" },
 ];
@@ -176,7 +181,7 @@ const categoryIcons: Record<AssetCategory, any> = {
 // re-selecting — that's an inherent limit of browser file inputs, not a bug.
 const ONBOARDING_DRAFT_KEY = "mdb_onboarding_draft";
 const PERSISTED_FIELDS = [
-  "categories",
+  "category",
   "brn",
   "companyName",
   "description",
@@ -194,7 +199,7 @@ const PERSISTED_FIELDS = [
 // with what actually matters across the three steps — it's a simple filled
 // vs. total ratio, not a weighted score.
 const COMPLETION_FIELDS = [
-  "categories",
+  "category",
   "companyName",
   "description",
   "address",
@@ -215,10 +220,19 @@ function loadOnboardingDraft(): Record<string, any> | null {
   try {
     const raw = window.localStorage.getItem(ONBOARDING_DRAFT_KEY);
     const draft = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(draft?.categories)) {
-      draft.categories = draft.categories.map((c: string) =>
-        c === "Private Jets / Helicopters" ? "Private Aviation" : c,
-      );
+    // Drafts saved when several categories could be chosen: keep a single
+    // choice, otherwise the seller picks their one category again.
+    if (draft && "categories" in draft) {
+      const legacy: string[] = Array.isArray(draft.categories) ? draft.categories : [];
+      if (legacy.length === 1) {
+        draft.category = legacy[0] === "Private Jets / Helicopters" ? "Private Aviation" : legacy[0];
+      }
+      delete draft.categories;
+    }
+    // Without a valid category the later steps cannot show their documents.
+    if (draft && !assetCategories.includes(draft.category)) {
+      delete draft.category;
+      draft.__step = 1;
     }
     return draft;
   } catch {
@@ -229,6 +243,8 @@ function loadOnboardingDraft(): Record<string, any> | null {
 export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Set once the application is submitted: the owner's email to confirm.
+  const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
   // The draft lives in localStorage, which the server can't read, so it is
   // restored after the first render — restoring during render made the
   // server and browser HTML differ (a hydration error).
@@ -237,15 +253,17 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
   const { locale } = useParams();
   const router = useRouter();
 
-  const methods = useForm({
+  const methods = useForm<OnboardingValues>({
     defaultValues: defaultOnboardingValues,
+    // Each step validates its own part of the form; the empty category of a
+    // new form is what the step-1 schema rejects.
     resolver: zodResolver(
       currentStep === 1
         ? onboardingStep1Schema
         : currentStep === 2
           ? onboardingStep2Schema
           : onboardingStep3Schema,
-    ),
+    ) as unknown as Resolver<OnboardingValues>,
     mode: "onTouched",
     reValidateMode: "onChange",
   });
@@ -259,8 +277,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
     formState: { errors, isValid },
     trigger,
   } = methods;
-  const selectedCategories =
-    (watch as any)("categories") || ([] as AssetCategory[]);
+  const selectedCategory = watch("category");
 
   const watchedValues = watch();
 
@@ -318,9 +335,9 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
     let isStepValid = false;
 
     if (currentStep === 1) {
-      isStepValid = await trigger("categories");
+      isStepValid = await trigger("category");
     } else if (currentStep === 2) {
-      // Step 2 validation now includes conditional file checks based on categories
+      // Step 2 checks the documents the chosen category needs.
       isStepValid = await trigger();
     }
 
@@ -369,20 +386,11 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
   };
 
   const uploadFiles = async (data: any) => {
+    // Only the chosen category's licences: files picked for another category
+    // before the seller changed their choice are left out.
     const fileFields = [
-      "tradeLicense",
-      "reraLicense",
-      "carTradeLicense",
-      "carDealerLicense",
-      "showroomRegistration",
-      "marineTradeLicense",
-      "boatDealerCertificate",
-      "aviationDealerLicense",
-      "aocDocument",
-      "collectiblesTradeLicense",
-      "consignmentAuthority",
-      "ownerEmiratesId",
-      "ownerPassport",
+      ...CATEGORY_DOCUMENT_FIELDS[data.category as AssetCategory],
+      ...OWNER_DOCUMENT_FIELDS,
       "companyLogo",
       "coverImage",
       "listingLogo",
@@ -427,12 +435,8 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
 
       // 2. Map frontend fields to backend schema
       const backendData = {
-        categories: (data.categories || []).map(
-          (c: string) => CATEGORY_LABEL_TO_ENUM[c as CategoryLabel],
-        ),
+        category: CATEGORY_LABEL_TO_ENUM[data.category as CategoryLabel],
 
-        // Each category's trade licence is its own document — sending only
-        // the first one dropped e.g. the car licence for Real Estate + Cars.
         tradeLicenseUploadId: dataWithUrls.tradeLicenseUploadId,
         carTradeLicenseUploadId: dataWithUrls.carTradeLicenseUploadId,
         collectiblesTradeLicenseUploadId:
@@ -453,7 +457,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
             ]),
         ),
         reraLicenseUploadId: dataWithUrls.reraLicenseUploadId,
-        brn: data.brn,
+        brn: data.category === "Real Estate" ? data.brn : undefined,
         emiratesIdUploadId: dataWithUrls.ownerEmiratesIdUploadId,
         passportUploadId: dataWithUrls.ownerPassportUploadId,
         showroomRegistrationUploadId: dataWithUrls.showroomRegistrationUploadId,
@@ -487,11 +491,12 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
       const response = await CompanyService.updateOnboarding(backendData);
 
       if (response.success) {
-        toast.success("Onboarding completed successfully!", {
+        toast.success("Application submitted. Check your email for the code.", {
           id: loadingToast,
         });
         clearOnboardingDraft();
-        router.push(`/${locale}/login`);
+        // The account works once the owner confirms the emailed 6-digit code.
+        setVerifyEmail(data.ownerEmail);
       } else {
         const unmapped = applyServerFieldErrors(
           setError,
@@ -535,7 +540,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {assetCategories.map((category) => {
-                const isSelected = selectedCategories.includes(category);
+                const isSelected = selectedCategory === category;
                 return (
                   <label
                     key={category}
@@ -547,19 +552,14 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
                     )}
                   >
                     <input
-                      type="checkbox"
-                      className="hidden"
+                      type="radio"
+                      name="category"
+                      value={category}
+                      className="sr-only"
                       checked={isSelected}
-                      onChange={() => {
-                        const newCategories = isSelected
-                          ? selectedCategories.filter(
-                              (c: string) => c !== category,
-                            )
-                          : [...selectedCategories, category];
-                        (setValue as any)("categories", newCategories as any, {
-                          shouldValidate: true,
-                        });
-                      }}
+                      onChange={() =>
+                        setValue("category", category, { shouldValidate: true })
+                      }
                     />
                     <div
                       className={cn(
@@ -603,9 +603,9 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
                 );
               })}
             </div>
-            {errors && (errors as any).categories && (
+            {errors.category && (
               <p className="text-red-500 text-xs mt-2">
-                {(errors as any).categories.message}
+                {errors.category.message}
               </p>
             )}
           </div>
@@ -621,7 +621,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
             </p>
 
             <div className="space-y-8">
-              {selectedCategories.includes("Real Estate") && (
+              {selectedCategory === "Real Estate" && (
                 <div className="p-6 border border-slate-100 rounded-2xl bg-white shadow-sm">
                   <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
                     <span className="w-8 h-8 rounded-lg bg-gold/10 text-gold flex items-center justify-center mr-3">
@@ -661,7 +661,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
                 </div>
               )}
 
-              {selectedCategories.includes("Cars") && (
+              {selectedCategory === "Cars" && (
                 <div className="p-6 border border-slate-100 rounded-2xl bg-white shadow-sm">
                   <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
                     <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center mr-3">
@@ -701,12 +701,12 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
                 </div>
               )}
 
-              {(selectedCategories.includes("Yachts") ||
-                selectedCategories.includes("Private Aviation")) && (
+              {(selectedCategory === "Yachts" ||
+                selectedCategory === "Private Aviation") && (
                 <div className="p-6 border border-slate-100 rounded-2xl bg-white shadow-sm">
                   <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
                     <span className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-500 flex items-center justify-center mr-3">
-                      {selectedCategories.includes("Yachts") ? (
+                      {selectedCategory === "Yachts" ? (
                         <Anchor size={18} strokeWidth={1.5} />
                       ) : (
                         <Plane size={18} strokeWidth={1.5} />
@@ -715,7 +715,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
                     Lifestyle Verification
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {selectedCategories.includes("Yachts") && (
+                    {selectedCategory === "Yachts" && (
                       <>
                         <div>
 <FileUpload
@@ -737,9 +737,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
 </div>
                       </>
                     )}
-                    {selectedCategories.includes(
-                      "Private Aviation",
-                    ) && (
+                    {selectedCategory === "Private Aviation" && (
                       <>
                         <div>
 <FileUpload
@@ -765,7 +763,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
                 </div>
               )}
 
-              {selectedCategories.includes("Collectibles") && (
+              {selectedCategory === "Collectibles" && (
                 <div className="p-6 border border-slate-100 rounded-2xl bg-white shadow-sm">
                   <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
                     <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center mr-3">
@@ -1020,6 +1018,25 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
     }
   };
 
+  // Application sent: the owner confirms their email before signing in.
+  if (verifyEmail) {
+    return (
+      <SectionWrapper bg="bg-white">
+        <div className="max-w-md mx-auto py-12 md:py-24">
+          <span className="text-[10px] uppercase tracking-widest text-gold font-bold">Application submitted</span>
+          <h2 className="text-3xl font-canela text-slate-900 mt-3 mb-6">Confirm your email</h2>
+          <EmailCodeVerification
+            email={verifyEmail}
+            onVerified={() => {
+              toast.success("Email confirmed. Sign in to follow your application.");
+              router.push(`/${locale}/login`);
+            }}
+          />
+        </div>
+      </SectionWrapper>
+    );
+  }
+
   return (
     <SectionWrapper bg="bg-white">
       <div className="max-w-5xl mx-auto py-12 md:py-24">
@@ -1131,7 +1148,7 @@ export default function OnboardingWizard({ dict }: OnboardingWizardProps) {
             {currentStep < 3 ? (
               <button
                 onClick={nextStep}
-                disabled={currentStep === 1 && selectedCategories.length === 0}
+                disabled={currentStep === 1 && !selectedCategory}
                 className="bg-slate-900 text-white px-10 py-4 rounded-xl flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest hover:bg-slate-800 transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {dict.buttons.next}

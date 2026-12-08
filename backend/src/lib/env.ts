@@ -29,17 +29,14 @@ const envSchema = z.object({
 	// Used to build links inside outgoing emails (invites, notifications).
 	FRONTEND_URL: z.string().url().default("http://localhost:3000"),
 
-	// "From" address for outgoing emails. No provider is wired up yet — see
-	// src/lib/email.ts — so this is unused until a real one (Resend) lands.
-	EMAIL_FROM: z.string().default("My Dubai Broker <noreply@mydubaibroker.com>"),
+	// Email is sent through Resend (src/lib/email.ts). Without a key nothing is
+	// sent and each email is logged instead.
+	RESEND_API_KEY: z.preprocess((val) => (val === "" ? undefined : val), z.string().startsWith("re_").optional()),
 
-	EMAIL_VERIFICATION: z
-		.preprocess((val) => {
-			if (val === "true" || val === "1") return true;
-			if (val === "false" || val === "0") return false;
-			return val; // Let Zod handle validation if it's something else
-		}, z.coerce.boolean())
-		.default(false),
+	// "From" address: must be on a domain verified in Resend. While testing,
+	// "My Dubai Broker <onboarding@resend.dev>" (delivers only to the Resend
+	// account's own address).
+	EMAIL_FROM: z.string().default("My Dubai Broker <noreply@mydubaibroker.com>"),
 });
 
 const result = envSchema.safeParse(process.env);

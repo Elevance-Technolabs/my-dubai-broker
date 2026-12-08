@@ -25,6 +25,9 @@ export const listingService = {
     return apiRequest<Listing[]>("/listings", params ? { params: params as Record<string, any> } : undefined);
   },
 
+  /** Property developers for the Real Estate Developer dropdown (maintained by the Super Admin). */
+  getDevelopers: async (): Promise<ApiResponse<string[]>> => apiRequest<string[]>("/listings/developers"),
+
   getMyListings: async (params?: { page?: number; limit?: number }): Promise<ApiResponse<Listing[]>> => {
     return apiRequest<Listing[]>("/listings/my-listings", params ? { params: params as Record<string, any> } : undefined);
   },

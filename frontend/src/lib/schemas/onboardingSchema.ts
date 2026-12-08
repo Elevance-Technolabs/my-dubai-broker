@@ -5,11 +5,23 @@ import { fileField } from "./common";
 export const assetCategories = CATEGORY_LABELS;
 export type AssetCategory = CategoryLabel;
 
+// A company sells in one category, chosen here and fixed after sign-up.
+const categoryField = z.enum(assetCategories, "Choose the category you sell in");
+
 export const onboardingStep1Schema = z.object({
-  categories: z
-    .array(z.enum(assetCategories))
-    .min(1, "At least one category must be selected"),
+  category: categoryField,
 });
+
+/** The licences each category needs (wizard file fields). */
+export const CATEGORY_DOCUMENT_FIELDS: Record<AssetCategory, string[]> = {
+  "Real Estate": ["tradeLicense", "reraLicense"],
+  Cars: ["carTradeLicense", "carDealerLicense", "showroomRegistration"],
+  Yachts: ["marineTradeLicense", "boatDealerCertificate"],
+  "Private Aviation": ["aviationDealerLicense", "aocDocument"],
+  Collectibles: ["collectiblesTradeLicense", "consignmentAuthority"],
+};
+/** The owner's identity documents, needed for every category. */
+export const OWNER_DOCUMENT_FIELDS = ["ownerEmiratesId", "ownerPassport"];
 
 // One label per document, used both in the schema messages and by the
 // wizard's error toast, so the toast doesn't prefix a second, different name.
@@ -58,7 +70,7 @@ const documentDetailsSchema = z
 
 export const onboardingStep2Schema = z
   .object({
-    categories: z.array(z.enum(assetCategories)).optional(), // To context-aware validation
+    category: categoryField, // decides which documents are required
 
     // Real Estate
     tradeLicense: z.any().optional(),
@@ -90,7 +102,6 @@ export const onboardingStep2Schema = z
     documentDetails: documentDetailsSchema,
   })
   .superRefine((data, ctx) => {
-    const cats = data.categories || [];
     const values = data as Record<string, unknown>;
 
     const requireDocs = (keys: string[]) => {
@@ -105,26 +116,13 @@ export const onboardingStep2Schema = z
       }
     };
 
-    if (cats.includes("Real Estate")) {
-      requireDocs(["tradeLicense", "reraLicense", "brn"]);
-    }
-    if (cats.includes("Cars")) {
-      requireDocs(["carTradeLicense", "carDealerLicense", "showroomRegistration"]);
-    }
-    if (cats.includes("Yachts")) {
-      requireDocs(["marineTradeLicense", "boatDealerCertificate"]);
-    }
-    if (cats.includes("Private Aviation")) {
-      requireDocs(["aviationDealerLicense", "aocDocument"]);
-    }
-    if (cats.includes("Collectibles")) {
-      requireDocs(["collectiblesTradeLicense", "consignmentAuthority"]);
-    }
-    requireDocs(["ownerEmiratesId", "ownerPassport"]);
+    requireDocs(CATEGORY_DOCUMENT_FIELDS[data.category]);
+    if (data.category === "Real Estate") requireDocs(["brn"]);
+    requireDocs(OWNER_DOCUMENT_FIELDS);
 
     // Type / size of anything that was picked (same limits as the backend presign).
-    for (const [key, label] of Object.entries(ONBOARDING_DOCUMENT_LABELS)) {
-      if (key === "brn") continue; // text field, not a file
+    for (const key of [...CATEGORY_DOCUMENT_FIELDS[data.category], ...OWNER_DOCUMENT_FIELDS]) {
+      const label = ONBOARDING_DOCUMENT_LABELS[key];
       const value = values[key];
       if (!value) continue;
       const res = fileField(label, { allowPdf: true }).safeParse(value);
@@ -140,7 +138,7 @@ export const onboardingStep2Schema = z
 
 export const onboardingStep3Schema = z.object({
   // Preserving data from previous steps
-  categories: z.array(z.enum(assetCategories)).optional(),
+  category: categoryField,
   tradeLicense: z.any().optional(),
   reraLicense: z.any().optional(),
   brn: z.string().optional(),
@@ -198,7 +196,7 @@ export type Step2Data = z.infer<typeof onboardingStep2Schema>;
 export type Step3Data = z.infer<typeof onboardingStep3Schema>;
 
 export const defaultOnboardingValues = {
-  categories: [],
+  category: "" as AssetCategory | "",
   // Step 2
   tradeLicense: null,
   reraLicense: null,

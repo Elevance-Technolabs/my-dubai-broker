@@ -2,8 +2,8 @@
   "title": "Company Onboarding",
   "steps": {
     "step1": {
-      "title": "Select Listing Categories",
-      "description": "Choose the categories you intend to list on My Dubai Broker.",
+      "title": "Select Your Listing Category",
+      "description": "Choose the one category you will list in. Each account sells in one category; to sell in another, register a separate account with a different email.",
       "categories": {
         "realEstate": "Real Estate",
         "cars": "Cars",
@@ -14,7 +14,7 @@
     },
     "step2": {
       "title": "Business Verification",
-      "description": "Please upload the required documents for the selected categories.",
+      "description": "Please upload the required documents for your category.",
       "fields": {
         "tradeLicense": "Trade License",
         "reraLicense": "RERA License",

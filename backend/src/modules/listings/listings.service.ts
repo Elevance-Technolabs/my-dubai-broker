@@ -16,8 +16,8 @@ import {
 } from "../uploads/uploads.service.js";
 import { MAX_LISTING_PHOTOS, MIN_LISTING_PHOTOS } from "../uploads/uploads.validation.js";
 import { mapToListing } from "./listings.mapper.js";
+import { activatePermit, permitForApproval, preparePermit, type PermitInput } from "./listings.permits.js";
 import { AppError } from "../../utils/AppError.js";
-import { sendEmail, emailTemplates } from "../../lib/email.js";
 
 // ─── Shared include definition ───────────────────────────────
 
@@ -130,6 +130,9 @@ export interface CreateListingData {
 
 	// Category-specific details (passed through as-is, handled per-category)
 	details?: Record<string, any>;
+
+	/** Real Estate only: the listing's permit (it takes the place of the licence number). */
+	permit?: PermitInput;
 }
 
 export const createListing = async (
@@ -139,7 +142,7 @@ export const createListing = async (
 	// Verify the user belongs to a company
 	const user = await prisma.user.findUnique({
 		where: { id: userId },
-		select: { companyId: true, company: { select: { id: true, status: true } } },
+		select: { companyId: true, company: { select: { id: true, status: true, category: true } } },
 	});
 
 	if (!user?.companyId || !user.company) {
@@ -150,12 +153,22 @@ export const createListing = async (
 		throw new AppError("Your company must be approved before you can create listings.", 403);
 	}
 
+	if (data.category !== user.company.category) {
+		throw new AppError("Your company can only list in the category it registered for.", 403);
+	}
+
 	const companyId = user.companyId;
 	assertAssetTypeFits(data.category, data.assetType);
 	assertPhotoCount(data.photoUploadIds?.length ?? 0, { min: MIN_LISTING_PHOTOS, max: MAX_LISTING_PHOTOS });
 	const details = data.details ? cleanCategoryDetails(data.category, data.details) : undefined;
+	const isRealEstate = data.category === CompanyCategory.REAL_ESTATE;
+	if (!isRealEstate && data.permit) throw new AppError("Only Real Estate listings have a permit.", 400);
+	const permit = isRealEstate ? await preparePermit(userId, data.permit) : null;
+	// The permit PDF is claimed with the photos, so a failed save releases both.
+	const uploadIds = permit ? [...(data.photoUploadIds ?? []), permit.documentUploadId] : data.photoUploadIds;
 
-	const create = () => withAttachedUploads(userId, data.photoUploadIds, async (tx, photoKeys) => {
+	const create = () => withAttachedUploads(userId, uploadIds, async (tx, uploadKeys) => {
+		const photoKeys = permit ? uploadKeys.slice(0, -1) : uploadKeys;
 		const safeSlug = slug(data.title);
 		const publicRef = await generatePublicRef(data.category);
 
@@ -183,7 +196,8 @@ export const createListing = async (
 			operatingBase: data.operatingBase,
 			primaryEmail: data.primaryEmail,
 			primaryPhone: data.primaryPhone,
-			licenseNumber: data.licenseNumber,
+			// Real Estate has its permit instead (listing_permits).
+			licenseNumber: isRealEstate ? null : data.licenseNumber,
 			internalReferenceCode: data.internalReferenceCode,
 			approvalStatus: ApprovalStatus.DRAFT,
 			publicationStatus: PublicationStatus.UNPUBLISHED,
@@ -207,6 +221,19 @@ export const createListing = async (
 		// Attach category-specific sub-record if details were provided
 		if (details && Object.keys(details).length > 0) {
 			await attachCategoryDetails(tx, listing.id, data.category, details);
+		}
+
+		// Reviewed together with the listing.
+		if (permit) {
+			await tx.listingPermit.create({
+				data: {
+					listingId: listing.id,
+					number: permit.number,
+					documentKey: uploadKeys[uploadKeys.length - 1]!,
+					expiresOn: permit.expiresOn,
+					submittedById: userId,
+				},
+			});
 		}
 
 		// Record status history
@@ -443,7 +470,8 @@ const buildListingUpdate = (category: CompanyCategory, data: UpdateListingData):
 	if (data.primaryPhone !== undefined) listingData.primaryPhone = data.primaryPhone;
 	if (data.videoUrl !== undefined) listingData.videoUrl = data.videoUrl;
 	if (data.vrTourUrl !== undefined) listingData.vrTourUrl = data.vrTourUrl;
-	if (data.licenseNumber !== undefined) listingData.licenseNumber = data.licenseNumber;
+	// Real Estate has its permit instead (changed through the permit routes).
+	if (data.licenseNumber !== undefined && category !== CompanyCategory.REAL_ESTATE) listingData.licenseNumber = data.licenseNumber;
 	if (data.internalReferenceCode !== undefined) listingData.internalReferenceCode = data.internalReferenceCode;
 	return listingData;
 };
@@ -474,6 +502,11 @@ export const updateListing = async (id: string, data: UpdateListingData, request
 
 	if (requester.role !== "super_admin" && requester.companyId !== existing.companyId) {
 		throw new AppError("You do not have permission to update this listing", 403);
+	}
+	// Real Estate has a permit instead of a licence number (changed through the permit routes).
+	if (existing.category === CompanyCategory.REAL_ESTATE) {
+		const { licenseNumber: _licence, ...rest } = data;
+		data = rest;
 	}
 
 	const holdForReview = existing.approvalStatus === ApprovalStatus.APPROVED && !isPlatformStaff(requester.role);
@@ -766,6 +799,13 @@ export const updateApprovalStatus = async (
 	const partnerReason = options.rejectionReason ?? options.reason;
 
 	const { updated, creator } = await prisma.$transaction(async (tx) => {
+		// A Real Estate listing goes live only with an in-date permit; one
+		// still waiting for review is approved with the listing.
+		if (status === ApprovalStatus.APPROVED && listing.category === CompanyCategory.REAL_ESTATE) {
+			const permit = await permitForApproval(tx, listingId);
+			if (permit.status !== "ACTIVE") await activatePermit(tx, listing, permit, actorId);
+		}
+
 		// Update listing
 		const updatedListing = await tx.listing.update({
 			where: { id: listingId },
@@ -857,7 +897,7 @@ export const updateApprovalStatus = async (
 
 		const creator = await tx.user.findUnique({
 			where: { id: listing.creatorId },
-			select: { id: true, email: true },
+			select: { id: true },
 		});
 
 		return { updated: updatedListing, creator };
@@ -898,13 +938,6 @@ export const updateApprovalStatus = async (
 				actionUrl: `/listings/${listingId}`,
 			},
 		});
-
-		const { subject, html } = emailTemplates.listingStatusChanged({
-			listingTitle: listing.title,
-			status,
-			reason: cfg.body,
-		});
-		await sendEmail({ to: creator.email, subject, html });
 	}
 
 	return mapToListing(updated);
@@ -983,7 +1016,6 @@ const notifyReviewers = async (
 			// Closed by the alert check once the listing leaves the review queue.
 			dedupeKey: `listing:${listing.id}:review`,
 			lastTriggeredAt: new Date(),
-			emailPending: true,
 		})),
 	});
 };
@@ -1117,6 +1149,7 @@ export const requestRepublish = async (listingId: string, requester: Requester) 
 	if (listing.approvalStatus !== ApprovalStatus.APPROVED || !["UNPUBLISHED", "SOLD_OUT", "PAUSED"].includes(listing.publicationStatus)) {
 		throw new AppError("Only an unpublished or sold-out listing can be published again.", 400);
 	}
+	if (listing.category === CompanyCategory.REAL_ESTATE) await permitForApproval(prisma, listingId);
 	const kind: ReviewKind = listing.publicationStatus === PublicationStatus.SOLD_OUT ? "relist" : "republish";
 	await prisma.$transaction([
 		prisma.listing.update({
@@ -1275,6 +1308,7 @@ export const submitListing = async (listingId: string, requester: Requester) => 
 			400,
 		);
 	}
+	if (listing.category === CompanyCategory.REAL_ESTATE) await permitForApproval(prisma, listingId);
 
 	const updated = await prisma.$transaction(async (tx) => {
 		const updatedListing = await tx.listing.update({

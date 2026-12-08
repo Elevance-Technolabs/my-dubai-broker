@@ -8,8 +8,6 @@ export const UserRole = {
   COMPANY_OWNER: "company_owner",
   COMPANY_MANAGER: "company_manager",
   AGENT: "agent",
-  LISTING_COORDINATOR: "listing_coordinator",
-  VIEWER: "viewer",
 } as const;
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
@@ -24,8 +22,6 @@ export const COMPANY_ROLES: UserRole[] = [
   UserRole.COMPANY_OWNER,
   UserRole.COMPANY_MANAGER,
   UserRole.AGENT,
-  UserRole.LISTING_COORDINATOR,
-  UserRole.VIEWER,
 ];
 
 // Company roles that can see leads (backend: leads.view_own / leads.view_all_company).
@@ -40,7 +36,6 @@ export const LISTING_CREATE_ROLES: UserRole[] = [
   UserRole.COMPANY_OWNER,
   UserRole.COMPANY_MANAGER,
   UserRole.AGENT,
-  UserRole.LISTING_COORDINATOR,
 ];
 
 // Roles with platform-wide admin access (super_admin | platform_reviewer).

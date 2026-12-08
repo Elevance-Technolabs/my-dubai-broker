@@ -232,7 +232,7 @@ export default function Sidebar() {
           {isCompanyRole && (
             <SidebarItem
               icon={UserCircle}
-              label="My Profile"
+              label={userRole === UserRole.COMPANY_OWNER ? "Company Profile" : "My Profile"}
               href="/dashboard/profile"
               isActive={pathname?.startsWith("/dashboard/profile")}
               onClick={closeSidebar}

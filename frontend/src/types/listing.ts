@@ -108,7 +108,6 @@ export interface RealEstateListing extends BaseListing {
   type: "REAL_ESTATE";
   propertyType: string;
   listingType?: "SALE" | "RENT";
-  permitNumber?: string;
   bedrooms: number;
   bathrooms: number;
   builtUpArea: number;

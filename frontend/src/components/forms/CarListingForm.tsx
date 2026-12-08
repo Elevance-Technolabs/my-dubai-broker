@@ -142,6 +142,7 @@ export default function CarListingForm({
                 <div className="group relative">
                   <Select
                     id="assetCategory"
+                    disabled={categories.length < 2}
                     label="Asset Category"
                     options={categories.map((c: any) => ({
                       label: c.name,
@@ -365,7 +366,7 @@ export default function CarListingForm({
               </h3>
               <Textarea
                 id="qualityNarrative"
-                label="Quality Narrative"
+                label="Why This Listing Deserves to Be Seen"
                 placeholder="Enter comma-separated highlights."
                 register={methods.register}
                 rows={2}

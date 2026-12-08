@@ -6,6 +6,8 @@ export type UploadContext =
   | "company-document"
   /** Private proof for a closed-deal claim. */
   | "deal-evidence"
+  /** A Real Estate listing's permit (PDF, private). */
+  | "listing-permit"
   | "product-image";
 
 export interface PresignedUpload {

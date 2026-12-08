@@ -4,16 +4,6 @@ import {
 	CompanyOnboardingStep,
 } from "../../../generated/prisma/client.js";
 
-const CategoryEnum = z.enum(
-	Object.values(CompanyCategory) as [string, ...string[]],
-);
-
-export const onboardingStep1Schema = z.object({
-	categories: z
-		.array(CategoryEnum)
-		.min(1, "At least one category must be selected"),
-});
-
 export const onboardingStep2Schema = z.object({
 	tradeLicenseUploadId: z.string().uuid().optional(),
 	reraLicenseUploadId: z.string().uuid().optional(),
@@ -64,10 +54,11 @@ export const updateUserPermissionsSchema = z.object({
 });
 
 export const onboardingSchema = z.object({
-	// Step 1: Categories
-	categories: z
-		.array(CategoryEnum)
-		.min(1, "At least one category must be selected"),
+	// Step 1: the one category the company sells in (fixed after sign-up)
+	category: z.enum(
+		Object.values(CompanyCategory) as [string, ...string[]],
+		"Choose the category you sell in",
+	),
 
 	// Step 2: Business Verification
 	tradeLicenseUploadId: z.string().uuid().optional(),
@@ -136,7 +127,8 @@ export const onboardingSchema = z.object({
 
 /**
  * Owner updating the registration after the platform asked for changes:
- * the same fields as onboarding, without the account details. New uploads
- * replace the document of the same type.
+ * the same fields as onboarding, without the account details and the
+ * category (fixed at sign-up). New uploads replace the document of the
+ * same type.
  */
-export const resubmitRegistrationSchema = onboardingSchema.omit({ ownerEmail: true, password: true });
+export const resubmitRegistrationSchema = onboardingSchema.omit({ ownerEmail: true, password: true, category: true });

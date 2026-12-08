@@ -35,17 +35,9 @@ const ROLE_LABELS: Record<string, string> = {
   [UserRole.COMPANY_OWNER]: "Company Owner",
   [UserRole.COMPANY_MANAGER]: "Company Manager",
   [UserRole.AGENT]: "Agent",
-  [UserRole.LISTING_COORDINATOR]: "Listing Coordinator",
-  [UserRole.VIEWER]: "Viewer",
 };
 
-const PARTNER_ROLES = [
-  UserRole.COMPANY_OWNER,
-  UserRole.COMPANY_MANAGER,
-  UserRole.AGENT,
-  UserRole.LISTING_COORDINATOR,
-  UserRole.VIEWER,
-];
+const PARTNER_ROLES = [UserRole.COMPANY_OWNER, UserRole.COMPANY_MANAGER, UserRole.AGENT];
 const STAFF_ROLES = [UserRole.SUPER_ADMIN, UserRole.PLATFORM_REVIEWER];
 const toOptions = (roles: string[]) => roles.map((r) => ({ value: r, label: ROLE_LABELS[r] ?? r }));
 

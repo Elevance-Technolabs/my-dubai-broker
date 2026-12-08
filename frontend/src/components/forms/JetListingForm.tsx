@@ -140,6 +140,7 @@ export default function JetListingForm({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <Select
                   id="assetCategory"
+                  disabled={categories.length < 2}
                   label={t.fields.category}
                   options={categories.map((c) => ({
                     label: c.name,

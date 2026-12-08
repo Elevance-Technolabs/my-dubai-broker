@@ -8,7 +8,6 @@ import YachtListingForm from "./YachtListingForm";
 import RealEstateListingForm from "./RealEstateListingForm";
 import JetListingForm from "./JetListingForm";
 import HelicopterListingForm from "./HelicopterListingForm";
-import DefaultListingForm from "./DefaultListingForm";
 import {
   CarListingDict,
   HomeDict,
@@ -21,6 +20,29 @@ import {
 import { Locale } from "@/i18n/config";
 import { CompanyService } from "@/services/company.service";
 import { CompanyCategory } from "@/types/enums";
+
+export type ListingFormOption = { id: string; name: string };
+
+/** Listing forms by id (the value of each form's Asset Category field). */
+export const LISTING_FORMS = {
+  realEstate: { id: "1", name: "REAL ESTATE" },
+  cars: { id: "2", name: "CARS" },
+  yachts: { id: "3", name: "YACHTS" },
+  jets: { id: "5", name: "JETS" },
+  helicopters: { id: "6", name: "HELICOPTERS" },
+} satisfies Record<string, ListingFormOption>;
+
+/**
+ * The forms a company can list with: its one category's form, so the Asset
+ * Category field is fixed. Private Aviation has two (Jet first, the default).
+ * Collectibles has no listing form yet.
+ */
+const FORMS_BY_CATEGORY: Partial<Record<CompanyCategory, ListingFormOption[]>> = {
+  [CompanyCategory.REAL_ESTATE]: [LISTING_FORMS.realEstate],
+  [CompanyCategory.CARS]: [LISTING_FORMS.cars],
+  [CompanyCategory.YACHTS]: [LISTING_FORMS.yachts],
+  [CompanyCategory.PRIVATE_AVIATION]: [LISTING_FORMS.jets, LISTING_FORMS.helicopters],
+};
 
 type ListingManagerProps = {
   carDict: CarListingDict;
@@ -50,9 +72,7 @@ export default function ListingManager({
     setCategoryId(id);
   };
 
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>(
-    [],
-  );
+  const [categories, setCategories] = useState<ListingFormOption[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
 
@@ -70,24 +90,14 @@ export default function ListingManager({
           return;
         }
 
-        const apiCategories = (response.data?.categories ?? []) as string[];
-        const filtered: { id: string; name: string }[] = [];
-
-        if (apiCategories.includes(CompanyCategory.REAL_ESTATE))
-          filtered.push({ id: "1", name: "REAL ESTATE" });
-        if (apiCategories.includes(CompanyCategory.CARS))
-          filtered.push({ id: "2", name: "CARS" });
-        if (apiCategories.includes(CompanyCategory.YACHTS))
-          filtered.push({ id: "3", name: "YACHTS" });
-        if (apiCategories.includes(CompanyCategory.PRIVATE_AVIATION)) {
-          filtered.push({ id: "5", name: "JETS" });
-          filtered.push({ id: "6", name: "HELICOPTERS" });
-        }
-
-        setCategories(filtered);
-        if (filtered.length === 0) {
+        const forms =
+          FORMS_BY_CATEGORY[response.data?.category as CompanyCategory] ?? [];
+        setCategories(forms);
+        // Open the company's own form straight away.
+        setCategoryId(forms[0]?.id ?? "");
+        if (forms.length === 0) {
           setCategoriesError(
-            "Your company has no approved categories to list under yet.",
+            "Listings for your company's category cannot be created here yet.",
           );
         }
       } catch (error) {
@@ -135,7 +145,7 @@ export default function ListingManager({
       )}
 
       {!isLoadingCategories &&
-        (categoryId === "2" ? (
+        (categoryId === LISTING_FORMS.cars.id ? (
           <CarListingForm
             dict={carDict}
             locale={locale}
@@ -143,7 +153,7 @@ export default function ListingManager({
             onCategoryChange={handleCategoryChange}
             categories={categories}
           />
-        ) : categoryId === "3" ? (
+        ) : categoryId === LISTING_FORMS.yachts.id ? (
           <YachtListingForm
             dict={yachtDict}
             locale={locale}
@@ -151,7 +161,7 @@ export default function ListingManager({
             categories={categories}
             onCategoryChange={handleCategoryChange}
           />
-        ) : categoryId === "1" ? (
+        ) : categoryId === LISTING_FORMS.realEstate.id ? (
           <RealEstateListingForm
             dict={realEstateDict}
             locale={locale}
@@ -159,7 +169,7 @@ export default function ListingManager({
             categories={categories}
             onCategoryChange={handleCategoryChange}
           />
-        ) : categoryId === "5" ? (
+        ) : categoryId === LISTING_FORMS.jets.id ? (
           <JetListingForm
             dict={jetDict}
             locale={locale}
@@ -167,7 +177,7 @@ export default function ListingManager({
             categories={categories}
             onCategoryChange={handleCategoryChange}
           />
-        ) : categoryId === "6" ? (
+        ) : categoryId === LISTING_FORMS.helicopters.id ? (
           <HelicopterListingForm
             dict={helicopterDict}
             locale={locale}
@@ -175,13 +185,7 @@ export default function ListingManager({
             categories={categories}
             onCategoryChange={handleCategoryChange}
           />
-        ) : (
-          <DefaultListingForm
-            categoryId={categoryId}
-            categories={categories}
-            onCategoryChange={handleCategoryChange}
-          />
-        ))}
+        ) : null)}
     </div>
   );
 }

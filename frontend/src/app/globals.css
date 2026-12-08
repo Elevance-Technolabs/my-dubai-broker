@@ -39,6 +39,27 @@ body {
   font-family: var(--font-satoshi);
 }
 
+/*
+ * Dashboards (Super Admin and company panels): every grey one step darker, so
+ * secondary text, labels, placeholders, icons and borders read easily, while
+ * the white / navy / gold look stays. Set on the panel and, while a panel page
+ * is open, on <body> so pop-ups and side panels (rendered into <body>) match.
+ * The public website is not affected.
+ */
+.panel-ui {
+  --color-gray-200: oklch(89.6% 0.008 261.4);
+  --color-gray-300: oklch(78% 0.016 259.8);
+  --color-gray-400: oklch(56.5% 0.026 263.5);
+  --color-gray-500: oklch(46% 0.03 258);
+  --color-gray-600: oklch(38% 0.034 259.5);
+  --color-slate-200: oklch(89.6% 0.017 254);
+  --color-slate-300: oklch(78% 0.031 254.8);
+  --color-slate-400: oklch(56.8% 0.045 257.2);
+  --color-slate-500: oklch(46% 0.044 257.3);
+  --color-slate-600: oklch(38% 0.044 257.3);
+  --color-text-sec: #5f6672;
+}
+
 .font-serif {
   font-family: var(--font-canela) !important;
 }

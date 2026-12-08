@@ -149,18 +149,6 @@ const ROLE_CAPABILITIES: Record<UserRole, Set<Capability>> = {
 		"profile.view_own",
 		"profile.edit_own",
 	]),
-
-	[UserRole.listing_coordinator]: new Set<Capability>([
-		"listings.create_draft",
-		"listings.edit",
-		"profile.view_own",
-		"profile.edit_own",
-	]),
-
-	[UserRole.viewer]: new Set<Capability>([
-		"performance.view_company",
-		"profile.view_own",
-	]),
 };
 
 /**

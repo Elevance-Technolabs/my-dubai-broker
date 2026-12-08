@@ -9,8 +9,8 @@ import { prisma } from "../prisma/client.js";
  *   and marks it unread again so it is not missed.
  * - Escalation: an alert raised repeatedly moves up one priority level
  *   (LOW → MEDIUM → HIGH → CRITICAL) every `ESCALATE_EVERY` repeats.
- * - Email: every notification is stored with `emailPending`, so connecting an
- *   email provider later only needs a sender that picks these up.
+ * - Email: a new notification is emailed once (it is stored with
+ *   `emailPending`); raising it again does not email it again.
  * - Read ≠ resolved: `resolveNotifications` closes alerts when the issue
  *   behind them is dealt with; reading one does not.
  */
@@ -70,7 +70,6 @@ export const notify = async (input: NotifyInput) => {
 						body: input.body,
 						actionUrl: input.actionUrl ?? undefined,
 						priority: escalate(input.priority, occurrences) as NotificationPriority,
-						emailPending: true,
 					},
 				});
 				continue;
@@ -87,7 +86,6 @@ export const notify = async (input: NotifyInput) => {
 				dedupeKey: input.dedupeKey ?? null,
 				lastTriggeredAt: now,
 				deliveredInApp: true,
-				emailPending: true,
 			},
 		});
 	}

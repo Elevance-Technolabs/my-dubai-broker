@@ -101,9 +101,7 @@ export default function AdminCompany360View({ id }: { id: string }) {
             <h1 className="text-4xl font-serif text-luxury-black mb-2 truncate">{c.name}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-gray-400">
               <StatusPill status={c.status} />
-              {c.categories.map((cat: string) => (
-                <Pill key={cat}>{humanize(cat)}</Pill>
-              ))}
+              <Pill>{humanize(c.category)}</Pill>
               <span>Registered {fmtDate(c.createdAt)}</span>
             </div>
           </div>

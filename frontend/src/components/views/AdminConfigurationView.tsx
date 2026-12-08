@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { X } from "lucide-react";
 import { AdminService, type AlertThresholds } from "@/services/admin.service";
 import { auditChanges } from "@/lib/auditLabels";
 import {
@@ -34,7 +35,10 @@ export default function AdminConfigurationView() {
     followUpGraceMinutes: "",
     reviewOverdueHours: "",
   });
-  const [saving, setSaving] = useState<"quality" | "ranking" | "alerts" | null>(null);
+  // Real Estate Developer dropdown list.
+  const [developers, setDevelopers] = useState<string[]>([]);
+  const [developerDraft, setDeveloperDraft] = useState("");
+  const [saving, setSaving] = useState<"quality" | "ranking" | "alerts" | "developers" | null>(null);
   const [recalculating, setRecalculating] = useState(false);
 
   const load = useCallback(async () => {
@@ -44,6 +48,7 @@ export default function AdminConfigurationView() {
       setQuality(res.data.quality);
       setRanking(res.data.ranking);
       if (res.data.alerts) setAlerts(res.data.alerts);
+      if (res.data.developers) setDevelopers(res.data.developers);
     } else toast.error(res.error || "Failed to load configuration");
   }, []);
 
@@ -76,8 +81,31 @@ export default function AdminConfigurationView() {
     ? "Each threshold must be a whole number within its range."
     : null;
 
+  const developersChanged = config?.developers && JSON.stringify(developers) !== JSON.stringify(config.developers);
+  const addDeveloper = () => {
+    const name = developerDraft.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    if (name.length > 100) {
+      toast.error("Developer names must be at most 100 characters.");
+      return;
+    }
+    if (developers.some((d) => d.toLowerCase() === name.toLowerCase())) {
+      toast.error(`${name} is already in the list.`);
+      return;
+    }
+    setDevelopers((list) => [...list, name].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })));
+    setDeveloperDraft("");
+  };
+
   const save = async (reason: string) => {
-    if (saving === "alerts") {
+    if (saving === "developers") {
+      const res = await AdminService.updateDevelopersConfig(developers, reason);
+      if (!res.success) {
+        toast.error(res.error || "Failed to save the developer list");
+        return false;
+      }
+      toast.success("Developer list saved");
+    } else if (saving === "alerts") {
       const res = await AdminService.updateAlertConfig(
         {
           unassignedLeadMinutes: Number(alerts.unassignedLeadMinutes),
@@ -276,6 +304,63 @@ export default function AdminConfigurationView() {
         </SectionCard>
       )}
 
+      {config.developers && (
+        <SectionCard title="Property developers (Real Estate)" className="mt-6">
+          <p className="text-sm text-slate-600 mb-4">
+            The Developer list in the Real Estate listing form. Companies can still choose &ldquo;Other&rdquo; and type a
+            name; that name stays on their listing only and is not added here.
+          </p>
+          <div className="flex flex-wrap gap-2 mb-4">
+            {developers.length === 0 ? (
+              <p className="text-sm text-slate-500">The list is empty. Add at least one developer.</p>
+            ) : (
+              developers.map((d) => (
+                <span key={d} className="inline-flex items-center gap-1.5 border border-gray-300 bg-white pl-3 pr-1.5 py-1 text-xs text-luxury-black">
+                  {d}
+                  <button
+                    type="button"
+                    onClick={() => setDevelopers((list) => list.filter((x) => x !== d))}
+                    className="p-0.5 text-gray-500 hover:text-rose-600 cursor-pointer"
+                    aria-label={`Remove ${d}`}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))
+            )}
+          </div>
+          <div className="flex gap-2 max-w-md">
+            <input
+              type="text"
+              value={developerDraft}
+              maxLength={100}
+              onChange={(e) => setDeveloperDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addDeveloper();
+                }
+              }}
+              placeholder="Add a developer and press Enter"
+              aria-label="Developer name"
+              className="flex-1 h-10 px-3 border border-gray-300 text-sm focus:outline-none focus:border-luxury-gold placeholder:text-gray-400"
+            />
+            <ActionButton className="h-10" onClick={addDeveloper} disabled={!developerDraft.trim()}>
+              Add
+            </ActionButton>
+          </div>
+          <div className="flex justify-between items-center mt-4">
+            <span className="text-xs text-slate-500">{developers.length} developers</span>
+            <div className="flex gap-2">
+              <ActionButton disabled={!developersChanged} onClick={() => setDevelopers(config.developers)}>Undo</ActionButton>
+              <ActionButton tone="dark" disabled={!developersChanged || developers.length === 0} onClick={() => setSaving("developers")}>
+                Save developer list
+              </ActionButton>
+            </div>
+          </div>
+        </SectionCard>
+      )}
+
       <SectionCard
         title="Change history"
         className="mt-6"
@@ -317,13 +402,23 @@ export default function AdminConfigurationView() {
 
       <ReasonModal
         open={!!saving}
-        title={saving === "alerts" ? "Save alert thresholds" : saving === "quality" ? "Save quality rules" : "Save ranking rules"}
-        description={
-          saving === "alerts"
-            ? "New thresholds apply from the next alert check (within 5 minutes). The reason is kept in the audit log."
-            : "A new rule version is created and every listing is recalculated. The reason is kept in the audit log."
+        title={
+          saving === "developers"
+            ? "Save developer list"
+            : saving === "alerts"
+              ? "Save alert thresholds"
+              : saving === "quality"
+                ? "Save quality rules"
+                : "Save ranking rules"
         }
-        confirmLabel={saving === "alerts" ? "Save thresholds" : "Save and recalculate"}
+        description={
+          saving === "developers"
+            ? "The Real Estate listing form shows the new list straight away. Existing listings keep their developer. The reason is kept in the audit log."
+            : saving === "alerts"
+              ? "New thresholds apply from the next alert check (within 5 minutes). The reason is kept in the audit log."
+              : "A new rule version is created and every listing is recalculated. The reason is kept in the audit log."
+        }
+        confirmLabel={saving === "developers" ? "Save list" : saving === "alerts" ? "Save thresholds" : "Save and recalculate"}
         reasonLabel="Reason for the change"
         onConfirm={save}
         onClose={() => setSaving(null)}

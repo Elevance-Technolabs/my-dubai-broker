@@ -2,14 +2,15 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { notify, resolveNotifications } from "../../lib/notify.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
+import { checkPermits } from "../listings/listings.permits.js";
 
 /**
  * Overdue alerts and the daily platform summary (PDF Change 21).
  *
  * A background check runs every few minutes. It raises an alert for each
  * issue (grouped per issue, so a repeat bumps the same alert and escalates it)
- * and closes the alert once the issue is dealt with. Everything is in-app for
- * now; every alert is stored with `emailPending` for when email is connected.
+ * and closes the alert once the issue is dealt with. Each alert is also
+ * emailed once, when it is first raised (see notificationEmails.ts).
  *
  * Who hears about what:
  * - super admin: everything
@@ -443,6 +444,7 @@ export const runAlertChecks = async () => {
 		["follow-ups", () => checkFollowUps(t, admins, now)],
 		["reviews", () => checkReviews(t, admins, now)],
 		["availability", () => checkAvailability(admins, now)],
+		["permits", () => checkPermits(admins, now)],
 		["daily summary", () => sendDailySummaries(now)],
 	];
 	// One failing check does not stop the others.

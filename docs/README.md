@@ -41,15 +41,14 @@ Backend defaults to whatever `PORT` is set to in its `.env`; frontend (Next.js) 
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` — Cloudflare R2 for photo/document storage (see [Uploads](#uploads--media))
 - `CORS_ORIGINS` — comma-separated origins allowed to call the API
 - `FRONTEND_URL` (optional, defaults to `http://localhost:3000`) — used to build links inside outgoing emails
-- `EMAIL_FROM` (optional, has a placeholder default) — unused until a real email provider is wired in, see [Email](#email)
-- `EMAIL_VERIFICATION` (optional, defaults `false`) — whether better-auth requires a verified email before sign-in works. Leave it `false` unless you also build a verify-email UI (see [Auth](#auth)) — there isn't one yet.
+- `RESEND_API_KEY` (optional, starts with `re_`) and `EMAIL_FROM` — email through Resend, see [Email](#email). Without the key nothing is sent (each email is logged instead).
 - Google OAuth is currently commented out in `src/lib/auth.ts`/`auth-client.ts` — not required yet. `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` were removed from `.env.example` since nothing reads them; re-add if OAuth is ever wired back up.
 
 **Frontend** (`mydubai-broker-frontend/.env`):
 - `NEXT_PUBLIC_BETTER_AUTH_URL` — must match the backend's auth URL
 - `NEXT_PUBLIC_API_URL` — backend API base URL
 
-No real email provider is configured yet — outgoing email goes through a placeholder that only logs, see [Email](#email).
+Email goes through Resend once `RESEND_API_KEY` is set, see [Email](#email).
 
 ---
 
@@ -94,13 +93,13 @@ Each category service's `toListingPayload()` mapper (frontend) has a comment whe
 
 ### Roles & permissions
 
-Seven roles (`prisma/schema.prisma` `UserRole` enum): `super_admin, platform_reviewer, company_owner, company_manager, agent, listing_coordinator, viewer`.
+Five roles (`prisma/schema.prisma` `UserRole` enum): `super_admin, platform_reviewer, company_owner, company_manager, agent`. Companies invite only `company_manager` and `agent` (the Listing Coordinator and Viewer roles were removed 2026-12-08).
 
 Backend enforcement lives in `src/middleware/permissions.ts` — a `Capability` string union (e.g. `"listings.create_draft"`, `"admin.approve_companies"`) mapped per role in `ROLE_CAPABILITIES`. `requireCapability(capability)` middleware checks this via `userHasCapability(userId, role, capability)`, which layers a **per-user override** on top of the role default: it reads `User.permissions Json?` (e.g. `{ "listings.submit_to_platform": true }`) and, if that capability has an explicit `true`/`false` there, that wins outright; otherwise it falls back to the role default. This always re-reads from the DB (not session data), so a permission change or a deactivation takes effect on the very next request. This is the pattern to follow for any new route that needs role gating — don't invent a new authorization mechanism, and don't bypass `userHasCapability` by checking `role` directly if per-user overrides should apply.
 
-The frontend's `src/types/enums.ts` `UserRole` matches the full 7-role set, along with grouping arrays `COMPANY_ROLES`/`COMPANY_MANAGEMENT_ROLES`/`PLATFORM_STAFF_ROLES` used by `Sidebar.tsx` and the route-level layout guards (`dashboard/layout.tsx` etc.) instead of hardcoded role strings. What's still open: the sidebar/dashboard don't yet render different *content* per company role (agent vs. viewer see the same generic dashboard today, just gated the same way) — see `PENDING.md`.
+The frontend's `src/types/enums.ts` `UserRole` matches the five roles, along with grouping arrays `COMPANY_ROLES`/`COMPANY_MANAGEMENT_ROLES`/`PLATFORM_STAFF_ROLES` used by `Sidebar.tsx` and the route-level layout guards (`dashboard/layout.tsx` etc.) instead of hardcoded role strings.
 
-**Team creation**: owners/managers invite teammates by email + role — this is the *only* way agents/managers/coordinators/viewers join a company now. Backend: `src/modules/invitations/` (`POST /invitations` to send, `GET /invitations/token/:token` + `POST /invitations/token/:token/accept` for the invited person, no account required until they accept, no email/OTP verification required either — see Auth below). Frontend: `/dashboard/team` (send/list/revoke, owner+manager only) and the public `/invite/[token]` acceptance page. The invite form can set `permissions: { "listings.submit_to_platform": true }` on send (a checkbox, shown only when inviting an `AGENT`) — the one per-user override the plan specifically calls for. (There used to be a separate public self-registration path for agents that created accounts with no company attached — removed in the 2026-09-27 auth cleanup rather than reconciled with the invite flow, see `PENDING.md`.)
+**Team creation**: owners/managers invite teammates by email + role — this is the *only* way agents and managers join a company now. Backend: `src/modules/invitations/` (`POST /invitations` to send, `GET /invitations/token/:token` + `POST /invitations/token/:token/accept` for the invited person, no account required until they accept, no email/OTP verification required either — see Auth below). Frontend: `/dashboard/team` (send/list/revoke, owner+manager only) and the public `/invite/[token]` acceptance page. The invite form can set `permissions: { "listings.submit_to_platform": true }` on send (a checkbox, shown only when inviting an `AGENT`) — the one per-user override the plan specifically calls for. (There used to be a separate public self-registration path for agents that created accounts with no company attached — removed in the 2026-09-27 auth cleanup rather than reconciled with the invite flow, see `PENDING.md`.)
 
 **Deactivation**: `companies.service.ts` `deactivateUser`/`reactivateUser` (routes under `/companies/me/users/:userId/...`, `team.deactivate_users` capability — owner-only per the existing matrix, not manager) call better-auth's `auth.api.banUser`/`unbanUser`, which revokes access immediately. Deactivating reassigns that user's still-open leads (`stage NOT IN (WON, LOST)`) to the company owner; **listings are deliberately left alone** — the plan is explicit that the company owns business records and the user account only controls access, so a deactivated agent's listings keep their original `creatorId`. Frontend: the "Active Members" section on `/dashboard/team` (owner-only).
 
@@ -114,15 +113,15 @@ The frontend's `src/types/enums.ts` `UserRole` matches the full 7-role set, alon
 
 **Two ways to create an account**: company onboarding (`/companies/onboarding`, creates the owner) or accepting an invitation (`/invitations/token/:token/accept`). Both call `auth.api.signUpEmail` server-side and then explicitly set `role`/`companyId` — there's no client-side self-registration for any role. (There used to be a third, self-service "Become a Partner" agent registration path; it created accounts with no company attached — a dead end in this company-scoped system — and was removed rather than fixed, since the invite flow already covers this properly.)
 
-**Password reset** works end-to-end: better-auth's native `sendResetPassword` (configured in `auth.ts`) routes through the placeholder email service (see "Email" below), with `requestPasswordReset`/`resetPassword` client actions and `/forgot-password`/`/reset-password` pages on the frontend.
+**Password reset** works end-to-end: better-auth's native `sendResetPassword` (configured in `auth.ts`) sends the reset link by email (see "Email" below), with `requestPasswordReset`/`resetPassword` client actions and `/forgot-password`/`/reset-password` pages on the frontend.
 
-Email verification (and OTP) is genuinely not implemented — `sendVerificationEmail` in `auth.ts` sends through the placeholder email service now (not a bare `console.log` anymore), but `requireEmailVerification` defaults `false` and nothing in the app requires it. This is by design: the invitation flow doesn't require email/OTP verification to accept an invite. If that flag is ever flipped on, note there's currently no frontend UI for the verify-email step.
+**Email confirmation (6-digit code)**: `requireEmailVerification` is on. After the Sell With Us form the owner gets a 6-digit code (better-auth `emailOTP` plugin, 10 minutes, 5 attempts) and confirms it on the wizard's "Confirm your email" screen (`components/auth/EmailCodeVerification.tsx`, Resend code after 60 s). Signing in to an unconfirmed account sends a new code and shows the same screen on the login page. Invited users are confirmed by accepting their invitation link and get no code. The plugin's other routes (OTP sign-in, OTP password reset, email change) are blocked in `disabledPaths`, as is the direct `/sign-up/email` (accounts are created only by onboarding and invitations). Without `RESEND_API_KEY` the code is printed in the backend log.
 
 **If you're seeding a fresh database**, note the super-admin/platform-reviewer accounts are hashed with `hashPassword` from `src/lib/password.ts` (`prisma/seed.ts`) — the same custom scrypt (`r=8`) hasher `auth.ts` verifies with. Any hash made another way (better-auth's default `r=16`, bcrypt) will silently fail to log in. If a seeded login fails, check this first — and check the backend is running from the `main` branch: the stale `prod` branch still uses better-auth's default hasher and can't verify any password in a `main` database (see `PENDING.md` 2026-10-29).
 
 ### Email
 
-`src/lib/email.ts` — a placeholder `sendEmail()` / `emailTemplates` module. **It does not deliver anything**; it logs a formatted message to the console (clearly marked `[email:placeholder]`) instead of calling a real provider. It exists so every call site already goes through one interface shaped like Resend's SDK (`{ to, subject, html }`), so wiring in the real thing later — the plan specifies Resend — is a one-file change (the docstring at the top of `email.ts` shows exactly what to replace). Currently sent through this path: invitation emails, company status-change emails, listing status-change emails, and new-lead-received emails — i.e., everywhere the app already creates an in-app `Notification`, it now also calls `sendEmail` alongside it. `FRONTEND_URL` and `EMAIL_FROM` env vars exist for this (both optional, dev defaults) but are unused until a real provider needs them.
+`src/lib/email.ts` — `sendEmail()` calls the Resend REST API with `fetch` (no SDK): an idempotency key, up to 3 attempts with back-off on 429/5xx, a 15 s timeout; it reports `delivered` / `permanent` failure. `emailTemplates` holds the branded layout (black header, gold wordmark, plain-text alternative) and the four emails: `verificationCode`, `resetPassword`, `invitation`, `notification`. Codes, password resets and invitations are sent directly. Every in-app notification is emailed **once**, when it is first raised: new rows have `emailPending = true`, and `modules/notifications/notificationEmails.ts` (every 30 s, started in `index.ts`) claims each row, sends it and sets `deliveredEmail`/`sentAt`; a repeat of the same alert only raises its count and is not emailed again; rows older than a day are dropped. Testing: `EMAIL_FROM="My Dubai Broker <onboarding@resend.dev>"` delivers only to the Resend account owner. Going live: verify the domain in Resend (DNS), then change only `RESEND_API_KEY` and `EMAIL_FROM`.
 
 ### Uploads & media
 
@@ -142,7 +141,7 @@ Progress persistence and a completion indicator are handled **client-side** inst
 
 ### Admin review queues
 
-`mydubai-broker-backend/src/modules/admin/` — company approval queue and listing approval queue, both with filters/pagination. Both now enforce a reason on reject/changes-required and support all three decisions (Approve / Request Changes / Reject) as distinct actions, and both create an in-app `Notification` + send an email (via the placeholder service, see "Email" above) to the affected owner/agent. Frontend: `AdminCompaniesView.tsx` / `AdminListingsView.tsx`.
+`mydubai-broker-backend/src/modules/admin/` — company approval queue and listing approval queue, both with filters/pagination. Both now enforce a reason on reject/changes-required and support all three decisions (Approve / Request Changes / Reject) as distinct actions, and both create an in-app `Notification` (emailed once, see "Email" above) for the affected owner/agent. Frontend: `AdminCompaniesView.tsx` / `AdminListingsView.tsx`.
 
 ### Leads / Enquiries
 

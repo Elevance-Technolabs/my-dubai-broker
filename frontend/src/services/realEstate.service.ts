@@ -2,6 +2,7 @@ import { PROPERTY_TYPES, RealEstateFormData } from "@/lib/schemas/realEstateSche
 import { toCommonPayload } from "@/lib/schemas/listingBase";
 import { apiRequest, ApiResponse } from "../core/api";
 import { UploadService } from "@/services/upload.service";
+import { uploadPermit } from "@/services/permit.service";
 
 const EMIRATES = ["Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
 
@@ -30,7 +31,6 @@ const toListingPayload = (data: RealEstateFormData) => {
       emirate: EMIRATES.find((e) => e.toLowerCase() === city.toLowerCase()) ?? "",
       community: data.area?.trim() ?? "",
       building: data.building ?? "",
-      permitNumber: data.permitNumber ?? "",
       bedrooms: data.bedrooms,
       bathrooms: data.bathrooms,
       builtUpArea: data.builtUpArea,
@@ -57,10 +57,21 @@ export const realEstateService = {
   createRealEstate: async (
     data: RealEstateFormData,
   ): Promise<ApiResponse<any>> => {
+    // The permit PDF is uploaded first; the listing is created with it.
+    let permit;
+    try {
+      permit = await uploadPermit({
+        number: data.permitNumber ?? "",
+        document: data.permitDocument as File,
+        expiresOn: data.permitExpiresOn ?? "",
+      });
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : "Permit upload failed" };
+    }
     return UploadService.sendWithPhotos(
       "/listings",
       "POST",
-      toListingPayload(data),
+      { ...toListingPayload(data), permit },
     );
   },
   getRealEstate: async (id: string): Promise<ApiResponse<any>> => {

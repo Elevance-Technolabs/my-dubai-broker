@@ -10,6 +10,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   realEstateSchema,
+  newRealEstateSchema,
   defaultRealEstateValues,
   RealEstateFormData,
   RealEstateFormInput,
@@ -30,6 +31,7 @@ import { toast } from "sonner";
 import { afterListingSaved } from "@/lib/listingSaved";
 import ListingPhotosField from "@/components/forms/listing/ListingPhotosField";
 import {
+  DeveloperField,
   FeaturePicker,
   LABEL,
   ListingExtrasFields,
@@ -41,6 +43,8 @@ import {
   summarizeFieldErrors,
   realEstateFieldMap,
 } from "@/lib/utils/formErrors";
+import { ListingPermitPanel, PermitDocumentField } from "@/components/forms/listing/ListingPermit";
+import { earliestPermitEnd } from "@/services/permit.service";
 
 type RealEstateListingFormProps = {
   dict: RealEstateListingDict;
@@ -69,7 +73,9 @@ export default function RealEstateListingForm({
   const router = useRouter();
 
   const methods = useForm<RealEstateFormInput, unknown, RealEstateFormData>({
-    resolver: zodResolver(realEstateSchema),
+    // A new listing is created with its permit; later permits are sent for
+    // review from the permit panel.
+    resolver: zodResolver(mode === "edit" ? realEstateSchema : newRealEstateSchema),
     mode: "onTouched",
     reValidateMode: "onChange",
     defaultValues: {
@@ -112,7 +118,10 @@ export default function RealEstateListingForm({
   };
 
   const onError: SubmitErrorHandler<RealEstateFormInput> = (errors) => {
-    if (errors.photos) {
+    if (errors.permitNumber || errors.permitDocument || errors.permitExpiresOn) {
+      toast.error(summarizeFieldErrors(errors));
+      document.getElementById("permit")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (errors.photos) {
       toast.error(String(errors.photos.message ?? "Please check the photos"));
       document.getElementById("photos")?.scrollIntoView({ behavior: "smooth", block: "center" });
     } else {
@@ -146,6 +155,7 @@ export default function RealEstateListingForm({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <Select
                   id="assetCategory"
+                  disabled={categories.length < 2}
                   label={t.fields.category}
                   options={categories.map((c) => ({
                     label: c.name,
@@ -269,34 +279,13 @@ export default function RealEstateListingForm({
                 />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Input
-                  labelClassName="text-[10px] uppercase tracking-widest text-gray-500"
-                  id="developer"
-                  label={t.fields.developer}
-                  placeholder={t.placeholders.developer}
-                  register={methods.register}
-                />
+                <DeveloperField label={t.fields.developer} />
                 <Input
                   labelClassName="text-[10px] uppercase tracking-widest text-gray-500"
                   id="paymentPlan"
                   label={t.fields.paymentPlan}
                   placeholder={t.placeholders.paymentPlan}
                   register={methods.register}
-                />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Input
-                  labelClassName="text-[10px] uppercase tracking-widest text-gray-500"
-                  id="permitNumber"
-                  label={t.fields.permitNumber}
-                  register={methods.register}
-                />
-                <Input
-                  labelClassName="text-[10px] uppercase tracking-widest text-gray-500"
-                  id="licenseNumber"
-                  label={t.fields.licenseNumber}
-                  register={methods.register}
-                  isMandatory
                 />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -331,6 +320,50 @@ export default function RealEstateListingForm({
                   {t.fields.furnished}
                 </label>
               </div>
+            </div>
+
+            {/* Permit: entered with a new listing; afterwards renewed from the panel */}
+            <div className="space-y-8" id="permit">
+              <SectionTitle>Permit</SectionTitle>
+              {mode === "edit" && listingId ? (
+                <ListingPermitPanel listingId={listingId} viewer="company" canUpload />
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <Input
+                      labelClassName={LABEL}
+                      id="permitNumber"
+                      label={t.fields.permitNumber}
+                      register={methods.register}
+                      maxLength={100}
+                      isMandatory
+                    />
+                    <Input
+                      labelClassName={LABEL}
+                      id="permitExpiresOn"
+                      type="date"
+                      min={earliestPermitEnd()}
+                      label="Permit end date"
+                      register={methods.register}
+                      isMandatory
+                    />
+                  </div>
+                  <div>
+                    <span className={`${LABEL} block mb-2`}>
+                      Permit document (PDF) <span className="text-red-500">*</span>
+                    </span>
+                    <PermitDocumentField
+                      id="permitDocument"
+                      value={methods.watch("permitDocument") as File | null | undefined}
+                      onChange={(file) => methods.setValue("permitDocument", file, { shouldValidate: true, shouldDirty: true })}
+                      error={errors.permitDocument?.message as string | undefined}
+                    />
+                  </div>
+                  <p className="text-xs text-gray-400">
+                    Not shown on the website. The listing stays live until the permit ends; you will be reminded to renew it.
+                  </p>
+                </>
+              )}
             </div>
 
             {/* Features */}

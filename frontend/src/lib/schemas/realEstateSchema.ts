@@ -8,6 +8,7 @@ import {
   selectField,
 } from "./common";
 import { defaultLocationValues, listingBaseShape, validateListingPhotos } from "./listingBase";
+import { earliestPermitEnd, permitFileProblem } from "@/services/permit.service";
 
 /**
  * How the property is offered, and so which price the listing has:
@@ -28,12 +29,13 @@ export const PROPERTY_TYPES = [
   { value: "LAND", label: "Land / plot" },
 ] as const;
 
-export const realEstateSchema = z
-  .object({
-    ...listingBaseShape,
+// Real Estate has a permit instead of a licence number.
+const { licenseNumber: _licenseNumber, ...propertyBaseShape } = listingBaseShape;
+
+const realEstateShape = {
+    ...propertyBaseShape,
     status: enumField("Listing type", PROPERTY_OFFERINGS),
     propertyType: selectField("Property type"),
-    permitNumber: optionalText("Permit number"),
     building: optionalText("Building / project", 150),
     bedrooms: numberField("Bedrooms", { min: 0, int: true }),
     bathrooms: numberField("Bathrooms", { min: 0, int: true }),
@@ -45,7 +47,7 @@ export const realEstateSchema = z
     floor: optionalNumberField("Floor", { int: true }),
     totalFloors: optionalNumberField("Total floors", { min: 0, int: true }),
     parking: optionalNumberField("Parking spaces", { min: 0, int: true }),
-    developer: optionalText("Developer"),
+    developer: optionalText("Developer", 120),
     completionStatus: optionalText("Completion status"),
     serviceCharge: optionalNumberField("Service charge", { min: 0 }),
     furnished: z.boolean().optional(),
@@ -57,10 +59,36 @@ export const realEstateSchema = z
     communityFeatures: z.array(z.string()),
     amenities: z.array(z.string()),
     propertyTags: z.array(z.string()),
-  })
-  .superRefine((data, ctx) => {
-    validateListingPhotos(data, ctx);
-  });
+
+    // The permit: required when the listing is created. Later permits are sent
+    // for review from the listing page, so editing leaves these empty.
+    permitNumber: optionalText("Permit number", 100),
+    permitDocument: z.custom<File | null | undefined>(
+      (v) => v == null || (typeof File !== "undefined" && v instanceof File),
+      "Upload the permit document (PDF)",
+    ),
+    permitExpiresOn: optionalText("Permit end date"),
+};
+
+/** Editing: the permit is managed on its own (see ListingPermitPanel). */
+export const realEstateSchema = z.object(realEstateShape).superRefine((data, ctx) => {
+  validateListingPhotos(data, ctx);
+});
+
+/** Creating: the permit number, its PDF and a future end date are required. */
+export const newRealEstateSchema = z.object(realEstateShape).superRefine((data, ctx) => {
+  validateListingPhotos(data, ctx);
+  if (!data.permitNumber?.trim()) {
+    ctx.addIssue({ code: "custom", path: ["permitNumber"], message: "Permit number is required" });
+  }
+  const problem = data.permitDocument ? permitFileProblem(data.permitDocument) : "Upload the permit document (PDF)";
+  if (problem) ctx.addIssue({ code: "custom", path: ["permitDocument"], message: problem });
+  if (!data.permitExpiresOn) {
+    ctx.addIssue({ code: "custom", path: ["permitExpiresOn"], message: "Permit end date is required" });
+  } else if (data.permitExpiresOn < earliestPermitEnd()) {
+    ctx.addIssue({ code: "custom", path: ["permitExpiresOn"], message: "The permit end date must be in the future" });
+  }
+});
 
 export type RealEstateFormData = z.infer<typeof realEstateSchema>;
 export type RealEstateFormInput = z.input<typeof realEstateSchema>;
@@ -77,11 +105,12 @@ export const defaultRealEstateValues: Partial<RealEstateFormData> = {
   primaryEmail: "",
   primaryPhone: "",
   internalReferenceCode: "",
-  licenseNumber: "",
   ...defaultLocationValues,
   status: "SALE",
   propertyType: "",
   permitNumber: "",
+  permitDocument: null,
+  permitExpiresOn: "",
   building: "",
   bedrooms: 0,
   bathrooms: 0,

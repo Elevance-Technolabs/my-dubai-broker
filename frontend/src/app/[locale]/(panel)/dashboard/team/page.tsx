@@ -25,6 +25,7 @@ import { inviteSchema } from "@/lib/schemas/accountSchemas";
 import { CompanyService, type CompanyUser } from "@/services/company.service";
 import { UserRole, COMPANY_MANAGEMENT_ROLES } from "@/types/enums";
 import { ActionButton, InlineSpinner, ReasonModal } from "@/components/admin/AdminUI";
+import TeamMemberDrawer from "@/components/dashboard/TeamMemberDrawer";
 
 // The one concrete per-user permission override the plan calls for: an
 // owner/manager decides, per agent, whether that agent can submit listings
@@ -34,8 +35,6 @@ const SUBMIT_CAPABILITY = "listings.submit_to_platform";
 const INVITABLE_ROLES: { value: string; label: string }[] = [
   { value: UserRole.COMPANY_MANAGER, label: "Company Manager" },
   { value: UserRole.AGENT, label: "Agent" },
-  { value: UserRole.LISTING_COORDINATOR, label: "Listing Coordinator" },
-  { value: UserRole.VIEWER, label: "Viewer" },
 ];
 
 function inviteLinkFor(token: string) {
@@ -77,6 +76,8 @@ export default function TeamPage() {
 
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [members, setMembers] = useState<CompanyUser[]>([]);
+  // Team member profile pop-up (owner and managers).
+  const [profileId, setProfileId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>(UserRole.AGENT);
@@ -97,7 +98,7 @@ export default function TeamPage() {
   };
 
   const fetchMembers = async () => {
-    if (!isOwner) return;
+    if (!canManage) return;
     const response = await CompanyService.getCompanyUsers();
     if (response.success) {
       setMembers(response.data || []);
@@ -340,8 +341,8 @@ export default function TeamPage() {
         share it directly until a real provider is wired in.
       </p>
 
-      {/* Active members */}
-      {isOwner && (
+      {/* Active members: owner and managers open profiles; only the owner deactivates or changes permissions */}
+      {canManage && (
         <div className="mb-16">
           <h3 className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold mb-4">
             Active Members
@@ -355,9 +356,14 @@ export default function TeamPage() {
               {members.map((member) => {
                 const canSubmitDirectly = member.permissions?.[SUBMIT_CAPABILITY] === true;
                 return (
-                  <div key={member.id} className="flex items-center justify-between px-6 py-5">
-                    <div>
-                      <p className="text-sm font-medium text-luxury-black flex items-center gap-2">
+                  <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5">
+                    <button
+                      type="button"
+                      onClick={() => setProfileId(member.id)}
+                      className="group text-left min-w-0 cursor-pointer"
+                      aria-label={`Open ${member.name}'s profile`}
+                    >
+                      <p className="text-sm font-medium text-luxury-black flex items-center gap-2 group-hover:text-luxury-gold transition-colors">
                         {member.name}
                         {member.banned && (
                           <span className="text-[9px] uppercase tracking-widest text-rose-600 border border-rose-100 bg-rose-50 px-2 py-0.5 rounded-full">
@@ -368,9 +374,10 @@ export default function TeamPage() {
                       <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-1">
                         {member.role.replace("_", " ")} &middot; {member.email}
                       </p>
-                    </div>
+                      <p className="text-[10px] uppercase tracking-widest text-luxury-gold mt-2">View profile →</p>
+                    </button>
                     <div className="flex items-center gap-4">
-                      {member.role === UserRole.AGENT && !member.banned && (
+                      {isOwner && member.role === UserRole.AGENT && !member.banned && (
                         <button
                           type="button"
                           role="switch"
@@ -415,7 +422,8 @@ export default function TeamPage() {
                           </span>
                         </button>
                       )}
-                      {member.role !== "company_owner" &&
+                      {isOwner &&
+                        member.role !== "company_owner" &&
                         (member.banned ? (
                           <ActionButton loading={busy[member.id] === "reactivate"} onClick={() => handleReactivate(member)}>
                             Reactivate
@@ -518,6 +526,7 @@ export default function TeamPage() {
         onConfirm={confirmDeactivate}
         onClose={() => setDeactivating(null)}
       />
+      <TeamMemberDrawer userId={profileId} onClose={() => setProfileId(null)} />
     </div>
   );
 }

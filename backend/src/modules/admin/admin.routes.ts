@@ -10,6 +10,7 @@ import {
 	getUserProfileHandler,
 	exportAuditLogHandler,
 	updateAlertConfigHandler,
+	updateDevelopersConfigHandler,
 	updateCompanyStatusHandler,
 	getListingApprovalQueueHandler,
 	getAuditLogHandler,
@@ -36,6 +37,7 @@ import {
 	inviteUserSchema,
 	qualityConfigSchema,
 	alertConfigSchema,
+	developersConfigSchema,
 	rankingConfigSchema,
 	setReviewerSchema,
 	updateDocumentSchema,
@@ -109,6 +111,12 @@ adminRouter.put(
 	requireCapability("admin.manage_ranking"),
 	validate({ body: rankingConfigSchema }),
 	asyncHandler(updateRankingConfigHandler),
+);
+adminRouter.put(
+	"/config/developers",
+	requireCapability("admin.manage_config"),
+	validate({ body: developersConfigSchema }),
+	asyncHandler(updateDevelopersConfigHandler),
 );
 adminRouter.put(
 	"/config/alerts",

@@ -22,6 +22,23 @@ export const paginationSchema = z.object({
 	limit: z.string().optional().transform((v) => (v ? Math.min(Number(v), 100) : 10)),
 });
 
+// ─── Real Estate permit ──────────────────────────────────────
+
+/** A permit: its number, the uploaded PDF and its last valid day (YYYY-MM-DD). */
+export const permitSchema = z.object({
+	number: z.string("Permit number is required").trim().min(1, "Permit number is required").max(100, "Permit number must be at most 100 characters"),
+	documentUploadId: z.string("Upload the permit document").uuid("Upload the permit document"),
+	expiresOn: z.string("Permit end date is required").regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the permit end date"),
+});
+
+export const rejectPermitSchema = z.object({
+	reason: z
+		.string({ error: "Reason is required" })
+		.trim()
+		.min(3, "Reason must be at least 3 characters")
+		.max(1000, "Reason must be at most 1000 characters"),
+});
+
 // ─── Create Listing ──────────────────────────────────────────
 
 export const createListingSchema = z.object({
@@ -105,6 +122,9 @@ export const createListingSchema = z.object({
 
 	// Category-specific details (flexible, validated per category in service)
 	details: z.record(z.string(), z.any()).optional(),
+
+	// Real Estate: the permit (required for Real Estate, checked in the service).
+	permit: permitSchema.optional(),
 });
 
 export type CreateListingInput = z.infer<typeof createListingSchema>;
@@ -113,6 +133,7 @@ export type CreateListingInput = z.infer<typeof createListingSchema>;
 
 export const updateListingSchema = createListingSchema.partial().omit({
 	category: true, // category cannot change after creation (asset type can, within the category)
+	permit: true, // a new permit goes to review through POST /listings/:id/permit
 });
 
 // ─── Approval Status Update (Admin) ──────────────────────────

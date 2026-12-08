@@ -39,12 +39,7 @@ export const acceptInvitationSchema = withPasswordMatch({
 export type AcceptInvitationData = z.infer<typeof acceptInvitationSchema>;
 
 // Roles the backend allows to be invited (INVITABLE_ROLES).
-export const INVITE_ROLE_VALUES = [
-  "company_manager",
-  "agent",
-  "listing_coordinator",
-  "viewer",
-] as const;
+export const INVITE_ROLE_VALUES = ["company_manager", "agent"] as const;
 
 export const inviteSchema = z.object({
   email: emailField("Email"),

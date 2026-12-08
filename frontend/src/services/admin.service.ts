@@ -145,6 +145,9 @@ export const AdminService = {
 
   recalculateScores: async () => apiRequest<any>("/admin/config/recalculate", { method: "POST" }),
 
+  updateDevelopersConfig: async (developers: string[], reason: string) =>
+    apiRequest<string[]>("/admin/config/developers", { method: "PUT", body: JSON.stringify({ developers, reason }) }),
+
   updateAlertConfig: async (values: AlertThresholds, reason: string) =>
     apiRequest<AlertThresholds>("/admin/config/alerts", { method: "PUT", body: JSON.stringify({ ...values, reason }) }),
 

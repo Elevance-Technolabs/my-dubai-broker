@@ -13,6 +13,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { hashPassword } from "../src/lib/password.js";
 import { createPresignedPutUrl } from "../src/lib/r2.js";
 import { prisma } from "../src/prisma/client.js";
+import { permitEndsAt } from "../src/modules/listings/listings.permits.js";
 import { recalculateQuality } from "../src/modules/scoring/quality.service.js";
 import { recalculateVisibilityGroup } from "../src/modules/scoring/visibility.service.js";
 
@@ -102,6 +103,8 @@ type Demo = {
 	ownerBio: string;
 	listing: Record<string, any>;
 	details: Record<string, any>;
+	/** Real Estate: the listing's permit (it has no licence number). */
+	permit?: { number: string };
 	photos: string[];
 };
 
@@ -143,15 +146,14 @@ const DEMOS: Demo[] = [
 			address: "Frond G, Palm Jumeirah, Dubai",
 			latitude: 25.1189,
 			longitude: 55.1336,
-			licenseNumber: "7148302915",
 			internalReferenceCode: "ACR-PJ-0612",
 		},
+		permit: { number: "7148302915" },
 		details: {
 			propertyType: "Villa",
 			emirate: "Dubai",
 			community: "Palm Jumeirah",
 			building: "Signature Villas, Frond G",
-			permitNumber: "7148302915",
 			bedrooms: 6,
 			bathrooms: 7,
 			builtUpArea: 10_500,
@@ -515,7 +517,7 @@ const wipe = async (tables: string[]) => {
 
 /** Uploads logos and documents first, so a storage problem stops the run before anything is deleted. */
 const prepareFiles = async () => {
-	const files = new Map<string, { logoKey: string; docKeys: string[] }>();
+	const files = new Map<string, { logoKey: string; docKeys: string[]; permitKey?: string }>();
 	for (const demo of DEMOS) {
 		const c = demo.company;
 		const logoKey = await put(`seed/logos/${c.slug}.png`, await logoPng(c.initials), "image/png");
@@ -529,7 +531,14 @@ const prepareFiles = async () => {
 			]);
 			docKeys.push(await put(`seed/documents/${c.slug}-${doc.type}.pdf`, pdf, "application/pdf"));
 		}
-		files.set(demo.key, { logoKey, docKeys });
+		const permitKey = demo.permit
+			? await put(
+					`seed/permits/${c.slug}-permit.pdf`,
+					samplePdf("Advertising Permit", [`Company: ${c.name}`, `Permit number: ${demo.permit.number}`, `Listing: ${demo.listing.title}`]),
+					"application/pdf",
+				)
+			: undefined;
+		files.set(demo.key, { logoKey, docKeys, permitKey });
 	}
 	console.log("Logos and documents uploaded to R2.");
 	return files;
@@ -543,12 +552,15 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 		const c = demo.company;
 		const userId = `user_${demo.key}_owner`;
 
-		const { logoKey, docKeys } = files.get(demo.key)!;
+		const { logoKey, docKeys, permitKey } = files.get(demo.key)!;
 
 		const companyCreated = daysAgo(30);
 		const companyApproved = daysAgo(27);
 		const submitted = daysAgo(6);
 		const approved = daysAgo(5);
+		// Real Estate permit: valid for about six months from approval (a Dubai date).
+		const permitEnd = new Date(approved.getTime() + 180 * 24 * 60 * 60 * 1000);
+		const permitExpiresOn = new Date(Date.UTC(permitEnd.getUTCFullYear(), permitEnd.getUTCMonth(), permitEnd.getUTCDate()));
 		const prefix = `MDB-${PUBLIC_REF_PREFIX[c.category]}-`;
 		refCounter[prefix] = (refCounter[prefix] ?? 0) + 1;
 		const publicRef = `${prefix}${String(refCounter[prefix]).padStart(5, "0")}`;
@@ -564,7 +576,7 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 					contactEmail: demo.email,
 					contactPhone: demo.phone,
 					languages: c.languages,
-					categories: [c.category],
+					category: c.category,
 					companyLogoUrl: logoKey,
 					listingLogoUrl: logoKey,
 					coverImageUrl: photo(demo.photos[0]!),
@@ -674,11 +686,27 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 					reviewedAt: approved,
 					reviewedById: adminId,
 					publishedAt: approved,
-					expiresAt: new Date(approved.getTime() + 180 * 24 * 60 * 60 * 1000),
+					// A Real Estate listing runs until its permit ends.
+					expiresAt: permitKey ? permitEndsAt(permitExpiresOn) : new Date(approved.getTime() + 180 * 24 * 60 * 60 * 1000),
 					companyId: company.id,
 					creatorId: userId,
 				},
 			});
+			if (demo.permit && permitKey) {
+				await tx.listingPermit.create({
+					data: {
+						createdAt: submitted,
+						listingId: listing.id,
+						number: demo.permit.number,
+						documentKey: permitKey,
+						expiresOn: permitExpiresOn,
+						status: "ACTIVE",
+						submittedById: userId,
+						reviewedById: adminId,
+						reviewedAt: approved,
+					},
+				});
+			}
 
 			const detailData = { listingId: listing.id, ...demo.details } as any;
 			if (c.category === "REAL_ESTATE") await tx.realEstateListing.create({ data: detailData });

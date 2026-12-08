@@ -27,8 +27,6 @@ const ROLE_LABELS: Record<string, string> = {
   company_owner: "Company Owner",
   company_manager: "Manager",
   agent: "Agent",
-  listing_coordinator: "Listing Coordinator",
-  viewer: "Viewer",
 };
 
 export default function AcceptInvitationPage() {

@@ -1,101 +1,204 @@
 import { env } from "./env.js";
 
 /**
- * Placeholder email service — logs instead of sending.
+ * Outgoing email, sent through Resend's REST API (https://resend.com/docs/api-reference/emails/send-email).
  *
- * No real provider is wired up yet (see PENDING.md). This exists so every
- * call site in the codebase already goes through one interface, shaped to
- * match how Resend's SDK is called (`{ from, to, subject, html }`), so
- * swapping in the real thing later is a one-file change:
+ * Going live only needs the environment: RESEND_API_KEY (from the Resend
+ * dashboard) and EMAIL_FROM (an address on a domain verified in Resend; while
+ * testing, `onboarding@resend.dev`, which only delivers to the address the
+ * Resend account was created with).
  *
- *   import { Resend } from "resend";
- *   const resend = new Resend(env.RESEND_API_KEY);
- *   export const sendEmail = (msg) => resend.emails.send({ from: env.EMAIL_FROM, ...msg });
- *
- * Until then, calling this does NOT deliver anything — treat console output
- * as the only record of what "would have" been sent.
+ * Without RESEND_API_KEY nothing is sent: each message is logged instead so
+ * local development keeps working.
  */
 
 export interface EmailMessage {
 	to: string;
 	subject: string;
 	html: string;
-	text?: string;
+	text: string;
+	/** Same key = same email: Resend sends it once even if the request is retried. */
+	idempotencyKey?: string;
 }
 
-export const sendEmail = async (message: EmailMessage): Promise<{ delivered: false }> => {
-	console.log(
-		`\n✉️  [email:placeholder] Not actually sent — no provider configured yet.\n` +
-			`    From:    ${env.EMAIL_FROM}\n` +
-			`    To:      ${message.to}\n` +
-			`    Subject: ${message.subject}\n` +
-			`    Body:\n${message.text ?? message.html.replace(/<[^>]+>/g, " ").trim()}\n`,
-	);
-	return { delivered: false };
+export type SendResult =
+	| { delivered: true; id: string }
+	/** `permanent`: retrying will not help (bad address, rejected by Resend, no key). */
+	| { delivered: false; permanent: boolean; error: string };
+
+const RESEND_URL = "https://api.resend.com/emails";
+const MAX_ATTEMPTS = 3;
+const REQUEST_TIMEOUT_MS = 15_000;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const emailConfigured = () => !!env.RESEND_API_KEY;
+
+export const sendEmail = async (message: EmailMessage): Promise<SendResult> => {
+	if (!env.RESEND_API_KEY) {
+		console.warn(`[email] RESEND_API_KEY is not set, so this email was not sent: "${message.subject}" to ${message.to}`);
+		return { delivered: false, permanent: true, error: "Email is not configured" };
+	}
+
+	let lastError = "Unknown error";
+	for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+		let retryAfterMs = 1000 * 2 ** (attempt - 1);
+		try {
+			const res = await fetch(RESEND_URL, {
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${env.RESEND_API_KEY}`,
+					"Content-Type": "application/json",
+					...(message.idempotencyKey ? { "Idempotency-Key": message.idempotencyKey } : {}),
+				},
+				body: JSON.stringify({
+					from: env.EMAIL_FROM,
+					to: [message.to],
+					subject: message.subject,
+					html: message.html,
+					text: message.text,
+				}),
+				signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+			});
+			const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
+			if (res.ok && body.id) return { delivered: true, id: body.id };
+
+			lastError = `${res.status} ${body.name ?? ""} ${body.message ?? ""}`.trim();
+			// Rate limited or a server problem: worth another try. Anything else
+			// (invalid address, unverified domain, bad key) will fail the same way again.
+			if (res.status !== 429 && res.status < 500) break;
+			const retryAfter = Number(res.headers.get("retry-after"));
+			if (Number.isFinite(retryAfter) && retryAfter > 0) retryAfterMs = retryAfter * 1000;
+		} catch (error) {
+			lastError = error instanceof Error ? error.message : String(error);
+		}
+		if (attempt < MAX_ATTEMPTS) await wait(retryAfterMs);
+	}
+
+	console.error(`[email] Could not send "${message.subject}" to ${message.to}: ${lastError}`);
+	const permanent = !/^(429|5\d\d)\b/.test(lastError) && !/abort|timeout|fetch failed|network/i.test(lastError);
+	return { delivered: false, permanent, error: lastError };
 };
 
-// ─── Templates used across the app ─────────────────────────────
-// Kept plain (no templating engine) on purpose — there's only a handful of
-// these; reach for a real template system if/when that stops being true.
+// ─── Templates ───────────────────────────────────────────────
+
+const escapeHtml = (value: string) =>
+	value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** A link into the website (actionUrl paths start with "/"). */
+export const siteUrl = (path = "/") => `${env.FRONTEND_URL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+
+type Layout = {
+	/** Shown under the subject line in the inbox list. */
+	preheader: string;
+	heading: string;
+	/** Plain-text paragraphs; escaped here. */
+	paragraphs: string[];
+	/** A highlighted block, e.g. a one-time code. */
+	highlight?: string;
+	button?: { label: string; url: string };
+	footnote?: string;
+};
+
+/** The house style: dark header with the gold wordmark, white card, dark button. */
+const render = ({ preheader, heading, paragraphs, highlight, button, footnote }: Layout) => {
+	const p = (text: string) =>
+		`<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#334155;">${escapeHtml(text)}</p>`;
+	const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(heading)}</title></head>
+<body style="margin:0;padding:0;background:#f5f5f5;font-family:Helvetica,Arial,sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;">
+<tr><td style="background:#111111;padding:24px 32px;font-size:13px;letter-spacing:4px;color:#d4af37;font-weight:bold;">MY DUBAI BROKER</td></tr>
+<tr><td style="padding:36px 32px 28px;">
+<h1 style="margin:0 0 20px;font-size:22px;line-height:30px;font-weight:normal;color:#0f172a;font-family:Georgia,'Times New Roman',serif;">${escapeHtml(heading)}</h1>
+${paragraphs.map(p).join("\n")}
+${highlight ? `<p style="margin:8px 0 24px;padding:16px;background:#f5f5f5;border-left:3px solid #d4af37;font-size:30px;letter-spacing:10px;font-weight:bold;color:#0f172a;text-align:center;">${escapeHtml(highlight)}</p>` : ""}
+${button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="background:#0f172a;"><a href="${escapeHtml(button.url)}" style="display:inline-block;padding:14px 28px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:bold;color:#ffffff;text-decoration:none;">${escapeHtml(button.label)}</a></td></tr></table>` : ""}
+${footnote ? `<p style="margin:0;font-size:13px;line-height:20px;color:#888888;">${escapeHtml(footnote)}</p>` : ""}
+</td></tr>
+<tr><td style="padding:20px 32px;border-top:1px solid #eeeeee;font-size:12px;line-height:18px;color:#888888;">My Dubai Broker · Dubai, United Arab Emirates</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+	const text = [
+		heading,
+		"",
+		...paragraphs,
+		...(highlight ? ["", highlight] : []),
+		...(button ? ["", `${button.label}: ${button.url}`] : []),
+		...(footnote ? ["", footnote] : []),
+		"",
+		"My Dubai Broker",
+	].join("\n");
+	return { html, text };
+};
+
+const ROLE_NAMES: Record<string, string> = {
+	super_admin: "Super Admin",
+	platform_reviewer: "Platform Reviewer",
+	company_owner: "Company Owner",
+	company_manager: "Company Manager",
+	agent: "Agent",
+};
 
 export const emailTemplates = {
-	verifyEmail: (params: { url: string }) => ({
-		subject: "Verify your email — My Dubai Broker",
-		html: `
-			<p>Confirm your email address to finish setting up your account.</p>
-			<p><a href="${params.url}">Verify email</a></p>
-		`,
+	/** The 6-digit code that confirms a new account's email address. */
+	verificationCode: (params: { code: string; minutes: number }) => ({
+		subject: `${params.code} is your My Dubai Broker verification code`,
+		...render({
+			preheader: `Your code expires in ${params.minutes} minutes.`,
+			heading: "Confirm your email address",
+			paragraphs: ["Enter this code on My Dubai Broker to confirm your email address and activate your account."],
+			highlight: params.code,
+			footnote: `The code expires in ${params.minutes} minutes. If you did not create an account, you can ignore this email.`,
+		}),
 	}),
 
 	resetPassword: (params: { url: string }) => ({
-		subject: "Reset your password — My Dubai Broker",
-		html: `
-			<p>We received a request to reset your password.</p>
-			<p><a href="${params.url}">Choose a new password</a></p>
-			<p>If you didn't request this, you can safely ignore this email.</p>
-		`,
+		subject: "Reset your My Dubai Broker password",
+		...render({
+			preheader: "Choose a new password for your account.",
+			heading: "Reset your password",
+			paragraphs: ["We received a request to reset the password for your My Dubai Broker account."],
+			button: { label: "Choose a new password", url: params.url },
+			footnote: "The link expires in 1 hour. If you did not ask for this, you can ignore this email and your password stays the same.",
+		}),
 	}),
 
-	invitation: (params: { companyName: string; role: string; inviteUrl: string; platformTeam?: boolean }) => ({
-		subject: params.platformTeam
-			? "You're invited to join the My Dubai Broker platform team"
-			: `You're invited to join ${params.companyName} on My Dubai Broker`,
-		html: `
-			<p>You've been invited to join <strong>${params.platformTeam ? "the My Dubai Broker platform team" : params.companyName}</strong>${params.platformTeam ? "" : " on My Dubai Broker"} as a <strong>${params.role.replace(/_/g, " ")}</strong>.</p>
-			<p><a href="${params.inviteUrl}">Accept your invitation</a> to set up your account.</p>
-			<p>This link expires in 7 days.</p>
-		`,
-	}),
+	invitation: (params: { companyName: string; role: string; inviteUrl: string; platformTeam?: boolean }) => {
+		const team = params.platformTeam ? "the My Dubai Broker platform team" : params.companyName;
+		return {
+			subject: params.platformTeam
+				? "You're invited to join the My Dubai Broker platform team"
+				: `You're invited to join ${params.companyName} on My Dubai Broker`,
+			...render({
+				preheader: `Join ${team} as ${ROLE_NAMES[params.role] ?? params.role}.`,
+				heading: "You're invited",
+				paragraphs: [
+					`You have been invited to join ${team}${params.platformTeam ? "" : " on My Dubai Broker"} as ${ROLE_NAMES[params.role] ?? params.role}.`,
+					"Accept the invitation to set your name and password.",
+				],
+				button: { label: "Accept invitation", url: params.inviteUrl },
+				footnote: "The invitation expires in 7 days. If you were not expecting it, you can ignore this email.",
+			}),
+		};
+	},
 
-	companyStatusChanged: (params: {
-		companyName: string;
-		status: string;
-		reason?: string;
-	}) => ({
-		subject: `Update on your ${params.companyName} application`,
-		html: `
-			<p>Your company application for <strong>${params.companyName}</strong> is now <strong>${params.status.replace("_", " ")}</strong>.</p>
-			${params.reason ? `<p>${params.reason}</p>` : ""}
-		`,
-	}),
-
-	listingStatusChanged: (params: {
-		listingTitle: string;
-		status: string;
-		reason?: string;
-	}) => ({
-		subject: `Update on your listing "${params.listingTitle}"`,
-		html: `
-			<p>Your listing <strong>${params.listingTitle}</strong> is now <strong>${params.status.replace("_", " ")}</strong>.</p>
-			${params.reason ? `<p>${params.reason}</p>` : ""}
-		`,
-	}),
-
-	newLead: (params: { listingTitle: string; customerName: string; leadUrl: string }) => ({
-		subject: `New enquiry: ${params.listingTitle}`,
-		html: `
-			<p><strong>${params.customerName}</strong> enquired about <strong>${params.listingTitle}</strong>.</p>
-			<p><a href="${params.leadUrl}">View the enquiry</a>.</p>
-		`,
+	/** Every in-app notification, emailed once when it is first raised. */
+	notification: (params: { title: string; body: string; url: string }) => ({
+		subject: params.title,
+		...render({
+			preheader: params.body.slice(0, 120),
+			heading: params.title,
+			paragraphs: params.body.split(/\n+/).filter(Boolean),
+			button: { label: "Open My Dubai Broker", url: params.url },
+			footnote: "You receive this email because of activity on your My Dubai Broker account.",
+		}),
 	}),
 };

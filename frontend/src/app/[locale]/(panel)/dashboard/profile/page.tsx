@@ -10,6 +10,8 @@ import { UploadService } from "@/services/upload.service";
 import { profileSchema } from "@/lib/schemas/accountSchemas";
 import { validateImageFile, ALLOWED_IMAGE_TYPES } from "@/lib/utils/r2Upload";
 import { MAX_ORIGINAL_IMAGE_BYTES } from "@/lib/utils/imageOptimize";
+import { useSession } from "@/lib/auth-client";
+import { UserRole } from "@/types/enums";
 
 type ProfileErrors = Record<string, string | undefined>;
 
@@ -23,6 +25,9 @@ const FieldError = ({ message }: { message?: string }) => (
 );
 
 export default function ProfilePage() {
+  // Company owners see this page as "Company Profile"; everyone else as "My Profile".
+  const { data: session } = useSession();
+  const isOwner = (session?.user as any)?.role === UserRole.COMPANY_OWNER;
   const [data, setData] = useState<MyProfileResult | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -177,7 +182,7 @@ export default function ProfilePage() {
   return (
     <div className="animate-fade-in-up max-w-3xl mx-auto">
       <div className="mb-16 border-b border-gray-100 pb-8">
-        <h2 className="text-3xl font-serif text-luxury-black">My Profile</h2>
+        <h2 className="text-3xl font-serif text-luxury-black">{isOwner ? "Company Profile" : "My Profile"}</h2>
         <p className="text-gray-400 mt-2 font-light text-sm tracking-wide">
           This is what customers see on your public listings — separate from your login details.
         </p>

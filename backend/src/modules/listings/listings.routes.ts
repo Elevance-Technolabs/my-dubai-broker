@@ -8,6 +8,8 @@ import {
 } from "../../middleware/permissions.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
+import { sendSuccess } from "../../utils/response.js";
+import { getDevelopers } from "./developers.js";
 import {
 	createListingHandler,
 	updateListingHandler,
@@ -31,6 +33,10 @@ import {
 	addListingNoteHandler,
 	getListingInsightsHandler,
 	confirmAvailabilityHandler,
+	getListingPermitsHandler,
+	submitPermitHandler,
+	approvePermitHandler,
+	rejectPermitHandler,
 	// Aliases
 	getListingsHandler,
 	getSellerListingsHandler,
@@ -45,6 +51,8 @@ import {
 	setReviewerSchema,
 	addReviewNoteSchema,
 	confirmAvailabilitySchema,
+	permitSchema,
+	rejectPermitSchema,
 } from "./listings.validation.js";
 
 const router: Router = Router();
@@ -61,6 +69,13 @@ router.get("/public/:id", asyncHandler(getPublicListingByIdHandler));
 
 // ─── Agent / Company member routes ───────────────────────────
 
+// Real Estate Developer dropdown (the list is maintained by the Super Admin).
+router.get(
+	"/developers",
+	requireAuth,
+	asyncHandler(async (_req, res) => sendSuccess(res, await getDevelopers())),
+);
+
 router.post(
 	"/",
 	requireAuth,
@@ -75,7 +90,7 @@ router.get(
 	asyncHandler(getMyListingsHandler),
 );
 
-// Company-scoped listing list (owner/manager/coordinator can view all; agents see own)
+// Company-scoped listing list (owners and managers see all; agents see their own)
 router.get(
 	"/",
 	requireAuth,
@@ -172,6 +187,35 @@ router.post(
 	requireAssignedToReviewer("listing"),
 	requireCapability("admin.approve_listings"),
 	asyncHandler(rejectPendingChangesHandler),
+);
+
+// Real Estate permit: the company sends a new one (renewal), the listing's
+// reviewer or a super admin approves or rejects it. Company and staff can view
+// it; it is never public.
+router.get("/:id/permit", requireAuth, requireAssignedToReviewer("listing"), asyncHandler(getListingPermitsHandler));
+router.post(
+	"/:id/permit",
+	requireAuth,
+	requireCapability("listings.edit"),
+	validate({ body: permitSchema }),
+	asyncHandler(submitPermitHandler),
+);
+router.post(
+	"/:id/permit/approve",
+	requireAuth,
+	requirePlatformStaff,
+	requireAssignedToReviewer("listing"),
+	requireCapability("admin.approve_listings"),
+	asyncHandler(approvePermitHandler),
+);
+router.post(
+	"/:id/permit/reject",
+	requireAuth,
+	requirePlatformStaff,
+	requireAssignedToReviewer("listing"),
+	requireCapability("admin.approve_listings"),
+	validate({ body: rejectPermitSchema }),
+	asyncHandler(rejectPermitHandler),
 );
 
 // Legacy compat: kept for existing frontend calls

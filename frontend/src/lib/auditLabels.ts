@@ -41,6 +41,7 @@ const LABELS: Record<string, string> = {
   "config.quality_rules_changed": "Quality score rules changed",
   "config.ranking_rules_changed": "Search ranking weights changed",
   "config.alert_thresholds_changed": "Alert thresholds changed",
+  "config.developers_changed": "Property developer list changed",
   "config.scores_recalculated": "Scores recalculated",
   "deal.submitted": "Closed deal reported",
   "deal.resubmitted": "Closed deal updated",

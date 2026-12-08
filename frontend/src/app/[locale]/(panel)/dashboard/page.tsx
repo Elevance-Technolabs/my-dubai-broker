@@ -19,6 +19,7 @@ import {
   CATEGORY_OPTIONS,
   DateField,
   FilterBar,
+  FilterSearchSelect,
   FilterSelect,
   Pill,
   SectionCard,
@@ -29,6 +30,7 @@ import {
   fmtMinutes,
   fmtNumber,
   fmtPercent,
+  humanize,
 } from "@/components/admin/AdminUI";
 import { cn } from "@/lib/utils/cn";
 
@@ -61,8 +63,10 @@ export default function DashboardPage() {
   const canSeeLeads = !!userRole && LEAD_ROLES.includes(userRole);
   const canCreateListing = !!userRole && LISTING_CREATE_ROLES.includes(userRole);
 
-  const [filters, setFilters] = useState({ from: daysAgo(30), to: daysAgo(0), category: "" });
+  const [filters, setFilters] = useState({ from: daysAgo(30), to: daysAgo(0), category: "", agentId: "" });
   const [dashboard, setDashboard] = useState<any>(null);
+  // Team members for the Agent filter (owners, managers, viewers); kept while the dashboard reloads.
+  const [team, setTeam] = useState<{ id: string; name: string; role: string; active: boolean }[]>([]);
   const [listings, setListings] = useState<any[]>([]);
   // Deleted listings stay on record; they are shown under their own tab.
   const [listingTab, setListingTab] = useState<"active" | "deleted">("active");
@@ -75,8 +79,10 @@ export default function DashboardPage() {
       return;
     }
     const res = await CompanyService.getDashboard(filters);
-    if (res.success) setDashboard(res.data);
-    else toast.error(res.error || "Failed to load dashboard");
+    if (res.success) {
+      setDashboard(res.data);
+      if (res.data?.team) setTeam(res.data.team);
+    } else toast.error(res.error || "Failed to load dashboard");
   }, [userRole, filters]);
 
   useEffect(() => {
@@ -110,8 +116,10 @@ export default function DashboardPage() {
     fetchListings();
   }, [userRole, canManageCompany]);
 
-  const activeListings = listings.filter((l) => l.publicationStatus !== "DELETED");
-  const deletedListings = listings.filter((l) => l.publicationStatus === "DELETED");
+  // With an agent selected, the listings are that agent's (the agent who created them).
+  const agentListings = filters.agentId ? listings.filter((l) => l.agent?.id === filters.agentId) : listings;
+  const activeListings = agentListings.filter((l) => l.publicationStatus !== "DELETED");
+  const deletedListings = agentListings.filter((l) => l.publicationStatus === "DELETED");
   const shownListings = listingTab === "deleted" ? deletedListings : activeListings;
 
   const d = dashboard;
@@ -148,7 +156,26 @@ export default function DashboardPage() {
         <DateField label="From" value={filters.from} onChange={(v) => setFilters((f) => ({ ...f, from: v }))} />
         <DateField label="To" value={filters.to} onChange={(v) => setFilters((f) => ({ ...f, to: v }))} />
         <FilterSelect label="Category" value={filters.category} onChange={(v) => setFilters((f) => ({ ...f, category: v }))} options={CATEGORY_OPTIONS} />
+        {team.length > 0 && (
+          <FilterSearchSelect
+            label="Agent"
+            value={filters.agentId}
+            onChange={(v) => setFilters((f) => ({ ...f, agentId: v }))}
+            allLabel="All agents"
+            searchPlaceholder="Search agents"
+            options={team.map((m) => ({
+              value: m.id,
+              label: m.name,
+              hint: m.active ? humanize(m.role) : "Deactivated",
+            }))}
+          />
+        )}
       </FilterBar>
+      {d?.agent && (
+        <p className="-mt-3 mb-6 text-sm text-gray-600">
+          Showing <span className="font-medium text-luxury-black">{d.agent.name}</span>&rsquo;s listings, enquiries and actions.
+        </p>
+      )}
 
       {!d ? (
         <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-gray-400" /></div>
@@ -213,6 +240,68 @@ export default function DashboardPage() {
             </div>
           </SectionCard>
 
+        </div>
+      )}
+
+      {/* Listings: right below Action required */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+        <h3 className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
+          {canManageCompany ? "Company listings" : "My listings"}
+        </h3>
+        <Tabs<"active" | "deleted">
+          active={listingTab}
+          onChange={setListingTab}
+          tabs={[
+            { key: "active", label: "Active", count: activeListings.length },
+            { key: "deleted", label: "Deleted", count: deletedListings.length },
+          ]}
+        />
+      </div>
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+          <Loader2 className="w-8 h-8 animate-spin mb-4" />
+          <p className="text-sm">Refining your collection...</p>
+        </div>
+      ) : shownListings.length === 0 ? (
+        <div className="text-center py-20">
+          <p className="text-gray-400 text-sm">
+            {listingTab === "deleted"
+              ? "No deleted listings. Listings you delete stay here as history."
+              : canCreateListing
+                ? "No listings found. Create your first listing!"
+                : "No listings found."}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-8">
+          {shownListings.map((listing) => (
+            <AssetCard
+              key={listing.id}
+              id={listing.id}
+              categoryLabel={listing.categoryLabel}
+              title={listing.title}
+              price={formatPrice(listing.pricing)}
+              image={
+                listing.media?.photos?.[0] ||
+                "https://images.unsplash.com/photo-1613490493576-7fde63acd811?q=80&w=1920&auto=format&fit=crop"
+              }
+              approvalStatus={listing.publicationStatus === "DELETED" ? "DELETED" : listing.approvalStatus}
+              statusLabel={listing.publicationStatus === "DELETED" ? "Deleted" : listing.approvalLabel}
+              date={
+                (listing.publicationStatus === "DELETED" ? listing.deleted?.at : listing.timestamps?.createdAt)
+                  ? new Date(
+                      listing.publicationStatus === "DELETED" ? listing.deleted?.at : listing.timestamps.createdAt,
+                    ).toLocaleDateString()
+                  : "N/A"
+              }
+              rejectionReason={listing.adminRejectionReason}
+            />
+          ))}
+        </div>
+      )}
+
+      {d && (
+        <div className="space-y-6 mt-10">
           {/* Agent / own work */}
           {canSeeLeads && !canManageCompany && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -315,63 +404,6 @@ export default function DashboardPage() {
               )}
             </SectionCard>
           </div>
-        </div>
-      )}
-
-      {/* Listings */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-        <h3 className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
-          {canManageCompany ? "Company listings" : "My listings"}
-        </h3>
-        <Tabs<"active" | "deleted">
-          active={listingTab}
-          onChange={setListingTab}
-          tabs={[
-            { key: "active", label: "Active", count: activeListings.length },
-            { key: "deleted", label: "Deleted", count: deletedListings.length },
-          ]}
-        />
-      </div>
-      {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-          <Loader2 className="w-8 h-8 animate-spin mb-4" />
-          <p className="text-sm">Refining your collection...</p>
-        </div>
-      ) : shownListings.length === 0 ? (
-        <div className="text-center py-20">
-          <p className="text-gray-400 text-sm">
-            {listingTab === "deleted"
-              ? "No deleted listings. Listings you delete stay here as history."
-              : canCreateListing
-                ? "No listings found. Create your first listing!"
-                : "No listings found."}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-8">
-          {shownListings.map((listing) => (
-            <AssetCard
-              key={listing.id}
-              id={listing.id}
-              categoryLabel={listing.categoryLabel}
-              title={listing.title}
-              price={formatPrice(listing.pricing)}
-              image={
-                listing.media?.photos?.[0] ||
-                "https://images.unsplash.com/photo-1613490493576-7fde63acd811?q=80&w=1920&auto=format&fit=crop"
-              }
-              approvalStatus={listing.publicationStatus === "DELETED" ? "DELETED" : listing.approvalStatus}
-              statusLabel={listing.publicationStatus === "DELETED" ? "Deleted" : listing.approvalLabel}
-              date={
-                (listing.publicationStatus === "DELETED" ? listing.deleted?.at : listing.timestamps?.createdAt)
-                  ? new Date(
-                      listing.publicationStatus === "DELETED" ? listing.deleted?.at : listing.timestamps.createdAt,
-                    ).toLocaleDateString()
-                  : "N/A"
-              }
-              rejectionReason={listing.adminRejectionReason}
-            />
-          ))}
         </div>
       )}
     </div>

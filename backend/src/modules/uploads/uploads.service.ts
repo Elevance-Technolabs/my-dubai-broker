@@ -45,6 +45,7 @@ const COMPANY_SCOPED_FOLDERS: Partial<Record<UploadContext, string>> = {
 	"company-listing-logo": "listing-logo",
 	"company-document": "documents",
 	"deal-evidence": "deals",
+	"listing-permit": "permits",
 };
 
 const buildUploadKey = (

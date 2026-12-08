@@ -35,7 +35,7 @@ export const updateDocumentSchema = z
 
 export const updateRoleSchema = z.object({
 	role: z.enum(
-		["super_admin", "platform_reviewer", "company_owner", "company_manager", "agent", "listing_coordinator", "viewer"],
+		["super_admin", "platform_reviewer", "company_owner", "company_manager", "agent"],
 		"Please choose a valid role",
 	),
 	reason: z
@@ -45,7 +45,7 @@ export const updateRoleSchema = z.object({
 		.max(500, "Reason must be at most 500 characters"),
 });
 
-const COMPANY_INVITE_ROLES = ["company_owner", "company_manager", "agent", "listing_coordinator", "viewer"] as const;
+const COMPANY_INVITE_ROLES = ["company_owner", "company_manager", "agent"] as const;
 const STAFF_INVITE_ROLES = ["super_admin", "platform_reviewer"] as const;
 
 export const inviteUserSchema = z
@@ -67,6 +67,14 @@ const reason = z
 
 const wholeNumber = (min: number, max: number) =>
 	z.number().int("Must be a whole number").min(min, `At least ${min}`).max(max, `At most ${max}`);
+
+export const developersConfigSchema = z.object({
+	reason,
+	developers: z
+		.array(z.string().trim().min(1, "Developer names cannot be empty").max(100, "Developer names must be at most 100 characters"))
+		.min(1, "Keep at least one developer in the list")
+		.max(300, "The list can hold at most 300 developers"),
+});
 
 export const alertConfigSchema = z.object({
 	reason,

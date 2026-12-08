@@ -4,6 +4,7 @@ import { sendSuccess } from "../../utils/response.js";
 import * as companiesService from "./companies.service.js";
 import { getCompanyDashboard } from "./companies.dashboard.js";
 import { mapCompanyMedia } from "./companies.mapper.js";
+import { getUserProfile } from "../admin/admin.userProfile.js";
 
 export const updateOnboardingHandler = async (req: Request, res: Response) => {
 	const company = await companiesService.updateOnboarding(req.body);
@@ -54,6 +55,16 @@ export const getCompanyUsersHandler = async (req: Request, res: Response) => {
 
 	const users = await companiesService.getCompanyUsers(companyId);
 	sendSuccess(res, users);
+};
+
+/** A team member's profile for the company owner / manager (Team page). */
+export const getTeamMemberProfileHandler = async (req: Request, res: Response) => {
+	const companyId = req.user.companyId as string | undefined;
+	if (!companyId) throw new AppError("You must belong to a company.", 403);
+	if (req.user.role !== "company_owner" && req.user.role !== "company_manager") {
+		throw new AppError("Only the company owner or a manager can open team profiles.", 403);
+	}
+	sendSuccess(res, await getUserProfile(req.params.userId as string, { companyId }));
 };
 
 export const deactivateUserHandler = async (req: Request, res: Response) => {
@@ -108,6 +119,7 @@ export const getCompanyDashboardHandler = async (req: Request, res: Response) =>
 			from: date("from"),
 			to: date("to", true),
 			category: typeof req.query.category === "string" && req.query.category ? req.query.category : undefined,
+			agentId: typeof req.query.agentId === "string" && req.query.agentId ? req.query.agentId.slice(0, 100) : undefined,
 		},
 	);
 	sendSuccess(res, dashboard);
