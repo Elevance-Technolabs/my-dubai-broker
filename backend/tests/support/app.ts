@@ -44,10 +44,17 @@ export const startTestApp = async () => {
 	await new Promise((resolve) => server.once("listening", resolve));
 	const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-	const request = async (method: string, path: string, caller?: Caller | null, body?: unknown): Promise<Reply> => {
+	const request = async (
+		method: string,
+		path: string,
+		caller?: Caller | null,
+		body?: unknown,
+		headers: Record<string, string> = {},
+	): Promise<Reply> => {
 		const res = await fetch(base + path, {
 			method,
 			headers: {
+				...headers,
 				...(body === undefined ? {} : { "Content-Type": "application/json" }),
 				...(caller ? { Authorization: `Bearer ${caller.token}` } : {}),
 			},

@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin, bearer, emailOTP } from "better-auth/plugins";
 import { prisma } from "../prisma/client.js";
+import { CLIENT_IP_HEADER } from "../utils/clientIp.js";
 import { emailConfigured, emailTemplates, sendEmail } from "./email.js";
 import { env } from "./env.js";
 import { hashPassword, verifyPassword } from "./password.js";
@@ -14,6 +15,8 @@ export const VERIFICATION_CODE_MINUTES = 10;
 export const auth = betterAuth({
 	trustedOrigins: env.CORS_ORIGINS,
 	advanced: {
+		// The built-in sign-in limit counts by address; without one, all visitors share a single count.
+		ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER, "x-forwarded-for"] },
 		defaultCookieAttributes: {
 			sameSite: isProd ? "none" : "lax",
 			secure: isProd,

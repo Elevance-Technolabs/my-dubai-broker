@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { env } from "../lib/env.js";
 import { AppError } from "../utils/AppError.js";
+import { clientIp } from "../utils/clientIp.js";
 
 /** Allows a visitor (by IP address) `maxRequests` per window. Switched on with RATE_LIMIT=on. */
 export const rateLimit = (maxRequests: number, windowMs: number) => {
@@ -15,7 +16,7 @@ export const rateLimit = (maxRequests: number, windowMs: number) => {
 				if (value.resetAt <= now) hits.delete(key);
 			}
 		}
-		const ip = req.ip ?? "unknown";
+		const ip = clientIp(req);
 		const entry = hits.get(ip);
 
 		if (!entry || entry.resetAt <= now) {
