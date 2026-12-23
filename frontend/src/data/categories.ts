@@ -8,8 +8,8 @@ export type ListingFilter = {
   assetTypes?: string[];
   offeringTypes?: string[];
   area?: string;
-  /** Car make, yacht builder or aircraft manufacturer. */
-  brand?: string;
+  /** Car makes, yacht builders or aircraft manufacturers. */
+  brands?: string[];
 };
 
 /** A page for one area, brand or type inside a category, e.g. /real-estate/palm-jumeirah. */
@@ -51,7 +51,7 @@ const brand =
     name,
     title: `${name} ${kind} in Dubai`,
     description: `${name} ${kind.toLowerCase()} in Dubai from verified ${sellers}, with photos, specifications and price. ${REVIEWED}`,
-    filter: { brand: name },
+    filter: { brands: [name] },
   });
 
 const type = (name: string, title: string, about: string, filter: ListingFilter): Collection => ({
@@ -118,7 +118,7 @@ export const CATEGORIES: readonly Category[] = [
     name: "Yachts",
     filter: { category: "YACHTS" },
     heroImage: "https://images.unsplash.com/photo-1699309207660-d6aa251d21ac?q=80&w=1920&auto=format&fit=crop",
-    searchPlaceholder: "Search by builder, length, or year",
+    searchPlaceholder: "Search by builder, model, or year",
     collections: [
       ...["Azimut", "Sunseeker", "Benetti", "Riva", "Princess"].map(yachtBrand),
       type("Superyachts", "Superyachts in Dubai", "Superyachts available in Dubai and the UAE.", {
@@ -138,7 +138,7 @@ export const CATEGORIES: readonly Category[] = [
     name: "Private Jets",
     filter: { category: "PRIVATE_AVIATION" },
     heroImage: "https://images.unsplash.com/photo-1687176606993-0d659e63bb02?q=80&w=1920&auto=format&fit=crop",
-    searchPlaceholder: "Search by manufacturer, range, or speed",
+    searchPlaceholder: "Search by manufacturer, model, or year",
     collections: [
       ...["Gulfstream", "Bombardier", "Dassault", "Embraer", "Airbus"].map(aircraftBrand),
       type("Helicopters", "Helicopters in Dubai", "Helicopters for sale and charter in Dubai.", {
@@ -155,7 +155,7 @@ export const CATEGORIES: readonly Category[] = [
     name: "Collectibles",
     filter: { category: "COLLECTIBLES" },
     heroImage: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?q=80&w=1920&auto=format&fit=crop",
-    searchPlaceholder: "Search by artist, brand, or era",
+    searchPlaceholder: "Search by artist, brand, or reference",
     collections: [],
   },
   {
@@ -164,7 +164,7 @@ export const CATEGORIES: readonly Category[] = [
     name: "Rentals",
     filter: { offeringTypes: ["LONG_TERM_RENT", "SHORT_TERM_RENT"] },
     heroImage: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?q=80&w=1920&auto=format&fit=crop",
-    searchPlaceholder: "Search by location, duration, or property type",
+    searchPlaceholder: "Search by location, community, or property type",
     collections: [],
   },
 ];

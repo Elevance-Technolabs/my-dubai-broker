@@ -69,19 +69,26 @@ describe("page tags", () => {
   });
 
   it("give each page of a list its own address and hide empty ones", () => {
-    const page = (number: number, total: number) =>
+    const page = (number: number, total: number, filtered = false) =>
       listingsMetadata({
         locale: "en",
         path: "/cars/listings",
         title: "Cars",
         description: "All cars.",
         page: number,
+        filtered,
         pagination: { total, page: number, limit: 13, totalPages: Math.ceil(total / 13) },
       });
     assert.equal(page(1, 20).alternates?.canonical, `${SITE}/cars/listings`);
     assert.equal(page(2, 20).alternates?.canonical, `${SITE}/cars/listings?page=2`);
     assert.equal(page(1, 20).robots, undefined);
     assert.deepEqual(page(1, 0).robots, { index: false, follow: true });
+    assert.deepEqual(
+      page(1, 20, true).robots,
+      { index: false, follow: true },
+      "a visitor's search is not a page of its own",
+    );
+    assert.equal(page(1, 20, true).alternates?.canonical, `${SITE}/cars/listings`);
     assert.throws(() => page(3, 20), "a page past the end does not exist");
     assert.equal(pagedPath("/cars", 1), "/cars");
   });

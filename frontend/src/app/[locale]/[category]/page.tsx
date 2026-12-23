@@ -10,8 +10,8 @@ import CarCategoryView from "@/components/views/CarCategoryView";
 import JetCategoryView from "@/components/views/JetCategoryView";
 import RealEstateCategoryView from "@/components/views/RealEstateCategoryView";
 import YachtCategoryView from "@/components/views/YachtCategoryView";
-import { CATEGORIES, categoryOf, categoryPath } from "@/data/categories";
-import type { LocaleParams } from "@/i18n/config";
+import { allListingsPath, CATEGORIES, categoryOf, categoryPath, collectionPath } from "@/data/categories";
+import { type LocaleParams, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
 import { getLatestListings } from "@/lib/categoryListings";
 import { buildMetadata, pageText } from "@/lib/seo";
@@ -72,7 +72,14 @@ export default async function CategoryPage({ params }: Props) {
         subtitle={hero.subtitle}
         backgroundImage={category.heroImage}
         className="h-[80vh] min-h-[500px]"
-        searchPlaceholder={category.searchPlaceholder}
+        search={{
+          placeholder: category.searchPlaceholder,
+          path: localePath(locale, allListingsPath(category)),
+          pages: category.collections.map((collection) => ({
+            name: collection.name,
+            path: localePath(locale, collectionPath(category, collection)),
+          })),
+        }}
       />
 
       {category.slug === "cars" ? (

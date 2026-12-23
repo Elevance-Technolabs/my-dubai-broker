@@ -15,7 +15,7 @@ Only what is still open; finished work is in the git history. Last checked 2026-
 ## Looks finished to visitors but is not
 
 - The contact form and the newsletter box say thank you but send nothing: there is no API for them.
-- The filter window and search box on the list pages, and the search boxes in the hero and FAQ, do not search.
+- The search box on the FAQ page does not search.
 - The social media icons in the footer have no addresses yet.
 - The View, stories and FAQ are fixed texts in the code. Five of the six articles are marked "Coming soon".
 - `/developers/[id]` shows demo data (`noindex`).

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils/cn";
-import SearchInput from "../ui/SearchInput";
+import SearchInput, { type HeroSearch } from "../ui/SearchInput";
 
 interface PageHeroProps {
   title: string;
@@ -8,7 +8,7 @@ interface PageHeroProps {
   backgroundImage: string;
   imageAlt?: string;
   className?: string;
-  searchPlaceholder?: string;
+  search?: HeroSearch;
   titleClasses?: string;
 }
 
@@ -18,7 +18,7 @@ const PageHero = ({
   backgroundImage,
   imageAlt = title,
   className,
-  searchPlaceholder,
+  search,
   titleClasses,
 }: PageHeroProps) => {
   return (
@@ -39,7 +39,7 @@ const PageHero = ({
             {title}
           </h1>
 
-          {searchPlaceholder && <SearchInput placeholder={searchPlaceholder} />}
+          {search && <SearchInput {...search} />}
 
           {subtitle && (
             <p className="text-white/70 mt-3 italic font-canela text-sm md:text-base tracking-widest drop-shadow-md">

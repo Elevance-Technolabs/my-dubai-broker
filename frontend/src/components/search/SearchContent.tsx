@@ -2,7 +2,7 @@
 
 import { Home as HomeIcon, Search } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Footer from "@/components/layout/Footer";
 import Navbar from "@/components/layout/Navbar";
 import SectionWrapper from "@/components/layout/SectionWrapper";
@@ -13,6 +13,11 @@ import { listingPhotos } from "@/lib/utils/listingPhotos";
 import { listingService } from "@/services/listing.service";
 import type { HomeDict, SearchDict } from "@/types/dictionary";
 import type { Listing } from "@/types/listing";
+
+const PAGE_SIZE = 24;
+/** The most the API sends at once. */
+const MOST_RESULTS = 96;
+const TYPING_PAUSE_MS = 300;
 
 interface SearchContentProps {
   t: {
@@ -53,8 +58,9 @@ const PropertyCard = ({ item, isAr, t }: { item: Listing; isAr: boolean; t: Sear
 
         <div className="flex items-center justify-between border-t border-gray-100 pt-6">
           <span className="text-slate-900 text-lg font-sans font-semibold">
-            {item.currency} {item.price.toLocaleString("en-US")}
-            {item.priceSuffix}
+            {item.price > 0
+              ? `${item.currency} ${item.price.toLocaleString("en-US")}${item.priceSuffix ?? ""}`
+              : "Price on request"}
           </span>
           <span className="text-slate-400 text-[10px] font-bold tracking-[0.2em] uppercase flex items-center gap-1 group-hover:text-gold transition-colors">
             {t.view} <span className="text-xs">→</span>
@@ -68,44 +74,40 @@ const PropertyCard = ({ item, isAr, t }: { item: Listing; isAr: boolean; t: Sear
 export default function SearchContent({ t, locale }: SearchContentProps) {
   const isAr = locale === "ar";
   const [searchQuery, setSearchQuery] = useState("");
+  // The words the results belong to: what was typed, once the visitor pauses.
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [listings, setListings] = useState<Listing[]>([]);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setQuery(searchQuery.trim());
+      setLimit(PAGE_SIZE);
+    }, TYPING_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
     let cancelled = false;
-    listingService
-      .getPublicListings({ limit: 50 })
-      .then((response) => {
-        if (cancelled) return;
-        if (response.success && response.data) {
-          setListings(response.data.listings);
-        } else {
-          setError("Failed to load listings.");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setError("Failed to load listings.");
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
+    listingService.getPublicListings({ search: query || undefined, limit }).then(({ success, data }) => {
+      // A slower answer to earlier words must not replace a newer one.
+      if (cancelled) return;
+      setError(success ? null : "Failed to load listings.");
+      setListings(data?.listings ?? []);
+      setTotal(data?.pagination.total ?? 0);
+      setIsLoading(false);
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return listings;
-    return listings.filter((l) =>
-      [l.title, l.location?.name, l.company?.name].some((v) => v?.toLowerCase().includes(q)),
-    );
-  }, [listings, searchQuery]);
+  }, [query, limit]);
 
   return (
     <main className="bg-white min-h-screen">
-      <TrackImpressions listingIds={filtered.map((item) => item.id)} />
+      <TrackImpressions listingIds={listings.map((item) => item.id)} />
       <Navbar
         t={t.home}
         locale={locale}
@@ -123,26 +125,24 @@ export default function SearchContent({ t, locale }: SearchContentProps) {
             <div className="relative">
               <input
                 type="text"
+                maxLength={100}
                 aria-label={t.search.placeholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.search.placeholder}
                 className="w-full bg-white border border-slate-200 rounded-full py-5 px-8 pr-16 text-slate-900 font-sans focus:outline-none focus:border-gold shadow-xs transition-all"
               />
-              <button
-                type="button"
-                aria-label="Search"
-                className={`absolute ${isAr ? "left-6" : "right-6"} top-1/2 -translate-y-1/2 text-gold`}
-              >
-                <Search className="w-6 h-6" />
-              </button>
+              <Search
+                aria-hidden="true"
+                className={`absolute ${isAr ? "left-6" : "right-6"} top-1/2 -translate-y-1/2 w-6 h-6 text-gold pointer-events-none`}
+              />
             </div>
           </div>
 
           {/* Results Info */}
           <div className="text-center mb-24">
             <p className="text-slate-400 font-sans text-sm tracking-wide">
-              {t.search.resultsInfo.replace("{count}", filtered.length.toString()).replace("{query}", searchQuery)}
+              {t.search.resultsInfo.replace("{count}", total.toString()).replace("{query}", query)}
             </p>
           </div>
 
@@ -151,19 +151,31 @@ export default function SearchContent({ t, locale }: SearchContentProps) {
             <p className="text-center text-slate-400 font-sans text-sm">Loading...</p>
           ) : error ? (
             <p className="text-center text-slate-400 font-sans text-sm">{error}</p>
-          ) : filtered.length === 0 ? (
+          ) : listings.length === 0 ? (
             <p className="text-center text-slate-400 font-sans text-sm">No listings found.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
-              {filtered.map((item, idx) => (
+              {listings.map((item, idx) => (
                 <div
                   key={item.id}
                   className="animate-in fade-in slide-in-from-bottom-8 duration-1000"
-                  style={{ animationDelay: `${idx * 150}ms` }}
+                  style={{ animationDelay: `${(idx % PAGE_SIZE) * 50}ms` }}
                 >
                   <PropertyCard item={item} isAr={isAr} t={t.search} />
                 </div>
               ))}
+            </div>
+          )}
+
+          {listings.length < Math.min(total, MOST_RESULTS) && (
+            <div className="mt-16 text-center">
+              <button
+                type="button"
+                onClick={() => setLimit(limit + PAGE_SIZE)}
+                className="px-8 py-4 border border-slate-200 text-xs font-sans font-bold uppercase tracking-widest text-slate-700 hover:border-gold hover:text-gold transition-colors"
+              >
+                Show more
+              </button>
             </div>
           )}
         </div>

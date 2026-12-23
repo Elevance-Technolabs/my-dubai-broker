@@ -65,4 +65,5 @@ Each folder in `src/modules/` has `*.routes.ts` → `*.controller.ts` → `*.ser
 | A panel page | `services/`, a view on `components/admin`, a page in `app/[locale]/(panel)`, a link in `components/layout/Sidebar.tsx` |
 | An email | `backend/src/lib/email.ts` |
 | A category, brand or area page | `frontend/src/data/categories.ts` |
+| A filter on the listing pages | `backend/src/modules/listings/listings.search.ts`, `frontend/src/data/listingFilters.ts`, `components/listing-view/FilterFields.tsx` |
 | A page title for Google | `frontend/src/i18n/locales/*/seo.json` |

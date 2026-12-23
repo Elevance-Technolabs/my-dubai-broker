@@ -10,6 +10,8 @@ type ListingsPageInfo = {
   title: string;
   description: string;
   page: number;
+  /** A search or filter of a visitor: open to them, but not a page for search engines. */
+  filtered: boolean;
   /** Missing when the listings could not be loaded. */
   pagination?: Pagination;
 };
@@ -24,6 +26,7 @@ export const listingsMetadata = ({
   title,
   description,
   page,
+  filtered,
   pagination,
 }: ListingsPageInfo): Metadata => {
   if (pagination && page > Math.max(1, pagination.totalPages)) notFound();
@@ -33,6 +36,6 @@ export const listingsMetadata = ({
     path: pagedPath(path, page),
     title: `${title}${suffix}`,
     description: page > 1 ? `Page ${page}. ${description}` : description,
-    listed: pagination?.total !== 0,
+    listed: !filtered && pagination?.total !== 0,
   });
 };

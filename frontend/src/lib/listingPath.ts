@@ -27,12 +27,12 @@ const brandOf = ({ details }: PlacedListing) => {
 };
 
 /** Whether the API would return the listing for this filter (backend: getPublicListings). */
-const matches = (listing: PlacedListing, { category, assetTypes, offeringTypes, area, brand }: ListingFilter) =>
+const matches = (listing: PlacedListing, { category, assetTypes, offeringTypes, area, brands }: ListingFilter) =>
   (!category || listing.category === category) &&
   (!assetTypes || assetTypes.includes(listing.assetType)) &&
   (!offeringTypes || offeringTypes.includes(listing.pricing.offeringType)) &&
   (!area || (listing.location.area ?? "").toLowerCase().includes(area.toLowerCase())) &&
-  (!brand || brandOf(listing).toLowerCase().startsWith(brand.toLowerCase()));
+  (!brands || brands.some((brand) => brandOf(listing).toLowerCase().startsWith(brand.toLowerCase())));
 
 /** The addresses of every category and collection page that shows the listing. */
 export const pagesShowing = (listing: PlacedListing) =>
@@ -48,7 +48,7 @@ export const pagesShowing = (listing: PlacedListing) =>
 const placeOf = (listing: PlacedListing): { category: Category; collection?: Collection } => {
   const category = CATEGORIES.find(({ filter }) => filter.category === listing.category) ?? CATEGORIES[0];
   const collection = category.collections.find(
-    ({ filter }) => (filter.area || filter.brand) && matches(listing, filter),
+    ({ filter }) => (filter.area || filter.brands) && matches(listing, filter),
   );
   return { category, collection };
 };

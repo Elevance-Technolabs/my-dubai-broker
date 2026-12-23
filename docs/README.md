@@ -101,7 +101,7 @@ All categories use one API, `/listings` (`backend/src/modules/listings/`): `{ ca
 
 **Offering types & pricing**: a listing has one active price field matching its `offeringType` (`salePrice`, `annualRent`, `monthlyRent`, `dailyRate`, `charterRate`); `updateListing` clears the others whenever a price is supplied. Only **jets and helicopters** expose a charter option in the UI (SALE or CHARTER, priced per hour → `charterRate` or per day → `dailyRate`). Frontend display goes through `resolveListingPrice` (`lib/utils/listingPrice.ts`) / `Listing.priceSuffix` (`adaptListing.ts`) for the "/ hr", "/ day" suffixes.
 
-**Public pages show real data only**: the category, collection and listing pages, `/search` and the home carousel read approved+live listings from `GET /listings/public` (filters: category, asset type, offering type, area, brand; no text search). Don't reintroduce hardcoded sample listings — `src/data/category-data.ts` is for editorial content only.
+**Public pages show real data only**: the category, collection and listing pages, `/search` and the home carousel read approved+live listings from `GET /listings/public` (search words and filters: `listings.search.ts`). Don't reintroduce hardcoded sample listings — `src/data/category-data.ts` is for editorial content only.
 
 ### Website addresses and search engines
 
@@ -115,6 +115,8 @@ All categories use one API, `/listings` (`backend/src/modules/listings/`): `{ ca
 - The reference at the end of a listing's address finds it, so a changed title redirects to the new address. A listing that is no longer live answers 404.
 - A list page without listings is `noindex` and not in the sitemap. It appears by itself when the first listing is live.
 - Old addresses (`/category`, `/all-listings`, `/details`, `/blog`, `/article`, `/onboarding`) redirect permanently.
+- Filters and searches live in the address (`/cars/listings?brand=Ferrari&minPrice=1000000`), read and written by `lib/listingFilters.ts`. Such an address is `noindex` and points to the plain page.
+- Each category's filters are in `data/listingFilters.ts`. Prices are compared in AED; the exchange rates are in the backend's `listings.search.ts` (the euro and pound ones are approximate). A price on request never matches a price filter.
 - The whole site is `noindex` on localhost and on `*.vercel.app` (`SITE_IS_PUBLIC` in `core/env.ts`). Setting `NEXT_PUBLIC_SITE_URL` to the real domain turns indexing on.
 - Phone, address, licence and social links: `core/company.ts`. Empty ones are not shown.
 - Arabic is off: only the languages in `liveLocales` (`i18n/config.ts`) can be opened; `/ar` redirects to English. Adding `"ar"` there turns it on.

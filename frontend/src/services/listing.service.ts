@@ -1,8 +1,10 @@
 import { type ApiResponse, apiRequest } from "@/core/api";
 import type { ListingFilter } from "@/data/categories";
+import type { VisitorFilters } from "@/lib/listingFilters";
 import { adaptListing } from "@/lib/utils/adaptListing";
 import type { ListingInsights } from "@/types/api/listing";
 import type { Pagination } from "@/types/api/shared";
+import type { CompanyCategory } from "@/types/enums";
 import type { Listing } from "@/types/listing";
 import type { ListingRecord } from "@/types/listingRecord";
 
@@ -12,7 +14,7 @@ interface ListingsResult<T> {
 }
 
 type PageParams = { page?: number; limit?: number };
-type PublicListingParams = PageParams & ListingFilter & { excludeId?: string };
+type PublicListingParams = PageParams & ListingFilter & VisitorFilters & { excludeId?: string };
 
 /** POST /listings/:id/<action>: the company's actions on its own listing. */
 const listingAction = (id: string, action: string, body?: Record<string, unknown>) =>
@@ -58,13 +60,25 @@ export const listingService = {
   getPublicListings: async ({
     assetTypes,
     offeringTypes,
+    brands,
+    features,
     ...params
   }: PublicListingParams = {}): Promise<ApiResponse<ListingsResult<Listing>>> => {
     const res = await apiRequest<ListingsResult<ListingRecord>>("/listings/public", {
-      params: { ...params, assetType: assetTypes?.join(), offeringType: offeringTypes?.join() },
+      params: {
+        ...params,
+        assetType: assetTypes?.join(),
+        offeringType: offeringTypes?.join(),
+        brand: brands?.join(),
+        features: features?.join(),
+      },
     });
     return { ...res, data: res.data && { ...res.data, listings: res.data.listings.map(adaptListing) } };
   },
+
+  /** The brands that have a listing on the website. */
+  getPublicBrands: (category: CompanyCategory) =>
+    apiRequest<string[]>("/listings/public/brands", { params: { category } }),
 
   /** By id, or by the public reference its address ends with. */
   getPublicListing: async (idOrRef: string): Promise<ApiResponse<Listing>> => {
