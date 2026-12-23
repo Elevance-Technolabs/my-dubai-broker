@@ -7,7 +7,8 @@ import Navbar from "@/components/layout/Navbar";
 import PageHero from "@/components/layout/PageHero";
 import SectionWrapper from "@/components/layout/SectionWrapper";
 import Newsletter from "@/components/newsletter/Newsletter";
-import type { Locale } from "@/i18n/config";
+import { COMPANY } from "@/core/company";
+import { type Locale, localePath } from "@/i18n/config";
 import type { HomeDict, SupportDict } from "@/types/dictionary";
 
 interface SupportContentProps {
@@ -39,7 +40,7 @@ const SupportCard = ({
         <Icon className="w-12 h-12 text-gold stroke-[1.25px]" />
       </div>
 
-      <h3 className="text-2xl font-canela text-slate-900 mb-6 uppercase tracking-wider">{title}</h3>
+      <h2 className="text-2xl font-canela text-slate-900 mb-6 uppercase tracking-wider">{title}</h2>
 
       <p className="text-slate-500 font-sans leading-relaxed text-[15px] md:text-base mb-10 max-w-xs">{description}</p>
 
@@ -74,7 +75,7 @@ export default function SupportContent({ t, locale }: SupportContentProps) {
       />
 
       <div className="page-container py-24 md:py-32">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className={`grid grid-cols-1 gap-8 ${COMPANY.phone ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
           {/* FAQ Card */}
           <div className="animate-in fade-in slide-in-from-bottom-8 duration-1000">
             <SupportCard
@@ -82,7 +83,7 @@ export default function SupportContent({ t, locale }: SupportContentProps) {
               description={t.support.cards.faq.description}
               buttonText={t.support.cards.faq.button}
               icon={HelpCircle}
-              href={`/${locale}/faq`}
+              href={localePath(locale, "/faq")}
             />
           </div>
 
@@ -93,19 +94,21 @@ export default function SupportContent({ t, locale }: SupportContentProps) {
               description={t.support.cards.contact.description}
               buttonText={t.support.cards.contact.button}
               icon={Mail}
-              href={`/${locale}/contact`}
+              href={localePath(locale, "/contact")}
             />
           </div>
 
-          {/* Concierge Card */}
-          <div className="animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-300">
-            <SupportCard
-              title={t.support.cards.concierge.title}
-              description={t.support.cards.concierge.description}
-              phone={t.support.cards.concierge.phone}
-              icon={Phone}
-            />
-          </div>
+          {/* Concierge Card: a phone line, so only once there is a number */}
+          {COMPANY.phone && (
+            <div className="animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-300">
+              <SupportCard
+                title={t.support.cards.concierge.title}
+                description={t.support.cards.concierge.description}
+                phone={COMPANY.phone}
+                icon={Phone}
+              />
+            </div>
+          )}
         </div>
       </div>
 

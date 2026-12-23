@@ -8,7 +8,7 @@ type MarketplaceVerificationProps = {
 };
 
 const MarketplaceVerification = ({ t }: MarketplaceVerificationProps) => (
-  <section className="py-20 bg-bg-dark text-white">
+  <section id="verification" className="scroll-mt-24 py-20 bg-bg-dark text-white">
     <div className="page-container">
       <h2 className="text-3xl font-canela mb-15 font-medium">
         <span className="relative inline-block border-b-2 border-gold pb-1 mb-2 font-semibold">

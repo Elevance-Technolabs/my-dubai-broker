@@ -1,9 +1,11 @@
+import Link from "next/link";
+import { type CategorySlug, ideaPath } from "@/data/categories";
 import { POPULAR_SEARCHES_DATA } from "@/data/category-data";
 import type { CategoryDict } from "@/types/dictionary";
 import SectionHeading from "../ui/SectionHeading";
 
 type PopularSearchesProps = {
-  category: keyof typeof POPULAR_SEARCHES_DATA;
+  category: CategorySlug & keyof typeof POPULAR_SEARCHES_DATA;
   t: CategoryDict;
 };
 
@@ -22,14 +24,18 @@ const PopularSearches = ({ category, t }: PopularSearchesProps) => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8">
         {data.items.map((item) => (
-          <div key={item.id} className="flex items-center space-x-6 group cursor-pointer">
+          <Link
+            key={item.id}
+            href={ideaPath(category, item.title, `/${category}/listings`)}
+            className="flex items-center space-x-6 group"
+          >
             {/* Thumbnail */}
             <div className="w-32 h-20 shrink-0 overflow-hidden rounded-sm">
               <img
                 loading="lazy"
                 decoding="async"
                 src={item.image}
-                alt={item.title}
+                alt={`${item.title} yacht`}
                 className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110"
               />
             </div>
@@ -39,11 +45,9 @@ const PopularSearches = ({ category, t }: PopularSearchesProps) => {
               <h3 className="text-lg font-sans font-medium text-gray-900 group-hover:text-gold transition-colors">
                 {item.title}
               </h3>
-              <p className="text-[10px] tracking-widest text-gray-400 mt-1 uppercase">
-                {item.count.includes(" ") ? item.count.split(" ")[0] : item.count} {t.common.listings}
-              </p>
+              <p className="text-[10px] tracking-widest text-gray-400 mt-1 uppercase">{t.common.listings}</p>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </section>

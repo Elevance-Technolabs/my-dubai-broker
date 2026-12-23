@@ -16,9 +16,9 @@ const ContactDetails = ({ dict }: ContactDetailsProps) => {
 
             <div className="space-y-8">
               <div>
-                <h4 className="text-[10px] font-sans font-semibold uppercase tracking-widest text-[#B5B5B5] mb-2">
+                <h3 className="text-[10px] font-sans font-semibold uppercase tracking-widest text-[#B5B5B5] mb-2">
                   {dict.enquiries.general.emailLabel}
-                </h4>
+                </h3>
                 <a
                   href={`mailto:${dict.enquiries.general.email}`}
                   className="text-black font-sans text-sm hover:underline"
@@ -28,9 +28,9 @@ const ContactDetails = ({ dict }: ContactDetailsProps) => {
               </div>
 
               <div>
-                <h4 className="text-[10px] font-sans font-semibold uppercase tracking-widest text-[#B5B5B5] mb-2">
+                <h3 className="text-[10px] font-sans font-semibold uppercase tracking-widest text-[#B5B5B5] mb-2">
                   {dict.enquiries.general.hoursLabel}
-                </h4>
+                </h3>
                 <p className="text-black font-sans text-sm leading-relaxed whitespace-pre-line">
                   {dict.enquiries.general.hoursValue}
                 </p>
@@ -44,9 +44,9 @@ const ContactDetails = ({ dict }: ContactDetailsProps) => {
             <p className="text-[#8E8E8E] font-sans text-[13px] mb-12">{dict.enquiries.specific.subtitle}</p>
 
             <div>
-              <h4 className="text-[10px] font-sans font-semibold uppercase tracking-widest text-[#B5B5B5] mb-2">
+              <h3 className="text-[10px] font-sans font-semibold uppercase tracking-widest text-[#B5B5B5] mb-2">
                 {dict.enquiries.specific.label}
-              </h4>
+              </h3>
               <a
                 href={`mailto:${dict.enquiries.specific.email}`}
                 className="text-black font-sans text-sm hover:underline"

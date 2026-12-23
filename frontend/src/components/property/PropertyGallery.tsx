@@ -1,14 +1,19 @@
 "use client";
 
 import { X } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import Button from "../ui/Button";
 
+/** The photos beside the large one. */
+const GRID_PHOTOS = [2, 3, 4, 5];
+
 interface PropertyGalleryProps {
   images: string[];
+  title: string;
 }
 
-const PropertyGallery = ({ images }: PropertyGalleryProps) => {
+const PropertyGallery = ({ images, title }: PropertyGalleryProps) => {
   const [showAll, setShowAll] = useState(false);
 
   // Prevent scrolling when modal is open
@@ -33,39 +38,29 @@ const PropertyGallery = ({ images }: PropertyGalleryProps) => {
     <div className="relative overflow-hidden">
       <div className="grid grid-cols-1 md:grid-cols-4 grid-rows-2 h-[400px] md:h-[600px] gap-2">
         {/* Main large image */}
-        <div className="col-span-1 md:col-span-2 row-span-2">
-          <img src={displayImages[0]} alt="Property Main View" className="w-full h-full object-cover" />
+        <div className="relative col-span-1 md:col-span-2 row-span-2">
+          <Image
+            src={displayImages[0]}
+            alt={title}
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 50vw"
+            className="object-cover"
+          />
         </div>
 
         {/* Right side grid */}
-        <div className="hidden md:block col-span-1 row-span-1 relative group">
-          <img
-            src={displayImages[1]}
-            alt="Property View 2"
-            className="w-full h-full object-cover transition-transform duration-500"
-          />
-        </div>
-        <div className="hidden md:block col-span-1 row-span-1 relative group">
-          <img
-            src={displayImages[2]}
-            alt="Property View 3"
-            className="w-full h-full object-cover transition-transform duration-500"
-          />
-        </div>
-        <div className="hidden md:block col-span-1 row-span-1 relative group">
-          <img
-            src={displayImages[3]}
-            alt="Property View 4"
-            className="w-full h-full object-cover transition-transform duration-500"
-          />
-        </div>
-        <div className="hidden md:block col-span-1 row-span-1 relative group">
-          <img
-            src={displayImages[4]}
-            alt="Property View 5"
-            className="w-full h-full object-cover transition-transform duration-500"
-          />
-        </div>
+        {GRID_PHOTOS.map((number) => (
+          <div key={number} className="hidden md:block col-span-1 row-span-1 relative">
+            <Image
+              src={displayImages[number - 1]}
+              alt={`${title}, photo ${number}`}
+              fill
+              sizes="25vw"
+              className="object-cover"
+            />
+          </div>
+        ))}
       </div>
 
       <div className="absolute bottom-6 right-6 z-10">
@@ -98,12 +93,14 @@ const PropertyGallery = ({ images }: PropertyGalleryProps) => {
               {images.map((img, idx) => (
                 <div
                   key={img}
-                  className="aspect-square rounded-lg overflow-hidden bg-slate-100 shadow-sm hover:shadow-md transition-shadow"
+                  className="relative aspect-square rounded-lg overflow-hidden bg-slate-100 shadow-sm hover:shadow-md transition-shadow"
                 >
-                  <img
+                  <Image
                     src={img}
-                    alt={`Property view ${idx + 1}`}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-500 cursor-zoom-in"
+                    alt={`${title}, photo ${idx + 1}`}
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover hover:scale-105 transition-transform duration-500 cursor-zoom-in"
                   />
                 </div>
               ))}

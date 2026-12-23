@@ -7,14 +7,14 @@
     "bold": "Latest",
     "light": "Articles"
   },
-  "readArticle": "Read Article",
   "articles": [
     {
       "id": 1,
       "category": "Market Analysis",
-      "title": "Dubai Property Market Report 2025",
-      "excerpt": "As the lavish energy of the property market performance, emerging hotspots, and investment opportunities, defining new themes expected.",
-      "image": "https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1600&auto=format&fit=crop"
+      "title": "Dubai Property Market Report 2026",
+      "excerpt": "Our look at the Dubai luxury property market in 2026: demand, prime locations and the areas to watch.",
+      "image": "https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1600&auto=format&fit=crop",
+      "slug": "dubai-property-market-report-2026"
     },
     {
       "id": 2,

@@ -145,22 +145,22 @@
   "hero": {
     "slides": [
       {
-        "title": "Only what deserves to be seen",
-        "subtitle": "Not everything gets listed",
-        "propertyName": "Emerald Estates",
-        "propertyLocation": "Mystic Fjords, Norway"
-      },
-      {
-        "title": "Only what deserves to be seen",
-        "subtitle": "Not everything gets listed",
-        "propertyName": "The Royal Penthouse",
+        "title": "Verified Luxury Marketplace in Dubai",
+        "subtitle": "Only what deserves to be seen",
+        "propertyName": "Beachfront Villas",
         "propertyLocation": "Palm Jumeirah, Dubai"
       },
       {
-        "title": "Only what deserves to be seen",
-        "subtitle": "Not everything gets listed",
-        "propertyName": "Azure Heights",
-        "propertyLocation": "Monaco City, Monaco"
+        "title": "Verified Luxury Marketplace in Dubai",
+        "subtitle": "Only what deserves to be seen",
+        "propertyName": "Signature Homes",
+        "propertyLocation": "Emirates Hills, Dubai"
+      },
+      {
+        "title": "Verified Luxury Marketplace in Dubai",
+        "subtitle": "Only what deserves to be seen",
+        "propertyName": "Designer Interiors",
+        "propertyLocation": "Downtown Dubai"
       }
     ]
   },
@@ -171,22 +171,20 @@
     },
     "items": [
       {
-        "title": "Real Estate",
-        "count": "{{count}} Listings"
+        "title": "Real Estate"
       },
       {
-        "title": "Cars",
-        "count": "{{count}} Listings"
+        "title": "Cars"
       },
       {
-        "title": "Yachts",
-        "count": "{{count}} Listings"
+        "title": "Yachts"
       },
       {
-        "title": "Jets",
-        "count": "{{count}} Listings"
+        "title": "Jets"
       }
-    ]
+    ],
+    "count": "{{count}} Listings",
+    "countOne": "{{count}} Listing"
   },
   "exclusives": {
     "heading": {
@@ -230,24 +228,6 @@
       {
         "title": "NEW PROJECTS",
         "items": ["Emaar Beachfront", "Dubai Hills Estate", "Port De La Mer", "District One"]
-      }
-    ],
-    "cars": [
-      {
-        "title": "TOP BRANDS",
-        "items": ["Bugatti", "Ferrari", "Lamborghini", "Rolls-Royce"]
-      },
-      {
-        "title": "BODY TYPES",
-        "items": ["Coupe", "Convertible", "SUV", "Sedan"]
-      },
-      {
-        "title": "SERVICES",
-        "items": ["Buy", "Sell", "Consign", "Detailing"]
-      },
-      {
-        "title": "SHOWROOMS",
-        "items": ["Sheikh Zayed Road", "Dubai Marina", "Al Quoz", "Downtown"]
       }
     ]
   },
@@ -346,14 +326,14 @@
         "links": [
           ["About My Dubai Broker", "/about"],
           ["Trusted Journeys", "/trusted-journeys"],
-          ["How We Verify Listings", "/select-category"],
+          ["How We Verify Listings", "/about#verification"],
           ["Buying Safely", "/buying-standards"]
         ]
       },
       "sellers": {
         "title": "FOR SELLERS & BRANDS",
         "links": [
-          ["Sell With Us", "/contact"],
+          ["Sell With Us", "/sell-with-us"],
           ["Advertising Solutions", "/brand-visibility"],
           ["Business & Marketing Terms", "/business-terms"]
         ]
@@ -369,7 +349,7 @@
       },
       "support": {
         "title": "SUPPORT",
-        "links": [["Help & FAQ", "/faq"], ["Contact Us", "/contact"]]
+        "links": [["Help & FAQ", "/faq"], ["Contact Us", "/contact"], ["Sitemap", "/sitemap"]]
       }
     },
     "copyright": "© {{year}} My Dubai Broker. All rights reserved.",

@@ -2,10 +2,10 @@ import type { HomeDict } from "@/types/dictionary";
 import SectionHeading from "../ui/SectionHeading";
 
 const logos = [
-  { src: "/images/brands/logo1.svg", alt: "Brand 1" },
-  { src: "/images/brands/logo2.svg", alt: "Brand 2" },
-  { src: "/images/brands/logo3.svg", alt: "Brand 3" },
-  { src: "/images/brands/logo4.svg", alt: "Brand 4" },
+  "/images/brands/logo1.svg",
+  "/images/brands/logo2.svg",
+  "/images/brands/logo3.svg",
+  "/images/brands/logo4.svg",
 ];
 
 type TrustedBrandsProps = {
@@ -33,8 +33,8 @@ const TrustedBrands = ({ t }: TrustedBrandsProps) => {
           {["first", "second", "third"].map((copy) => (
             <div key={copy} className="flex gap-16 items-center">
               {logos.map((logo) => (
-                <div key={logo.src} className="h-12 md:h-15">
-                  <img loading="lazy" decoding="async" src={logo.src} alt={logo.alt} className="h-full w-auto" />
+                <div key={logo} className="h-12 md:h-15">
+                  <img loading="lazy" decoding="async" src={logo} alt="" className="h-full w-auto" />
                 </div>
               ))}
             </div>

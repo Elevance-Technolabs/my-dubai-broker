@@ -1,15 +1,14 @@
-"use client";
-
 import { Bath, Bed, Car, Gauge, MapPin, Maximize2, Move, Ruler, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
 import { fmtNumber } from "@/lib/utils/format";
 import { formatPrice } from "@/lib/utils/formatPrice";
+import { listingPhotos } from "@/lib/utils/listingPhotos";
 import type { Listing } from "@/types/listing";
 
 interface MainListingCardProps {
-  listing?: Listing;
+  listing: Listing;
 }
 
 const getSpecs = (listing: Listing) => {
@@ -58,7 +57,7 @@ const getSubtitle = (listing: Listing) => {
     case "CAR":
       return `${listing.brand} ${listing.model}`;
     case "YACHT":
-      return `${listing.make} ${listing.yachtType}`;
+      return `${listing.make} ${listing.model}`;
     case "JET":
     case "HELICOPTER":
       return `${listing.manufacturer} ${listing.model}`;
@@ -68,15 +67,14 @@ const getSubtitle = (listing: Listing) => {
 };
 
 const MainListingCard = ({ listing }: MainListingCardProps) => {
-  if (!listing) return null;
-
   const isRealEstate = listing.type === "REAL_ESTATE";
-  const images = listing.media.photos.length ? listing.media.photos : ["/images/placeholder.jpg"];
+  const { lat, lng, name: place } = listing.location ?? {};
+  const images = listingPhotos(listing);
   const specs = getSpecs(listing);
 
   return (
     <Link
-      href={`/details/${listing.id}`}
+      href={listing.path}
       className="block my-10 bg-white overflow-hidden shadow-sm border border-slate-100 mb-8 p-4"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -87,6 +85,7 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
               src={images[0]}
               alt={listing.title}
               fill
+              sizes="(max-width: 1024px) 100vw, 42vw"
               priority
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
@@ -99,9 +98,15 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            {images.slice(1, 3).map((img) => (
+            {images.slice(1, 3).map((img, index) => (
               <div key={img} className="relative aspect-video overflow-hidden">
-                <Image src={img} alt={`${listing.title} detail`} fill className="object-cover" />
+                <Image
+                  src={img}
+                  alt={`${listing.title}, photo ${index + 2}`}
+                  fill
+                  sizes="25vw"
+                  className="object-cover"
+                />
               </div>
             ))}
           </div>
@@ -116,10 +121,11 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
         >
           <div className="space-y-6">
             <div>
-              <h2 className="text-2xl font-bold font-satoshi mb-2">
-                {formatPrice(listing.price, listing.currency, "en-AE")}
+              <h2 className="text-2xl font-bold font-satoshi mb-2">{listing.title}</h2>
+              <p className="text-lg font-bold font-satoshi mb-1">
+                {listing.price > 0 ? formatPrice(listing.price, listing.currency, "en-AE") : "Price on request"}
                 {listing.priceSuffix}
-              </h2>
+              </p>
               <p className="text-sm text-slate-500 font-sans">{getSubtitle(listing)}</p>
               {listing.location?.name && (
                 <p className="text-xs text-slate-400 font-sans mt-1 flex items-center gap-1">
@@ -138,9 +144,9 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
             </div>
 
             <div className="pt-4">
-              <h4 className="text-[10px] font-bold uppercase tracking-widest text-black mb-3 font-satoshi italic">
+              <h3 className="text-[10px] font-bold uppercase tracking-widest text-black mb-3 font-satoshi italic">
                 Curator's Note
-              </h4>
+              </h3>
               <p className="text-sm text-slate-600 font-sans leading-relaxed line-clamp-4">{listing.description}</p>
             </div>
           </div>
@@ -170,12 +176,12 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
           <div className="lg:col-span-3">
             <div className="h-full overflow-hidden relative border border-slate-100 group">
               <iframe
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3613.5268412695535!2d55.13401737604343!3d25.1161749342735!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3e5f15307447e70b%3A0x633ee721245815!2sPalm%20Jumeirah!5e0!3m2!1sen!2sae!4v1740424560002!5m2!1sen!2sae"
+                src={`https://www.google.com/maps?q=${encodeURIComponent(lat && lng ? `${lat},${lng}` : place || "Dubai")}&output=embed`}
                 className="absolute inset-0 w-full h-full border-0 grayscale opacity-80"
                 allowFullScreen={false}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
-                title="Map"
+                title={`Map of ${place || "Dubai"}`}
               />
             </div>
           </div>

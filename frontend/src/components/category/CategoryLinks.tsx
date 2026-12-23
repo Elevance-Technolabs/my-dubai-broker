@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { type CategorySlug, ideaPath } from "@/data/categories";
 import { cn } from "@/lib/utils/cn";
 import SectionHeading from "../ui/SectionHeading";
 
 type LinkColumn = { title: string; items: string[] };
 
-/** Titled columns of search ideas under a category; each opens that category's listings. */
+/** Titled columns of search ideas under a category; each opens its brand or type, or else the category's listings. */
 export default function CategoryLinks({
-  type,
+  category,
   heading,
   columns,
   noDivider,
@@ -15,7 +16,7 @@ export default function CategoryLinks({
   titleClassName = "text-[11px] text-[#1A1A1A] mb-8",
   linkClassName = "text-[#8E8E8E] text-xs",
 }: {
-  type: string;
+  category: CategorySlug;
   heading: ReactNode;
   columns: LinkColumn[];
   noDivider?: boolean;
@@ -32,12 +33,12 @@ export default function CategoryLinks({
       <div className={cn("grid grid-cols-1 gap-12 md:gap-8", gridClassName)}>
         {columns.map((column) => (
           <div key={column.title}>
-            <h4 className={cn("font-sans font-semibold uppercase tracking-widest", titleClassName)}>{column.title}</h4>
+            <h3 className={cn("font-sans font-semibold uppercase tracking-widest", titleClassName)}>{column.title}</h3>
             <ul className="space-y-4">
               {column.items.map((item) => (
                 <li key={item}>
                   <Link
-                    href={`/all-listings/${type}`}
+                    href={ideaPath(category, item, `/${category}/listings`)}
                     className={cn("font-sans hover:text-gold transition-colors duration-300", linkClassName)}
                   >
                     {item}

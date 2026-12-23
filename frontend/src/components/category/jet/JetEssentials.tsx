@@ -5,7 +5,7 @@ const JetEssentials = ({ t }: { t: CategoryDict["exploreFurther"] }) => {
   const [first, second] = t.title.split(" ");
   return (
     <CategoryLinks
-      type="jets"
+      category="private-jets"
       heading={
         <>
           <span className="text-3xl font-serif font-semibold">{first}</span>{" "}

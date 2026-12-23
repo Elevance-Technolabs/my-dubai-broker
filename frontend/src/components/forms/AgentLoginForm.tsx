@@ -9,14 +9,14 @@ import { toast } from "sonner";
 import EmailCodeVerification from "@/components/auth/EmailCodeVerification";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import type { Locale } from "@/i18n/config";
+import { type Locale, localePath } from "@/i18n/config";
 import { defaultLoginValues, type LoginFormData, loginSchema } from "@/lib/schemas/loginSchema";
 import { summarizeFieldErrors } from "@/lib/utils/formErrors";
 import { FrontendAuthService } from "@/services/auth.service";
 
 interface AgentLoginFormProps {
   onSuccess?: (data: LoginFormData) => void;
-  locale?: Locale;
+  locale: Locale;
 }
 
 export default function AgentLoginForm({ onSuccess, locale }: AgentLoginFormProps) {
@@ -130,7 +130,7 @@ export default function AgentLoginForm({ onSuccess, locale }: AgentLoginFormProp
 
           <div className="text-sm">
             <Link
-              href={locale ? `/${locale}/forgot-password` : "/forgot-password"}
+              href={localePath(locale, "/forgot-password")}
               className="font-medium text-gold/80 hover:text-gold transition-colors font-sans"
             >
               Forgot password?

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils/cn";
 import SearchInput from "../ui/SearchInput";
 
@@ -15,7 +16,7 @@ const PageHero = ({
   title,
   subtitle,
   backgroundImage,
-  imageAlt = "Page Hero Image",
+  imageAlt = title,
   className,
   searchPlaceholder,
   titleClasses,
@@ -23,7 +24,7 @@ const PageHero = ({
   return (
     <div className={cn("relative h-[60vh] min-h-[400px] w-full overflow-hidden bg-slate-900", className)}>
       <div className="absolute inset-0">
-        <img src={backgroundImage} alt={imageAlt} className="w-full h-full object-cover" />
+        <Image src={backgroundImage} alt={imageAlt} fill priority sizes="100vw" className="object-cover" />
         <div className="absolute inset-0 bg-black/40" />
       </div>
 

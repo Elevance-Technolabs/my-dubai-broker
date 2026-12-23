@@ -12,7 +12,7 @@ import TrustedBrands from "@/components/trustedBrands/TrustedBrands";
 import type { LocaleParams } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
 import { pageMetadata } from "@/lib/seo";
-import { organizationData } from "@/lib/structuredData";
+import { organizationData, websiteData } from "@/lib/structuredData";
 import { listingService } from "@/services/listing.service";
 
 // The page is prerendered (SSG via the locale layout's generateStaticParams),
@@ -30,6 +30,7 @@ export default async function Page({ params }: { params: Promise<LocaleParams> }
   return (
     <>
       <JsonLd data={organizationData()} />
+      <JsonLd data={websiteData()} />
       <Navbar t={t.home} locale={locale} />
       <Hero t={t.home} />
 
@@ -45,7 +46,7 @@ export default async function Page({ params }: { params: Promise<LocaleParams> }
         </SectionWrapper>
 
         <SectionWrapper>
-          <Essentials type="realEstate" t={t.home} locale={locale} />
+          <Essentials t={t.home} locale={locale} />
         </SectionWrapper>
 
         <SectionWrapper>

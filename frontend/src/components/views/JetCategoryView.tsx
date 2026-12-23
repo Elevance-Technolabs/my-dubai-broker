@@ -4,20 +4,21 @@ import JetAircraftCategories from "@/components/category/jet/JetAircraftCategori
 import JetEssentials from "@/components/category/jet/JetEssentials";
 import JetManufacturers from "@/components/category/jet/JetManufacturers";
 import SectionWrapper from "@/components/layout/SectionWrapper";
+import type { Category } from "@/data/categories";
 import type { CategoryDict } from "@/types/dictionary";
 import type { Listing } from "@/types/listing";
 
 type Props = {
-  type: string;
+  category: Category;
   t: CategoryDict;
   listings: Listing[];
 };
 
-const JetListingView = ({ type, t, listings }: Props) => {
+const JetListingView = ({ category, t, listings }: Props) => {
   return (
     <>
       <SectionWrapper>
-        <CategoryListings listings={listings} type={type} />
+        <CategoryListings listings={listings} category={category} />
       </SectionWrapper>
 
       <SectionWrapper>

@@ -152,22 +152,20 @@
     },
     "items": [
       {
-        "title": "العقارات",
-        "count": "{{count}} قائمة"
+        "title": "العقارات"
       },
       {
-        "title": "السيارات",
-        "count": "{{count}} قائمة"
+        "title": "السيارات"
       },
       {
-        "title": "اليخوت",
-        "count": "{{count}} قائمة"
+        "title": "اليخوت"
       },
       {
-        "title": "الطائرات",
-        "count": "{{count}} قائمة"
+        "title": "الطائرات"
       }
-    ]
+    ],
+    "count": "{{count}} قائمة",
+    "countOne": "إعلان واحد"
   },
   "exclusives": {
     "heading": {
@@ -211,24 +209,6 @@
       {
         "title": "مشاريع جديدة",
         "items": ["Emaar Beachfront", "Dubai Hills Estate", "Port De La Mer", "District One"]
-      }
-    ],
-    "cars": [
-      {
-        "title": "أعلى الماركات",
-        "items": ["Bugatti", "Ferrari", "Lamborghini", "Rolls-Royce"]
-      },
-      {
-        "title": "أنواع الجسم",
-        "items": ["Coupe", "Convertible", "SUV", "Sedan"]
-      },
-      {
-        "title": "الخدمات",
-        "items": ["Buy", "Sell", "Consign", "Detailing"]
-      },
-      {
-        "title": "صالات العرض",
-        "items": ["Sheikh Zayed Road", "Dubai Marina", "Al Quoz", "Downtown"]
       }
     ]
   },
@@ -327,13 +307,13 @@
         "links": [
           ["عن وسيط دبي الخاص بي", "/about"],
           ["رحلات موثوقة", "/stories"],
-          ["كيف نتحقق من القوائم", "/select-category"],
+          ["كيف نتحقق من القوائم", "/about#verification"],
           ["الشراء بأمان", "/buying-standards"]
         ]
       },
       "sellers": {
         "title": "للبائعين والعلامات التجارية",
-        "links": [["بع معنا", "/contact"], ["حلول الإعلان", "/contact"], ["شروط الأعمال والتسويق", "/terms"]]
+        "links": [["بع معنا", "/sell-with-us"], ["حلول الإعلان", "/contact"], ["شروط الأعمال والتسويق", "/terms"]]
       },
       "legal": {
         "title": "الشروط القانونية",
@@ -346,7 +326,7 @@
       },
       "support": {
         "title": "الدعم",
-        "links": [["المساعدة والأسئلة الشائعة", "/faq"], ["اتصل بنا", "/contact"]]
+        "links": [["المساعدة والأسئلة الشائعة", "/faq"], ["اتصل بنا", "/contact"], ["خريطة الموقع", "/sitemap"]]
       }
     },
     "copyright": "© {{year}} وسيط دبي الخاص بي. جميع الحقوق محفوظة.",

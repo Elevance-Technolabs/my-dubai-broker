@@ -3,7 +3,7 @@ import CategoryLinks from "../CategoryLinks";
 
 const JetAircraftCategories = ({ t }: { t: CategoryDict["aircraftCategories"] }) => (
   <CategoryLinks
-    type="jets"
+    category="private-jets"
     heading={
       <>
         <span className="font-semibold text-3xl font-serif">{t.titleBold}</span>{" "}

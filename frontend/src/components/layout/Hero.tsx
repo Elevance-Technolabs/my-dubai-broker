@@ -54,7 +54,9 @@ const Hero = ({ t }: HeroProps) => {
               first slide is the page's main picture, so it loads first. */}
           <Image
             src={slide.image}
-            alt={t.hero.slides[index]?.title || "Luxury Property"}
+            alt={[t.hero.slides[index]?.propertyName, t.hero.slides[index]?.propertyLocation]
+              .filter(Boolean)
+              .join(", ")}
             fill
             sizes="100vw"
             quality={75}
@@ -81,7 +83,7 @@ const Hero = ({ t }: HeroProps) => {
               <div className="hidden md:block w-px h-16 bg-white/30"></div>
 
               <div key={activeSlide} className="text-right md:text-left min-w-[200px] md:w-[250px] animate-fade-in-up">
-                <h3 className="text-2xl font-canela text-white leading-tight">{currentText?.propertyName}</h3>
+                <p className="text-2xl font-canela text-white leading-tight">{currentText?.propertyName}</p>
                 <p className="text-slate-300 font-satoshi italic text-xs tracking-[0.2em] uppercase mt-1">
                   {currentText?.propertyLocation}
                 </p>
@@ -113,6 +115,7 @@ const Hero = ({ t }: HeroProps) => {
                     prevSlide();
                     setIsAutoPlaying(false);
                   }}
+                  aria-label="Previous slide"
                   className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white hover:bg-white hover:text-black transition-all bg-black/20 backdrop-blur-sm"
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -124,6 +127,7 @@ const Hero = ({ t }: HeroProps) => {
                     nextSlide();
                     setIsAutoPlaying(false);
                   }}
+                  aria-label="Next slide"
                   className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white hover:bg-white hover:text-black transition-all bg-black/20 backdrop-blur-sm"
                 >
                   <ChevronRight className="w-5 h-5" />

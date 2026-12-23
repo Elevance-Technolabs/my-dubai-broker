@@ -1,3 +1,4 @@
+import { listingPath, pagesShowing, placeSteps } from "@/lib/listingPath";
 import { resolveListingPrice } from "@/lib/utils/listingPrice";
 import type { Listing } from "@/types/listing";
 import type { ListingRecord } from "@/types/listingRecord";
@@ -39,6 +40,9 @@ export const adaptListing = (raw: ListingRecord): Listing => {
     community: d.communityFeatures,
     ...raw,
     type,
+    path: listingPath(raw),
+    placeSteps: placeSteps(raw),
+    shownOn: pagesShowing(raw),
     description: raw.description ?? "",
     price,
     priceSuffix,

@@ -50,9 +50,9 @@ Each folder in `src/modules/` has `*.routes.ts` → `*.controller.ts` → `*.ser
 | `components/listing-view/`, `property/`, `category/` | Listings on the website |
 | `components/views/` | Whole pages that need the browser |
 | `services/` | Every API call, one file per backend module |
-| `core/` | `api.ts` the request helper, `env.ts` addresses |
-| `lib/` | `seo.ts` and `structuredData.ts`, `schemas/` form rules, `utils/` formats, dates, prices, video links |
-| `data/` | Filter options, decisions, category texts |
+| `core/` | `api.ts` the request helper, `env.ts` addresses, `company.ts` contact details |
+| `lib/` | `seo.ts`, `listingsMetadata.ts` and `structuredData.ts` for search engines, `listingPath.ts` listing addresses, `schemas/` form rules, `utils/` formats, dates, prices, video links |
+| `data/` | `categories.ts` the website categories and their collections, filter options, decisions, category texts |
 | `i18n/` | English and Arabic texts; page titles in `seo.json` |
 | `types/` | `api/` answers of the API, `enums.ts` copies of the database enums |
 
@@ -64,4 +64,5 @@ Each folder in `src/modules/` has `*.routes.ts` → `*.controller.ts` → `*.ser
 | Who may do something | `backend/src/middleware/permissions.ts` |
 | A panel page | `services/`, a view on `components/admin`, a page in `app/[locale]/(panel)`, a link in `components/layout/Sidebar.tsx` |
 | An email | `backend/src/lib/email.ts` |
+| A category, brand or area page | `frontend/src/data/categories.ts` |
 | A page title for Google | `frontend/src/i18n/locales/*/seo.json` |

@@ -2,7 +2,8 @@
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Locale } from "@/i18n/config";
+import { CATEGORIES, type CategorySlug, categoryPath, ideaPath } from "@/data/categories";
+import { type Locale, localePath } from "@/i18n/config";
 import { cn } from "@/lib/utils/cn";
 import type { HomeDict } from "@/types/dictionary";
 import Button from "../ui/Button";
@@ -88,17 +89,20 @@ const Navbar = ({
     ? cn("text-slate-900", scrollTextClassName, textClassName)
     : cn("text-white", textClassName);
 
-  const menuItems = [
-    { key: "realEstate", label: t.navbar.menu.realEstate },
-    { key: "cars", label: t.navbar.menu.cars },
-    { key: "yachts", label: t.navbar.menu.yachts },
-    { key: "jets", label: t.navbar.menu.jets },
-    { key: "collectibles", label: t.navbar.menu.collectibles },
-    { key: "rentals", label: t.navbar.menu.rentals },
-    { key: "theView", label: t.navbar.menu.theView },
+  const pathTo = (path: string) => localePath(locale, path);
+  const menuItems: { key: string; label: string; href: string }[] = [
+    ...CATEGORIES.map((category) => ({
+      key: category.key,
+      label: t.navbar.menu[category.key],
+      href: pathTo(categoryPath(category)),
+    })),
+    { key: "theView", label: t.navbar.menu.theView, href: pathTo("/the-view") },
   ];
 
   const megaMenuContent = hoveredItem ? megaMenus[hoveredItem] : undefined;
+  const hoveredSlug = CATEGORIES.find(({ key }) => key === hoveredItem)?.slug;
+  /** Where a mega-menu entry leads: its area, brand or type, or else the category. */
+  const megaMenuHref = (slug: CategorySlug, idea: string) => pathTo(ideaPath(slug, idea, categoryPath({ slug })));
 
   return (
     <nav
@@ -113,7 +117,7 @@ const Navbar = ({
       <div className="page-container flex justify-between items-center relative z-20">
         <div className="flex items-center gap-19 xl:gap-27">
           <Link
-            href={`/${locale}`}
+            href={pathTo("/")}
             className={cn(
               "font-canela font-bold tracking-widest leading-none text-xs md:text-sm transition-colors duration-300",
               textClasses,
@@ -135,7 +139,7 @@ const Navbar = ({
               // biome-ignore lint/a11y/noStaticElementInteractions: the big menu is a mouse extra; the link works without it
               <div key={item.key} className="relative py-4" onMouseEnter={() => setHoveredItem(item.key)}>
                 <Link
-                  href={item.key === "theView" ? `/${locale}/the-view` : `/${locale}/category/${item.key}`}
+                  href={item.href}
                   className={cn(
                     "transition-colors duration-300 hover:text-gold tracking-wider font-medium uppercase text-[11px]",
                     hoveredItem === item.key ? "text-gold" : "",
@@ -150,7 +154,7 @@ const Navbar = ({
 
         {/* Desktop Buttons */}
         <div className={cn("hidden xl:flex items-center gap-6 transition-colors duration-300", textClasses)}>
-          <Link href={`/${locale}/onboarding`}>
+          <Link href={pathTo("/sell-with-us")}>
             <Button
               variant="ghost"
               className={cn(
@@ -162,7 +166,7 @@ const Navbar = ({
               {t.navbar.cta.sellWithUs}
             </Button>
           </Link>
-          <Link href={`/${locale}/login`}>
+          <Link href={pathTo("/login")}>
             <Button
               variant="outline"
               className={cn(
@@ -188,21 +192,21 @@ const Navbar = ({
       </div>
 
       {/* --- DESKTOP MEGA MENU --- */}
-      {megaMenuContent && (
+      {megaMenuContent && hoveredSlug && (
         <div className="absolute top-full left-0 w-full bg-white border-t border-slate-100 shadow-2xl py-14 animate-mega-in z-10 hidden xl:block">
           <div className="page-container">
             <div className="grid grid-cols-12 gap-4 items-start">
               <div className="col-span-6 grid grid-cols-3 gap-8">
                 {megaMenuContent.columns.map((col) => (
                   <div key={col.title}>
-                    <h4 className="font-satoshi text-[10px] uppercase tracking-[0.2em] text-slate-900 font-bold mb-6 border-b border-gold/30 pb-2 inline-block">
+                    <p className="font-satoshi text-[10px] uppercase tracking-[0.2em] text-slate-900 font-bold mb-6 border-b border-gold/30 pb-2 inline-block">
                       {col.title}
-                    </h4>
+                    </p>
                     <ul className="space-y-4">
                       {col.items.map((link) => (
                         <li key={link}>
                           <Link
-                            href={`/${locale}/category/${hoveredItem}`}
+                            href={megaMenuHref(hoveredSlug, link)}
                             className="text-slate-500 hover:text-gold text-[13px] transition-colors font-medium block"
                             onClick={() => setHoveredItem(null)}
                           >
@@ -228,9 +232,9 @@ const Navbar = ({
               </div>
               <div className="col-span-3 flex flex-col justify-center pl-6 rtl:pl-0 rtl:pr-6">
                 {megaMenuContent.featured.title && (
-                  <h3 className="font-canela text-2xl text-slate-900 mb-1 leading-tight">
+                  <p className="font-canela text-2xl text-slate-900 mb-1 leading-tight">
                     {megaMenuContent.featured.title}
-                  </h3>
+                  </p>
                 )}
                 {megaMenuContent.featured.subtitle && (
                   <p className="text-slate-400 text-[10px] uppercase tracking-widest mb-4 font-satoshi">
@@ -239,7 +243,7 @@ const Navbar = ({
                 )}
                 {megaMenuContent.featured.linkText && (
                   <Link
-                    href={`/${locale}/category/${hoveredItem}`}
+                    href={megaMenuHref(hoveredSlug, megaMenuContent.featured.title ?? "")}
                     className="flex items-center gap-2 text-gold text-[10px] font-bold tracking-[0.15em] mb-6 group"
                     onClick={() => setHoveredItem(null)}
                   >
@@ -272,7 +276,7 @@ const Navbar = ({
           {menuItems.map((item) => (
             <div key={item.key} className="border-b border-slate-50 pb-2">
               <Link
-                href={item.key === "theView" ? `/${locale}/the-view` : `/${locale}/category/${item.key}`}
+                href={item.href}
                 className="text-slate-900 font-canela text-xl"
                 onClick={() => setMobileMenuOpen(false)}
               >
@@ -284,12 +288,12 @@ const Navbar = ({
 
         {/* Mobile CTAs */}
         <div className="mt-12 space-y-4">
-          <Link href={`/${locale}/onboarding`} className="block" onClick={() => setMobileMenuOpen(false)}>
+          <Link href={pathTo("/sell-with-us")} className="block" onClick={() => setMobileMenuOpen(false)}>
             <Button className="w-full bg-slate-900 text-white rounded-none py-6 uppercase tracking-widest text-xs">
               {t.navbar.cta.sellWithUs}
             </Button>
           </Link>
-          <Link href={`/${locale}/login`} className="block" onClick={() => setMobileMenuOpen(false)}>
+          <Link href={pathTo("/login")} className="block" onClick={() => setMobileMenuOpen(false)}>
             <Button
               variant="outline"
               className="w-full border-slate-200 rounded-none py-6 uppercase tracking-widest text-xs text-slate-900"

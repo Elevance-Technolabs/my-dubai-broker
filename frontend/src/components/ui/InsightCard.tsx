@@ -1,15 +1,13 @@
-"use client";
-
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import type React from "react";
 import { cn } from "@/lib/utils/cn";
 
 interface InsightCardProps {
   image: string;
-  title: React.ReactNode;
+  title: string;
   excerpt: string;
-  link: string;
+  /** The article; without one the card says it is still to come. */
+  link?: string;
   readMoreText?: string;
   className?: string;
   subTitle?: string;
@@ -24,14 +22,14 @@ const InsightCard = ({
   className,
   subTitle,
 }: InsightCardProps) => {
-  return (
-    <Link href={link} className={cn("group flex flex-col h-full", className)}>
+  const content = (
+    <>
       <div className="relative aspect-16/10 overflow-hidden mb-6">
         <img
           loading="lazy"
           decoding="async"
           src={image}
-          alt="Insight"
+          alt={title}
           className="w-full h-full object-cover ease-in-out transition-transform duration-400 group-hover:scale-102"
         />
       </div>
@@ -42,10 +40,22 @@ const InsightCard = ({
 
         <p className="text-[#555555] font-sans text-sm leading-relaxed mb-6 line-clamp-2">{excerpt}</p>
 
-        <span className="mt-auto text-sm font-sans text-gold group-hover:underline transition-all underline-offset-4 flex items-center gap-2">
-          {readMoreText} <ArrowRight className="w-4 h-4" />
-        </span>
+        {link ? (
+          <span className="mt-auto text-sm font-sans text-gold group-hover:underline transition-all underline-offset-4 flex items-center gap-2">
+            {readMoreText} <ArrowRight className="w-4 h-4" />
+          </span>
+        ) : (
+          <span className="mt-auto text-sm font-sans text-slate-400">Coming soon</span>
+        )}
       </div>
+    </>
+  );
+  const cardClass = cn("group flex flex-col h-full", className);
+
+  if (!link) return <div className={cardClass}>{content}</div>;
+  return (
+    <Link href={link} className={cardClass}>
+      {content}
     </Link>
   );
 };

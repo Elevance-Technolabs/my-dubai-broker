@@ -5,28 +5,25 @@ import SectionHeading from "../ui/SectionHeading";
 const INSIGHTS = [
   {
     id: 1,
-    title: <>The Evolution of Luxury Living in Dubai</>,
+    title: "The Evolution of Luxury Living in Dubai",
     excerpt:
       "Explore how Dubai has reinvented architectural boundaries with world-renowned wonders and oasis-like amenities.",
     image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?q=80&w=1600&auto=format&fit=crop",
-    link: "/article/dubai-property-market-report-2026",
     subTitle: "Design & Lifestyle",
   },
   {
     id: 2,
-    title: <>Investment Trends in UAE Property Market</>,
-    excerpt:
-      "A comprehensive analysis of the real estate investment opportunities in Dubai and Abu Dhabi for the next decade.",
+    title: "Dubai Property Market Report 2026",
+    link: "/the-view/dubai-property-market-report-2026",
+    excerpt: "Our look at the Dubai luxury property market in 2026: demand, prime locations and the areas to watch.",
     image: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1600&auto=format&fit=crop",
-    link: "/article/dubai-property-market-report-2026",
     subTitle: "Market Analysis",
   },
   {
     id: 3,
-    title: <>The Art of Curating Luxury Collections</>,
+    title: "The Art of Curating Luxury Collections",
     excerpt: "Why exclusivity and provenance are key when building your very own portfolio of luxury collectibles.",
     image: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=1600&auto=format&fit=crop",
-    link: "/article/dubai-property-market-report-2026",
     subTitle: "Collections",
   },
 ];

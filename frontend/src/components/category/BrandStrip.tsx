@@ -15,15 +15,9 @@ const BrandStrip = ({ isYachts }: { isYachts?: boolean }) => {
         </div>
       )}
       <div className="flex flex-wrap justify-between items-center gap-8 md:gap-12">
-        {LOGOS.map((logo, index) => (
+        {LOGOS.map((logo) => (
           <div key={logo} className="flex items-center justify-center  cursor-pointer h-12 w-32 md:w-40 relative">
-            <img
-              loading="lazy"
-              decoding="async"
-              src={logo}
-              alt={`Brand logo ${index + 1}`}
-              className="w-full h-full object-contain"
-            />
+            <img loading="lazy" decoding="async" src={logo} alt="" className="w-full h-full object-contain" />
           </div>
         ))}
       </div>

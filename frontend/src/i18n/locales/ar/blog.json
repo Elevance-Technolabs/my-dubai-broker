@@ -7,14 +7,14 @@
     "bold": "أحدث",
     "light": "المقالات"
   },
-  "readArticle": "اقرأ المقال",
   "articles": [
     {
       "id": 1,
       "category": "تحليل السوق",
       "title": "تقرير سوق العقارات في دبي 2025",
       "excerpt": "تحليل متعمق لأداء سوق العقارات، والمناطق الساخنة الناشئة، وفرص الاستثمار، وتحديد المواضيع الجديدة المتوقعة.",
-      "image": "https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1600&auto=format&fit=crop"
+      "image": "https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1600&auto=format&fit=crop",
+      "slug": "dubai-property-market-report-2026"
     },
     {
       "id": 2,

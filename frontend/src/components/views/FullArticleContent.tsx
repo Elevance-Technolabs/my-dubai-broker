@@ -9,7 +9,8 @@ import Newsletter from "@/components/newsletter/Newsletter";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import Button from "@/components/ui/Button";
 import InsightCard from "@/components/ui/InsightCard";
-import type { Locale } from "@/i18n/config";
+import { type Locale, localePath } from "@/i18n/config";
+import type { Crumb } from "@/lib/structuredData";
 import type { BlogArticleDict, BlogDict, HomeDict } from "@/types/dictionary";
 import Input from "../ui/Input";
 import SectionHeading from "../ui/SectionHeading";
@@ -21,9 +22,11 @@ interface FullArticleContentProps {
     blogArticle: BlogArticleDict;
   };
   locale: Locale;
+  /** The path to the article, for the breadcrumb. */
+  steps: Crumb[];
 }
 
-export default function FullArticleContent({ t, locale }: FullArticleContentProps) {
+export default function FullArticleContent({ t, locale, steps }: FullArticleContentProps) {
   const isAr = locale === "ar";
   const article = t.blogArticle.report2026;
   const blogArticles = t.blog.articles;
@@ -42,12 +45,7 @@ export default function FullArticleContent({ t, locale }: FullArticleContentProp
       {/* Breadcrumb Section */}
       <div className="pt-32 pb-4">
         <div className="page-container">
-          <Breadcrumb
-            customTitles={{
-              article: isAr ? "المنظر" : "The View",
-              "dubai-property-market-report-2026": article.title,
-            }}
-          />
+          <Breadcrumb steps={steps} locale={locale} />
         </div>
       </div>
 
@@ -72,7 +70,7 @@ export default function FullArticleContent({ t, locale }: FullArticleContentProp
           <img
             loading="lazy"
             decoding="async"
-            src="https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1920&auto=format&fit=crop"
+            src={article.image}
             alt={article.title}
             className="w-full h-full object-cover"
           />
@@ -181,9 +179,9 @@ export default function FullArticleContent({ t, locale }: FullArticleContentProp
           <div className="lg:col-span-4 space-y-16 lg:sticky lg:top-32">
             {/* Author Card */}
             <div className={`bg-white p-10 border border-slate-100  ${isAr ? "text-right" : ""}`}>
-              <h4 className="text-gold text-[10px] font-bold tracking-[0.2em] uppercase mb-8">
+              <h2 className="text-gold text-[10px] font-bold tracking-[0.2em] uppercase mb-8">
                 {article.sidebar.authorTitle}
-              </h4>
+              </h2>
               <div className={`flex items-center gap-5 ${isAr ? "flex-row-reverse" : ""}`}>
                 <div className="w-20 h-20 rounded-full overflow-hidden shrink-0 border-2 border-slate-50">
                   <img
@@ -195,7 +193,7 @@ export default function FullArticleContent({ t, locale }: FullArticleContentProp
                   />
                 </div>
                 <div className="space-y-1">
-                  <h5 className="font-sans font-bold text-slate-900 text-xl leading-tight">{article.author.name}</h5>
+                  <p className="font-sans font-bold text-slate-900 text-xl leading-tight">{article.author.name}</p>
                   <p className="text-slate-400 text-[10px] font-bold tracking-[0.15em] uppercase">
                     {article.author.role}
                   </p>
@@ -205,19 +203,19 @@ export default function FullArticleContent({ t, locale }: FullArticleContentProp
 
             {/* Related Articles */}
             <div className={isAr ? "text-right" : "text-left"}>
-              <h4 className="text-slate-900 text-2xl font-serif font-bold mb-10 border-b border-gold pb-4 inline-block">
+              <h2 className="text-slate-900 text-2xl font-serif font-bold mb-10 border-b border-gold pb-4 inline-block">
                 {article.sidebar.relatedTitle}
-              </h4>
+              </h2>
               <div className="space-y-10">
                 {blogArticles.slice(1, 4).map((rel) => (
-                  <Link key={rel.id} href={`/${locale}/the-view`} className="group block">
+                  <Link key={rel.id} href={localePath(locale, "/the-view")} className="group block">
                     <span className="text-gold text-[10px] font-bold uppercase tracking-widest block mb-3">
                       {rel.category}
                     </span>
-                    <h5 className="text-slate-900 font-sans text-lg leading-snug group-hover:text-gold transition-all duration-300 line-clamp-2">
+                    <h3 className="text-slate-900 font-sans text-lg leading-snug group-hover:text-gold transition-all duration-300 line-clamp-2">
                       {rel.title}
-                    </h5>
-                    <span className="text-slate-400 text-[10px] font-sans mt-3 block">JAN 22, 2026</span>
+                    </h3>
+                    <span className="text-slate-400 text-[10px] font-sans mt-3 block">Coming soon</span>
                   </Link>
                 ))}
               </div>
@@ -227,7 +225,7 @@ export default function FullArticleContent({ t, locale }: FullArticleContentProp
             <div className="bg-slate-900 p-12 text-center relative overflow-hidden group">
               <div className="absolute inset-0 bg-bg-light" />
               <div className="relative z-10">
-                <h4 className="font-canela text-3xl mb-4 italic font-medium">{article.sidebar.newsletter.title}</h4>
+                <h2 className="font-canela text-3xl mb-4 italic font-medium">{article.sidebar.newsletter.title}</h2>
                 <p className="text-sm font-sans leading-relaxed mb-10 opacity-80">
                   {article.sidebar.newsletter.description}
                 </p>
@@ -271,9 +269,7 @@ export default function FullArticleContent({ t, locale }: FullArticleContentProp
                 image={article.image}
                 title={article.title}
                 excerpt={article.excerpt}
-                link={`/${locale}/article/dubai-property-market-report-2026`}
                 subTitle={article.category}
-                readMoreText={isAr ? "اقرأ المقال" : "Read Article"}
               />
             ))}
           </div>

@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { allListingsPath, type Category, ideaPath } from "@/data/categories";
 import { cn } from "@/lib/utils/cn";
 import SectionHeading from "../ui/SectionHeading";
 
-const ExploreFurther = ({ type = "realEstate" }: { type?: string }) => {
-  const listingsHref = `/all-listings/${type}`;
-  const isCar = type === "cars" || type === "automotive";
+const ExploreFurther = ({ category: { slug } }: { category: Category }) => {
+  const listingsHref = allListingsPath({ slug });
+  const isCar = slug === "cars";
 
   const categories = isCar
     ? [
@@ -87,14 +88,14 @@ const ExploreFurther = ({ type = "realEstate" }: { type?: string }) => {
       >
         {categories.map((category) => (
           <div key={category.title} className="flex flex-col h-full">
-            <h4 className="text-[13px] font-sans font-semibold uppercase tracking-widest text-[#1A1A1A] mb-8">
+            <h3 className="text-[13px] font-sans font-semibold uppercase tracking-widest text-[#1A1A1A] mb-8">
               {category.title}
-            </h4>
+            </h3>
             <ul className="space-y-4 mb-8">
               {category.items.map((item) => (
                 <li key={item}>
                   <Link
-                    href={listingsHref}
+                    href={ideaPath(slug, item, listingsHref)}
                     className="text-[#8E8E8E] font-sans text-xs hover:text-gold transition-colors duration-300"
                   >
                     {item}

@@ -2,7 +2,6 @@
 
 import { Building2, Car, Diamond, Hotel, Landmark } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { cn } from "@/lib/utils/cn";
 import type { SelectCategoryDict } from "@/types/dictionary";
 import SectionWrapper from "../layout/SectionWrapper";
@@ -27,7 +26,7 @@ const CategoryButton = ({ label, active = false }: { label: string; active?: boo
 
 const BenefitColumn = ({ title, description, items }: { title: string; description: string; items: string[] }) => (
   <div className="flex flex-col text-left">
-    <h4 className="text-xl md:text-2xl font-canela text-slate-900 mb-6">{title}</h4>
+    <h3 className="text-xl md:text-2xl font-canela text-slate-900 mb-6">{title}</h3>
     <p className="text-slate-500 text-sm leading-relaxed mb-8 font-satoshi">{description}</p>
     <ul className="space-y-4">
       {items.map((item) => (
@@ -41,8 +40,6 @@ const BenefitColumn = ({ title, description, items }: { title: string; descripti
 );
 
 export default function SelectCategoryView({ dict }: SelectCategoryViewProps) {
-  const { locale } = useParams();
-
   return (
     <div className="bg-white pt-20">
       {/* Header Section */}
@@ -67,7 +64,7 @@ export default function SelectCategoryView({ dict }: SelectCategoryViewProps) {
                 {dict.realEstate.subDescription}
               </p>
               <Link
-                href={`/${locale}/contact`}
+                href="/contact"
                 className="inline-block px-10 py-4 border border-gold/40 text-[11px] tracking-[0.2em] font-bold text-gold uppercase hover:bg-gold hover:text-white transition-all duration-700 font-satoshi"
               >
                 {dict.realEstate.cta}

@@ -1,28 +1,28 @@
 {
   "hero": {
     "realEstate": {
-      "title": "Dubai’s Most Curated Luxury Marketplace",
+      "title": "Luxury Properties for Sale in Dubai",
       "subtitle": "Discover the finest properties in Dubai's most prestigious communities."
     },
     "cars": {
-      "title": "Luxury Cars",
+      "title": "Luxury Cars & Supercars for Sale in Dubai",
       "subtitle": "Not every car gets listed."
     },
     "yachts": {
-      "title": "Luxury Yachts",
+      "title": "Luxury Yachts for Sale in Dubai",
       "subtitle": "Experience the ultimate freedom on the open seas."
     },
     "jets": {
-      "title": "Private Aviation",
+      "title": "Private Jets for Sale in Dubai",
       "subtitle": "Experience the ultimate freedom of flight."
     },
     "rentals": {
-      "title": "Luxury Rentals",
-      "subtitle": "Discover the finest properties in Dubai's most prestigious communities."
+      "title": "Luxury Rentals in Dubai",
+      "subtitle": "Experience the pinnacle of luxury living on your own terms."
     },
     "collectibles": {
-      "title": "Luxury Collectibles",
-      "subtitle": "Discover the finest collectibles in Dubai's most prestigious communities."
+      "title": "Luxury Collectibles in Dubai",
+      "subtitle": "Acquire pieces of history and timeless craftsmanship."
     }
   },
   "newsletter": {

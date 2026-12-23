@@ -1,4 +1,5 @@
-import type { ListingStatus } from "@/types/enums";
+import type { CompanyCategory, ListingStatus } from "@/types/enums";
+import type { ListingPricing } from "@/types/listingRecord";
 
 // Mapper-derived discriminant (see backend listings.mapper.ts's `type`
 // field) — distinct from the Prisma CompanyCategory enum in types/enums.ts.
@@ -17,9 +18,17 @@ export interface BaseListing {
   type: ListingType;
   title: string;
   slug: string;
+  category: CompanyCategory;
+  /** Its address on the website (lib/listingPath.ts). */
+  path: string;
+  /** The pages above it: its category and, if there is one, its area or brand. */
+  placeSteps: { name: string; path: string }[];
+  /** Every category, area, brand and type page that lists it. */
+  shownOn: string[];
   description: string;
   price: number;
   priceSuffix?: string;
+  pricing: ListingPricing;
   currency: string;
   status: ListingStatus;
   listingsStatus: ListingStatus;
@@ -76,8 +85,8 @@ export interface CarListing extends BaseListing {
 
 export interface YachtListing extends BaseListing {
   type: "YACHT";
-  yachtType: string;
   make: string;
+  model: string;
   year: number;
   length: number;
   beam: number;

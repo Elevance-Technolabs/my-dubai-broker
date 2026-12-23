@@ -23,13 +23,13 @@ const FutureCTA = ({ t }: FutureCTAProps) => (
       </p>
       <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
         <Link
-          href="/onboarding"
+          href="/sell-with-us"
           className="bg-gold text-white px-12 py-5 text-sm tracking-widest font-bold uppercase transition-all duration-300 hover:bg-slate-900 w-full sm:w-auto"
         >
           {t.future.primaryCta}
         </Link>
         <Link
-          href="/category/realEstate"
+          href="/real-estate"
           className="bg-slate-50 text-slate-900 px-12 py-5 text-sm tracking-widest font-bold uppercase transition-all duration-300 hover:bg-slate-200 border border-slate-100 w-full sm:w-auto"
         >
           {t.future.secondaryCta}

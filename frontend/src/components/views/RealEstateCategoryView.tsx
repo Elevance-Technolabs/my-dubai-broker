@@ -3,24 +3,25 @@ import CategoryListings from "@/components/category/CategoryListings";
 import ExploreFurther from "@/components/category/ExploreFurther";
 import ServiceFeatures, { PROPERTY_FEATURES } from "@/components/category/ServiceFeatures";
 import SectionWrapper from "@/components/layout/SectionWrapper";
+import type { Category } from "@/data/categories";
 import type { Listing } from "@/types/listing";
 
 type Props = {
-  type: string;
+  category: Category;
   listings: Listing[];
 };
 
-const RealEstateListingView = ({ type, listings }: Props) => {
+const RealEstateListingView = ({ category, listings }: Props) => {
   return (
     <>
-      {type !== "collectibles" && (
+      {category.slug !== "collectibles" && (
         <SectionWrapper>
           <BrandStrip />
         </SectionWrapper>
       )}
 
       <SectionWrapper bg="bg-bg-light">
-        <CategoryListings listings={listings} type={type} />
+        <CategoryListings listings={listings} category={category} />
       </SectionWrapper>
 
       <SectionWrapper>
@@ -28,7 +29,7 @@ const RealEstateListingView = ({ type, listings }: Props) => {
       </SectionWrapper>
 
       <SectionWrapper>
-        <ExploreFurther type={type} />
+        <ExploreFurther category={category} />
       </SectionWrapper>
     </>
   );

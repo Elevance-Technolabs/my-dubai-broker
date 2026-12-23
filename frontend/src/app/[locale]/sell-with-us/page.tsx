@@ -1,11 +1,12 @@
 import Footer from "@/components/layout/Footer";
 import Navbar from "@/components/layout/Navbar";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard";
+import { COMPANY } from "@/core/company";
 import type { LocaleParams } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
 import { pageMetadata } from "@/lib/seo";
 
-export const generateMetadata = pageMetadata("/onboarding");
+export const generateMetadata = pageMetadata("/sell-with-us");
 
 export default async function OnboardingPage({ params }: { params: Promise<LocaleParams> }) {
   const { locale } = await params;
@@ -32,7 +33,7 @@ export default async function OnboardingPage({ params }: { params: Promise<Local
           </div>
           <div className="text-right hidden md:block">
             <p className="text-[10px] uppercase tracking-widest font-bold text-slate-400">Support</p>
-            <p className="text-xs font-medium text-slate-900">+971 4 123 4567</p>
+            <p className="text-xs font-medium text-slate-900">{COMPANY.phone ?? COMPANY.email}</p>
           </div>
         </div>
       </div>

@@ -3,16 +3,17 @@ import CategoryListings from "@/components/category/CategoryListings";
 import PopularSearches from "@/components/category/PopularSearches";
 import YachtingEssentials from "@/components/category/yacht/YachtingEssentials";
 import SectionWrapper from "@/components/layout/SectionWrapper";
+import type { Category } from "@/data/categories";
 import type { CategoryDict } from "@/types/dictionary";
 import type { Listing } from "@/types/listing";
 
 type Props = {
-  type: string;
+  category: Category;
   t: CategoryDict;
   listings: Listing[];
 };
 
-const YachtListingView = ({ type, t, listings }: Props) => {
+const YachtListingView = ({ category, t, listings }: Props) => {
   return (
     <>
       <SectionWrapper>
@@ -24,7 +25,7 @@ const YachtListingView = ({ type, t, listings }: Props) => {
       </SectionWrapper>
 
       <SectionWrapper bg="bg-bg-light">
-        <CategoryListings listings={listings} type={type} />
+        <CategoryListings listings={listings} category={category} />
       </SectionWrapper>
 
       <SectionWrapper>

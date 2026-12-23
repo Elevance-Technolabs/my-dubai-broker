@@ -11,13 +11,9 @@
     "title": "ذا فيو",
     "description": "رؤى واتجاهات وقصص من أسواق العقارات والسيارات واليخوت والطيران الفاخرة في دبي."
   },
-  "/article/dubai-property-market-report-2026": {
+  "/the-view/dubai-property-market-report-2026": {
     "title": "تقرير سوق عقارات دبي 2026",
     "description": "نظرتنا إلى سوق العقارات الفاخرة في دبي عام 2026: الطلب والأسعار والمناطق الواعدة."
-  },
-  "/blog": {
-    "title": "المدونة",
-    "description": "أخبار وقصص من عالم الفخامة في دبي."
   },
   "/stories": {
     "title": "قصص العملاء",
@@ -55,49 +51,57 @@
     "title": "اختر فئتك",
     "description": "اختر الفئة الفاخرة التي تبيع فيها وابدأ طلب الشراكة الموثّقة."
   },
-  "/onboarding": {
+  "/sell-with-us": {
     "title": "بِع معنا",
     "description": "قدّم طلبك لعرض عقاراتك أو سياراتك أو يخوتك أو طائراتك مع ماي دبي بروكر."
   },
-  "/category/realEstate": {
+  "/real-estate": {
     "title": "عقارات فاخرة في دبي",
     "description": "فلل وبنتهاوس ومساكن موثّقة في أرقى مجتمعات دبي."
   },
-  "/category/cars": {
+  "/cars": {
     "title": "سيارات فاخرة في دبي",
     "description": "سيارات خارقة وكلاسيكية وإصدارات محدودة موثّقة للبيع في دبي."
   },
-  "/category/yachts": {
+  "/yachts": {
     "title": "يخوت فاخرة في دبي",
     "description": "يخوت ويخوت عملاقة موثّقة للبيع في دبي."
   },
-  "/category/jets": {
+  "/private-jets": {
     "title": "طائرات خاصة في دبي",
     "description": "طائرات خاصة موثّقة للبيع في دبي."
   },
-  "/category/rentals": {
+  "/rentals": {
     "title": "إيجارات فاخرة في دبي",
     "description": "منازل فاخرة موثّقة للإيجار في دبي."
   },
-  "/category/collectibles": {
+  "/collectibles": {
     "title": "مقتنيات فاخرة",
     "description": "قطع فاخرة ونادرة موثّقة من ماي دبي بروكر."
   },
-  "/all-listings/realEstate": {
+  "/real-estate/listings": {
     "title": "كل إعلانات العقارات",
     "description": "تصفّح كل العقارات الفاخرة الموثّقة على ماي دبي بروكر."
   },
-  "/all-listings/cars": {
+  "/cars/listings": {
     "title": "كل إعلانات السيارات",
     "description": "تصفّح كل السيارات الفاخرة الموثّقة على ماي دبي بروكر."
   },
-  "/all-listings/yachts": {
+  "/yachts/listings": {
     "title": "كل إعلانات اليخوت",
     "description": "تصفّح كل اليخوت الموثّقة على ماي دبي بروكر."
   },
-  "/all-listings/jets": {
+  "/private-jets/listings": {
     "title": "كل إعلانات الطائرات",
     "description": "تصفّح كل الطائرات الخاصة الموثّقة على ماي دبي بروكر."
+  },
+  "/collectibles/listings": {
+    "title": "كل المقتنيات الفاخرة",
+    "description": "تصفّح كل المقتنيات الفاخرة الموثّقة على ماي دبي بروكر."
+  },
+  "/rentals/listings": {
+    "title": "كل إعلانات الإيجار الفاخرة",
+    "description": "تصفّح كل إعلانات الإيجار الفاخرة الموثّقة على ماي دبي بروكر."
   },
   "/business-terms": {
     "title": "شروط الأعمال والتسويق",

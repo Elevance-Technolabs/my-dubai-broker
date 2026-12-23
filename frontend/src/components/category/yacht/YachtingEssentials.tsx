@@ -5,7 +5,7 @@ const YACHT_TYPES = ["Superyachts", "Explorer Yachts", "Motor Yachts", "Custom B
 
 const YachtingEssentials = ({ t }: { t: CategoryDict["exploreFurther"] }) => (
   <CategoryLinks
-    type="yachts"
+    category="yachts"
     heading={<span className="font-light text-3xl font-serif">{t.title}</span>}
     noDivider
     columns={[

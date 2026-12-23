@@ -3,14 +3,15 @@ import CategoryListings from "@/components/category/CategoryListings";
 import ExploreFurther from "@/components/category/ExploreFurther";
 import ServiceFeatures, { CAR_FEATURES } from "@/components/category/ServiceFeatures";
 import SectionWrapper from "@/components/layout/SectionWrapper";
+import type { Category } from "@/data/categories";
 import type { Listing } from "@/types/listing";
 
 type Props = {
-  type: string;
+  category: Category;
   listings: Listing[];
 };
 
-const CarListingView = ({ type, listings }: Props) => {
+const CarListingView = ({ category, listings }: Props) => {
   return (
     <>
       <SectionWrapper>
@@ -18,7 +19,7 @@ const CarListingView = ({ type, listings }: Props) => {
       </SectionWrapper>
 
       <SectionWrapper>
-        <CategoryListings listings={listings} type={type} />
+        <CategoryListings listings={listings} category={category} />
       </SectionWrapper>
 
       <SectionWrapper bg="bg-bg-light">
@@ -26,7 +27,7 @@ const CarListingView = ({ type, listings }: Props) => {
       </SectionWrapper>
 
       <SectionWrapper>
-        <ExploreFurther type={type} />
+        <ExploreFurther category={category} />
       </SectionWrapper>
     </>
   );

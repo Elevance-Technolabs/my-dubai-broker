@@ -123,6 +123,7 @@ async function sendRequest<T>(endpoint: string, { params, ...options }: ApiOptio
       const errorBody: ErrorBody = isObject(body) ? body : {};
       return {
         success: false,
+        status: response.status,
         error: errorMessageOf(errorBody, response.status),
         fieldErrors: fieldErrorsOf(errorBody),
       };

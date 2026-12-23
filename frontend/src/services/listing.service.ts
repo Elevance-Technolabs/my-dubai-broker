@@ -1,4 +1,5 @@
 import { type ApiResponse, apiRequest } from "@/core/api";
+import type { ListingFilter } from "@/data/categories";
 import { adaptListing } from "@/lib/utils/adaptListing";
 import type { ListingInsights } from "@/types/api/listing";
 import type { Pagination } from "@/types/api/shared";
@@ -11,7 +12,7 @@ interface ListingsResult<T> {
 }
 
 type PageParams = { page?: number; limit?: number };
-type PublicListingParams = PageParams & { categoryType?: string; excludeId?: string };
+type PublicListingParams = PageParams & ListingFilter & { excludeId?: string };
 
 /** POST /listings/:id/<action>: the company's actions on its own listing. */
 const listingAction = (id: string, action: string, body?: Record<string, unknown>) =>
@@ -54,13 +55,20 @@ export const listingService = {
   deleteListing: (id: string, reason?: string) =>
     apiRequest(`/listings/${id}`, { method: "DELETE", body: JSON.stringify({ reason }) }),
 
-  getPublicListings: async (params?: PublicListingParams): Promise<ApiResponse<ListingsResult<Listing>>> => {
-    const res = await apiRequest<ListingsResult<ListingRecord>>("/listings/public", { params });
+  getPublicListings: async ({
+    assetTypes,
+    offeringTypes,
+    ...params
+  }: PublicListingParams = {}): Promise<ApiResponse<ListingsResult<Listing>>> => {
+    const res = await apiRequest<ListingsResult<ListingRecord>>("/listings/public", {
+      params: { ...params, assetType: assetTypes?.join(), offeringType: offeringTypes?.join() },
+    });
     return { ...res, data: res.data && { ...res.data, listings: res.data.listings.map(adaptListing) } };
   },
 
-  getPublicListingById: async (id: string): Promise<ApiResponse<Listing>> => {
-    const res = await apiRequest<ListingRecord>(`/listings/public/${id}`);
+  /** By id, or by the public reference its address ends with. */
+  getPublicListing: async (idOrRef: string): Promise<ApiResponse<Listing>> => {
+    const res = await apiRequest<ListingRecord>(`/listings/public/${encodeURIComponent(idOrRef)}`);
     return { ...res, data: res.data && adaptListing(res.data) };
   },
 };

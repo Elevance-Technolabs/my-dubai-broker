@@ -1,23 +1,19 @@
 {
   "/": {
-    "title": "Verified Luxury Property, Cars, Yachts & Jets in Dubai",
-    "description": "A curated marketplace of verified luxury real estate, cars, yachts and private jets in Dubai. Every listing is reviewed before it is shown."
+    "title": "Dubai Luxury Marketplace",
+    "description": "Explore verified luxury properties, supercars, yachts, private jets and exclusive assets in Dubai with My Dubai Broker. Every listing is reviewed first."
   },
   "/about": {
-    "title": "About Us",
-    "description": "How My Dubai Broker verifies every seller and listing, and why only selected luxury assets are shown."
+    "title": "About My Dubai Broker",
+    "description": "How My Dubai Broker verifies every seller and listing, and why only selected luxury properties, cars, yachts and aircraft in Dubai are shown."
   },
   "/the-view": {
-    "title": "The View",
-    "description": "Insights, trends and stories from Dubai's luxury property, car, yacht and aviation markets."
+    "title": "Dubai Luxury Market Insights",
+    "description": "The View: insights, trends and stories from Dubai's luxury property, car, yacht and private aviation markets, by My Dubai Broker."
   },
-  "/article/dubai-property-market-report-2026": {
+  "/the-view/dubai-property-market-report-2026": {
     "title": "Dubai Property Market Report 2026",
-    "description": "Our look at the Dubai luxury property market in 2026: demand, prices and the areas to watch."
-  },
-  "/blog": {
-    "title": "Blog",
-    "description": "News and stories from the world of luxury in Dubai."
+    "description": "Our look at the Dubai luxury property market in 2026: demand, prime locations such as Palm Jumeirah and Emirates Hills, and the areas to watch."
   },
   "/stories": {
     "title": "Client Stories",
@@ -25,27 +21,27 @@
   },
   "/trusted-journeys": {
     "title": "Trusted Journeys",
-    "description": "How My Dubai Broker guides sellers and buyers of luxury assets, from first enquiry to handover."
+    "description": "How My Dubai Broker guides sellers and buyers of luxury property, cars, yachts and aircraft in Dubai, from the first enquiry to the handover."
   },
   "/brand-visibility": {
-    "title": "Brand & Visibility Solutions",
-    "description": "Advertising and visibility options for luxury brands and sellers in Dubai."
+    "title": "Luxury Brand Advertising in Dubai",
+    "description": "Advertising and visibility options for luxury brands, developers, dealers and agencies in Dubai: featured placement, newsletters, social and more."
   },
   "/buying-standards": {
     "title": "Verified Buying Standards",
-    "description": "The checks behind every listing, and how to buy safely on My Dubai Broker."
+    "description": "The checks behind every listing and how to buy safely in Dubai: verify before you pay, ask for full documents and use secure payment channels."
   },
   "/contact": {
-    "title": "Contact Us",
-    "description": "Contact My Dubai Broker for enquiries, assistance or verified submissions."
+    "title": "Contact My Dubai Broker",
+    "description": "Contact My Dubai Broker about a luxury listing in Dubai, your account or selling with us. Send a message or email our team directly."
   },
   "/support": {
     "title": "Support Center",
-    "description": "Help with your account, your listings and your enquiries."
+    "description": "Get help with your My Dubai Broker account, your listings and your enquiries. Read common answers or send our support team a message."
   },
   "/faq": {
     "title": "Help & FAQ",
-    "description": "Answers to common questions about buying, selling and verification on My Dubai Broker."
+    "description": "Answers to common questions about buying, selling and verification on My Dubai Broker, Dubai's marketplace for luxury property, cars, yachts and jets."
   },
   "/search": {
     "title": "Search",
@@ -55,64 +51,72 @@
     "title": "Choose Your Category",
     "description": "Pick the luxury category you sell in and start your verified partner application."
   },
-  "/onboarding": {
-    "title": "Sell With Us",
-    "description": "Apply to list your luxury property, cars, yachts or aircraft with My Dubai Broker."
+  "/sell-with-us": {
+    "title": "List Your Luxury Assets in Dubai",
+    "description": "Apply to list your luxury property, cars, yachts, aircraft or collectibles in Dubai with My Dubai Broker and reach verified, serious buyers."
   },
-  "/category/realEstate": {
-    "title": "Luxury Real Estate in Dubai",
-    "description": "Verified villas, penthouses and residences in Dubai's most sought-after communities."
+  "/real-estate": {
+    "title": "Luxury Properties for Sale in Dubai",
+    "description": "Explore verified luxury villas, penthouses and apartments for sale in Dubai, from Palm Jumeirah to Downtown. Every property is reviewed before it is shown."
   },
-  "/category/cars": {
-    "title": "Luxury Cars in Dubai",
-    "description": "Verified supercars, classics and limited editions for sale in Dubai."
+  "/cars": {
+    "title": "Luxury Cars & Supercars for Sale in Dubai",
+    "description": "Explore verified luxury cars and supercars for sale in Dubai: Rolls-Royce, Bentley, Ferrari and more. Every car is reviewed before it is shown."
   },
-  "/category/yachts": {
-    "title": "Luxury Yachts in Dubai",
-    "description": "Verified motor yachts and superyachts for sale in Dubai."
+  "/yachts": {
+    "title": "Luxury Yachts for Sale in Dubai",
+    "description": "Explore verified motor yachts and superyachts for sale in Dubai, with full specifications and photos. Every yacht is reviewed before it is shown."
   },
-  "/category/jets": {
-    "title": "Private Jets in Dubai",
-    "description": "Verified private jets for sale in Dubai."
+  "/private-jets": {
+    "title": "Private Jets for Sale in Dubai",
+    "description": "Explore verified private jets and helicopters for sale and charter in Dubai, with hours, range and cabin details. Every aircraft is reviewed first."
   },
-  "/category/rentals": {
+  "/rentals": {
     "title": "Luxury Rentals in Dubai",
-    "description": "Verified luxury homes for rent in Dubai."
+    "description": "Explore verified luxury homes and cars for rent in Dubai, by the day, month or year. Every rental is reviewed before it is shown."
   },
-  "/category/collectibles": {
-    "title": "Luxury Collectibles",
-    "description": "Rare and collectible luxury pieces, verified by My Dubai Broker."
+  "/collectibles": {
+    "title": "Luxury Collectibles in Dubai",
+    "description": "Explore rare watches, art, jewellery and other luxury collectibles in Dubai. Every piece is reviewed by My Dubai Broker before it is shown."
   },
-  "/all-listings/realEstate": {
-    "title": "All Real Estate Listings",
-    "description": "Browse every verified luxury property listed on My Dubai Broker."
+  "/real-estate/listings": {
+    "title": "All Luxury Properties in Dubai",
+    "description": "Browse every verified luxury villa, penthouse, apartment and commercial property in Dubai listed on My Dubai Broker, with prices, photos and locations."
   },
-  "/all-listings/cars": {
-    "title": "All Car Listings",
-    "description": "Browse every verified luxury car listed on My Dubai Broker."
+  "/cars/listings": {
+    "title": "All Luxury Cars in Dubai",
+    "description": "Browse every verified luxury car and supercar in Dubai listed on My Dubai Broker, with prices, mileage, specifications and photos."
   },
-  "/all-listings/yachts": {
-    "title": "All Yacht Listings",
-    "description": "Browse every verified yacht listed on My Dubai Broker."
+  "/yachts/listings": {
+    "title": "All Luxury Yachts in Dubai",
+    "description": "Browse every verified yacht in Dubai listed on My Dubai Broker, with prices, length, cabins, build year and photos."
   },
-  "/all-listings/jets": {
-    "title": "All Jet Listings",
-    "description": "Browse every verified private jet listed on My Dubai Broker."
+  "/private-jets/listings": {
+    "title": "All Private Jets & Helicopters in Dubai",
+    "description": "Browse every verified private jet and helicopter in Dubai listed on My Dubai Broker, with prices, range, seats and photos."
+  },
+  "/collectibles/listings": {
+    "title": "All Luxury Collectibles in Dubai",
+    "description": "Browse every verified collectible in Dubai listed on My Dubai Broker, with prices, photos and details from the seller."
+  },
+  "/rentals/listings": {
+    "title": "All Luxury Rentals in Dubai",
+    "description": "Browse every verified luxury rental in Dubai listed on My Dubai Broker, with daily, monthly and yearly prices and photos."
   },
   "/business-terms": {
     "title": "Business & Marketing Terms",
-    "description": "The terms for sellers, brokers and advertisers on My Dubai Broker."
+    "description": "The business and marketing terms for sellers, brokers, developers and advertisers who list or promote luxury assets on My Dubai Broker."
   },
   "/terms": {
     "title": "Terms of Use",
-    "description": "The terms for using My Dubai Broker."
+    "description": "The terms of use for My Dubai Broker: how the marketplace works, what buyers and sellers agree to, and how listings are handled."
   },
   "/privacy": {
     "title": "Privacy Policy",
-    "description": "How My Dubai Broker collects, uses and protects your personal data."
+    "description": "How My Dubai Broker collects, uses, shares and protects your personal data, and how to ask for access, correction or deletion."
   },
   "/sitemap": {
     "title": "Sitemap",
-    "description": "Every page of My Dubai Broker in one place."
+    "description": "Every page of My Dubai Broker in one place: luxury property, cars, yachts, private jets, rentals, insights, help and company pages."
   }
 }

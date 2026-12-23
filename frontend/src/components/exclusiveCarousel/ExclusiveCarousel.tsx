@@ -2,7 +2,7 @@ import { TrackImpressions } from "@/components/tracking/TrackListing";
 import type { HomeDict } from "@/types/dictionary";
 import type { Listing } from "@/types/listing";
 import SectionWrapper from "../layout/SectionWrapper";
-import AssetCard from "../ui/CategoryCard";
+import ListingCard from "../ui/ListingCard";
 import SectionHeading from "../ui/SectionHeading";
 
 type ExclusiveCarouselProps = {
@@ -29,17 +29,7 @@ const ExclusiveCarousel = ({ t, listings }: ExclusiveCarouselProps) => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {listings.map((listing) => (
-            <AssetCard
-              key={listing.id}
-              logo="/icons/category/box-axis.svg"
-              images={listing.media.photos.length ? listing.media.photos : ["/images/placeholder.jpg"]}
-              title={listing.title}
-              brand={listing.location?.name || listing.company?.name || ""}
-              price={listing.price}
-              priceSuffix={listing.priceSuffix}
-              currency={listing.currency}
-              link={`/details/${listing.id}`}
-            />
+            <ListingCard key={listing.id} listing={listing} badge="/icons/category/box-axis.svg" />
           ))}
         </div>
       </section>

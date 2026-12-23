@@ -28,7 +28,7 @@ const PropertyAgent = ({ listing }: PropertyAgentProps) => {
           <div className="flex-1 w-full">
             <div className="flex flex-col justify-between items-start mb-2">
               <div>
-                <h4 className="text-xl font-sans text-slate-900 mb-1">{listedByName}</h4>
+                <h3 className="text-xl font-sans text-slate-900 mb-1">{listedByName}</h3>
                 {listing.contact?.email && (
                   <p className="text-xs text-slate-400 font-satoshi font-light mb-2">{listing.contact.email}</p>
                 )}

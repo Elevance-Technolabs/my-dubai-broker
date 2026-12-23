@@ -1,43 +1,35 @@
 "use client";
 
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { Anchor, ArrowRight, Car, ChevronLeft, ChevronRight, Home, type LucideIcon, Plane } from "lucide-react";
 import Image from "next/image";
-import { useRouter } from "next/navigation"; // Import useRouter
-import type React from "react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/formatPrice";
+import { listingPhotos } from "@/lib/utils/listingPhotos";
+import type { Listing, ListingType } from "@/types/listing";
 
-interface AssetCardProps {
-  images: string[];
-  title: string;
-  brand: string;
-  price: string | number;
-  currency?: string;
-  link?: string;
-  logo?: string | React.ReactNode;
-  brandLabel?: string;
-  className?: string;
-  isPriceOnRequest?: boolean;
-  priceSuffix?: string;
+const TYPE_ICONS: Record<ListingType, LucideIcon> = {
+  REAL_ESTATE: Home,
+  CAR: Car,
+  YACHT: Anchor,
+  JET: Plane,
+  HELICOPTER: Plane,
+};
+
+interface ListingCardProps {
+  listing: Listing;
+  /** An image for the badge on the photo; an icon of the listing's type when not given. */
+  badge?: string;
   /** First cards on a page: load the photo straight away (it is the main picture). */
   priority?: boolean;
 }
 
-const AssetCard = ({
-  images,
-  title,
-  brand,
-  price,
-  currency = "AED",
-  link = "/details/luxury-apartment",
-  logo,
-  brandLabel = "",
-  className,
-  isPriceOnRequest = false,
-  priceSuffix = "",
-  priority = false,
-}: AssetCardProps) => {
+const ListingCard = ({ listing, badge, priority = false }: ListingCardProps) => {
+  const { title, price, priceSuffix, currency } = listing;
+  const images = listingPhotos(listing);
+  const place = listing.location?.name || listing.company?.name || "";
+  const TypeIcon = TYPE_ICONS[listing.type];
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   // Only photos that have been shown are rendered (and so downloaded): a card
   // used to fetch every photo of the listing up front.
@@ -45,53 +37,28 @@ const AssetCard = ({
   useEffect(() => {
     setShown((prev) => (prev.has(currentImageIndex) ? prev : new Set(prev).add(currentImageIndex)));
   }, [currentImageIndex]);
-  const router = useRouter();
 
-  const handlePrev = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handlePrev = () => {
     // Functional update: quick repeated clicks each move one photo.
     setCurrentImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
   };
 
-  const handleNext = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleNext = () => {
     setCurrentImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
-  };
-
-  // The whole card opens the listing (mouse, and Enter/Space from the keyboard).
-  const openListing = () => router.push(link);
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      openListing();
-    }
   };
 
   const hasManyImages = images.length > 1;
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: the card holds its own photo buttons, which a link cannot
-    <div
-      role="link"
-      tabIndex={0}
-      aria-label={title}
-      onClick={openListing}
-      onKeyDown={handleKeyDown}
-      className={cn(
-        "group flex flex-col overflow-hidden cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2",
-        className,
-      )}
-    >
+    // The title's link covers the whole card; the photo buttons sit above it.
+    <div className="group relative flex flex-col overflow-hidden has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-gold has-[a:focus-visible]:ring-offset-2">
       <div className="relative aspect-square overflow-hidden">
         {images.map((img, index) =>
           shown.has(index) || index === currentImageIndex ? (
             <Image
               key={img}
               src={img}
-              alt={`${title} - image ${index + 1}`}
+              alt={index === 0 ? title : `${title}, photo ${index + 1}`}
               fill
               sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 25vw"
               quality={75}
@@ -104,28 +71,26 @@ const AssetCard = ({
           ) : null,
         )}
 
-        {/* Category badge: an image path, or an icon element. Nothing when not given. */}
-        {typeof logo === "string" && logo ? (
-          <div className="absolute top-4 left-4 z-10">
+        {/* Category badge */}
+        <div className="absolute top-4 left-4 z-10">
+          {badge ? (
             <img
               loading="lazy"
               decoding="async"
-              src={logo}
+              src={badge}
               alt=""
               className="w-10 h-10 object-contain filter drop-shadow-md"
             />
-          </div>
-        ) : logo ? (
-          <div className="absolute top-4 left-4 z-10">
+          ) : (
             <div className="w-10 h-10 bg-black/50 backdrop-blur-sm rounded-full flex items-center justify-center border border-white/20">
-              {logo}
+              <TypeIcon className="w-5 h-5 text-gold" strokeWidth={1.5} />
             </div>
-          </div>
-        ) : null}
+          )}
+        </div>
 
         {hasManyImages && (
           <>
-            <div className="absolute inset-0 flex items-center justify-between px-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-300 pointer-events-none">
+            <div className="absolute inset-0 z-20 flex items-center justify-between px-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-300 pointer-events-none">
               <button
                 type="button"
                 onClick={handlePrev}
@@ -158,18 +123,19 @@ const AssetCard = ({
       <div className="flex flex-col grow pt-4 pb-4">
         {/* Exactly two lines tall (2 x 1.375 line height). Taller would show the
             top of a third line; short titles keep the height so cards line up. */}
-        <h3 className="font-sans font-semibold text-[#1A1A1A] leading-snug line-clamp-2 h-[2.75em]">{title}</h3>
+        <h3 className="font-sans font-semibold text-[#1A1A1A] leading-snug line-clamp-2 h-[2.75em]">
+          <Link href={listing.path} className="outline-none after:absolute after:inset-0 after:z-10">
+            {title}
+          </Link>
+        </h3>
 
         <div className="mt-3 h-px w-full bg-gold/70" aria-hidden="true" />
 
-        <p className="mt-2 h-4 text-[#8E8E8E] italic font-sans text-xs leading-4 truncate">
-          {brandLabel && `${brandLabel} `}
-          {brand}
-        </p>
+        <p className="mt-2 h-4 text-[#8E8E8E] italic font-sans text-xs leading-4 truncate">{place}</p>
 
         {/* mt-auto: when a grid row stretches a card, the price stays at the bottom. */}
         <div className="mt-auto pt-4 flex items-center justify-between gap-3">
-          {isPriceOnRequest ? (
+          {price <= 0 ? (
             <div className="text-[11px] uppercase tracking-widest font-bold text-[#1A1A1A] font-sans">
               Price on request
             </div>
@@ -184,7 +150,7 @@ const AssetCard = ({
               </span>
             </div>
           )}
-          <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-sans font-bold tracking-[0.2em] text-[#8E8E8E] group-hover:text-gold group-focus-visible:text-gold transition-colors duration-300 whitespace-nowrap shrink-0">
+          <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-sans font-bold tracking-[0.2em] text-[#8E8E8E] group-hover:text-gold transition-colors duration-300 whitespace-nowrap shrink-0">
             VIEW
             {/* The arrow slides 4px within its own 20px slot, so on hover it never
                 leaves the card (the card clips anything past its edge). */}
@@ -201,4 +167,4 @@ const AssetCard = ({
   );
 };
 
-export default AssetCard;
+export default ListingCard;

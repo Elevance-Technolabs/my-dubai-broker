@@ -114,7 +114,7 @@ export default function PrivacyPage({ home, locale, text }: { home: HomeDict; lo
           <p className="text-slate-500 mb-8">{p.definitions.personalDataDefinition}</p>
 
           <div className="mt-12">
-            <h4 className="font-bold text-slate-900 mb-4">{p.definitions.controllerDetailsLabel}</h4>
+            <h3 className="font-bold text-slate-900 mb-4">{p.definitions.controllerDetailsLabel}</h3>
             <div className="space-y-1 text-sm text-slate-500">
               <p className="font-bold text-slate-900 text-base">{p.definitions.controllerName}</p>
               <p>{p.definitions.location}</p>

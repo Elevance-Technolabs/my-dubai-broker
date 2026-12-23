@@ -9,6 +9,7 @@ import SectionWrapper from "@/components/layout/SectionWrapper";
 import Newsletter from "@/components/newsletter/Newsletter";
 import { TrackImpressions } from "@/components/tracking/TrackListing";
 import type { Locale } from "@/i18n/config";
+import { listingPhotos } from "@/lib/utils/listingPhotos";
 import { listingService } from "@/services/listing.service";
 import type { HomeDict, SearchDict } from "@/types/dictionary";
 import type { Listing } from "@/types/listing";
@@ -23,13 +24,13 @@ interface SearchContentProps {
 
 const PropertyCard = ({ item, isAr, t }: { item: Listing; isAr: boolean; t: SearchDict }) => {
   return (
-    <Link href={`/details/${item.id}`} className="group block cursor-pointer">
+    <Link href={item.path} className="group block cursor-pointer">
       {/* Image Container */}
       <div className="relative aspect-4/3 overflow-hidden mb-6">
         <img
           loading="lazy"
           decoding="async"
-          src={item.media.photos[0] || "/images/placeholder.jpg"}
+          src={listingPhotos(item)[0]}
           alt={item.title}
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
         />
@@ -42,9 +43,9 @@ const PropertyCard = ({ item, isAr, t }: { item: Listing; isAr: boolean; t: Sear
 
       {/* Content */}
       <div className={isAr ? "text-right" : "text-left"}>
-        <h3 className="text-xl font-sans font-light text-slate-900 mb-2 group-hover:text-gold transition-colors truncate">
+        <h2 className="text-xl font-sans font-light text-slate-900 mb-2 group-hover:text-gold transition-colors truncate">
           {item.title}
-        </h3>
+        </h2>
 
         <p className="text-slate-400 text-[11px] font-sans mb-6">
           {t.by} <span className="text-slate-500">{item.company?.name || item.location?.name || ""}</span>
@@ -116,11 +117,13 @@ export default function SearchContent({ t, locale }: SearchContentProps) {
 
       <div className="pt-40 pb-20">
         <div className="page-container">
+          <h1 className="sr-only">Search luxury listings in Dubai</h1>
           {/* Search Bar */}
           <div className="max-w-3xl mx-auto mb-12">
             <div className="relative">
               <input
                 type="text"
+                aria-label={t.search.placeholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.search.placeholder}
@@ -128,6 +131,7 @@ export default function SearchContent({ t, locale }: SearchContentProps) {
               />
               <button
                 type="button"
+                aria-label="Search"
                 className={`absolute ${isAr ? "left-6" : "right-6"} top-1/2 -translate-y-1/2 text-gold`}
               >
                 <Search className="w-6 h-6" />

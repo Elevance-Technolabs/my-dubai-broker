@@ -1,25 +1,33 @@
 import { Facebook, Instagram, Linkedin, type LucideIcon, Twitter } from "lucide-react";
+import Link from "next/link";
+import { COMPANY } from "@/core/company";
 import type { HomeDict } from "@/types/dictionary";
 
-/** The company's social pages; an icon without a link yet is shown but goes nowhere. */
+/** An icon without a link yet is shown but goes nowhere. */
 const SOCIAL_LINKS: { name: string; icon: LucideIcon; href?: string }[] = [
-  { name: "Instagram", icon: Instagram },
-  { name: "Facebook", icon: Facebook },
-  { name: "LinkedIn", icon: Linkedin },
-  { name: "Twitter", icon: Twitter },
+  { name: "Instagram", icon: Instagram, href: COMPANY.social.instagram },
+  { name: "Facebook", icon: Facebook, href: COMPANY.social.facebook },
+  { name: "LinkedIn", icon: Linkedin, href: COMPANY.social.linkedin },
+  { name: "Twitter", icon: Twitter, href: COMPANY.social.twitter },
 ];
+/** Shown once they are filled in (core/company.ts). */
+const COMPANY_LINES = [
+  COMPANY.address,
+  COMPANY.phone,
+  COMPANY.licenceNumber && `Licence ${COMPANY.licenceNumber}`,
+].filter(Boolean);
 const SOCIAL_CLASS =
   "flex items-center justify-center size-9 rounded-full border border-white/10 bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white transition-all duration-300";
 
 const FooterLinks = ({ title, links }: { title: string; links: string[][] }) => (
   <div>
-    <h5 className="font-sans text-xs font-bold tracking-[0.2em] mb-8 text-white uppercase">{title}</h5>
+    <p className="font-sans text-xs font-bold tracking-[0.2em] mb-8 text-white uppercase">{title}</p>
     <ul className="space-y-4 text-zinc-400 text-sm font-sans">
       {links.map(([name, link]) => (
         <li key={name}>
-          <a href={link} className="hover:text-white transition-colors">
+          <Link href={link} className="hover:text-white transition-colors">
             {name}
-          </a>
+          </Link>
         </li>
       ))}
     </ul>
@@ -43,6 +51,11 @@ const Footer = ({ t }: { t: HomeDict }) => {
               />
             </div>
             <p className="text-zinc-500 font-sans text-sm leading-relaxed">{t.footer.description}</p>
+            {COMPANY_LINES.map((line) => (
+              <p key={line} className="mt-3 text-zinc-500 font-sans text-sm">
+                {line}
+              </p>
+            ))}
           </div>
 
           <FooterLinks {...about} />

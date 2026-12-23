@@ -1,6 +1,5 @@
-import { Home } from "lucide-react";
 import type { Listing } from "@/types/listing";
-import AssetCard from "../ui/CategoryCard";
+import ListingCard from "../ui/ListingCard";
 import SectionHeading from "../ui/SectionHeading";
 
 interface SeeMorePropertiesProps {
@@ -27,17 +26,7 @@ const SeeMoreProperties = ({ listings }: SeeMorePropertiesProps) => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {listings.map((listing) => (
-          <AssetCard
-            key={listing.id}
-            images={listing.media.photos.length ? listing.media.photos : ["/images/placeholder.jpg"]}
-            title={listing.title}
-            brand={listing.location?.name || listing.company?.name || ""}
-            brandLabel=""
-            price={listing.price}
-            currency={listing.currency}
-            link={`/details/${listing.id}`}
-            logo={<Home className="w-5 h-5 text-gold" strokeWidth={1.5} />}
-          />
+          <ListingCard key={listing.id} listing={listing} />
         ))}
       </div>
     </div>

@@ -63,7 +63,7 @@ const CategoryCard = ({ id, title, description }: { id: string; title: string; d
       <div className="mb-6 p-4 rounded-full bg-slate-50">
         <Icon className="w-6 h-6 text-slate-400" />
       </div>
-      <h4 className="text-[13px] tracking-[0.1em] font-bold uppercase mb-2 text-slate-900">{title}</h4>
+      <h2 className="text-[13px] tracking-[0.1em] font-bold uppercase mb-2 text-slate-900">{title}</h2>
       <p className="text-[11px] text-slate-400 font-satoshi leading-tight text-center">{description}</p>
     </div>
   );

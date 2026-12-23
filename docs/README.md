@@ -39,6 +39,8 @@ Run in the package you changed: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnp
 - Lists are paged with `utils/pagination.ts` (at most 100 rows a page).
 - The frontend calls the API only through `src/services`, which use `core/api.ts` (it adds the sign-in token).
 - A new public page gets its title and description in `i18n/locales/{en,ar}/seo.json` and `pageMetadata("/path")`; it is then in the sitemap too.
+- Never write a listing or category address by hand: use `listing.path` and the helpers in `data/categories.ts`. When a page moves, add a permanent redirect in `next.config.ts`.
+- No `loading.tsx` above a public page: it makes Next.js answer 200 for pages that do not exist.
 
 ## Database changes
 
@@ -99,7 +101,23 @@ All categories use one API, `/listings` (`backend/src/modules/listings/`): `{ ca
 
 **Offering types & pricing**: a listing has one active price field matching its `offeringType` (`salePrice`, `annualRent`, `monthlyRent`, `dailyRate`, `charterRate`); `updateListing` clears the others whenever a price is supplied. Only **jets and helicopters** expose a charter option in the UI (SALE or CHARTER, priced per hour → `charterRate` or per day → `dailyRate`). Frontend display goes through `resolveListingPrice` (`lib/utils/listingPrice.ts`) / `Listing.priceSuffix` (`adaptListing.ts`) for the "/ hr", "/ day" suffixes.
 
-**Public pages show real data only**: `/category/[type]`, `/all-listings/[type]`, `/details/[id]`, `/search` and the home carousel read approved+live listings from `GET /listings/public` (category filter only, no text search). Don't reintroduce hardcoded sample listings — `src/data/category-data.ts` is for editorial content only.
+**Public pages show real data only**: the category, collection and listing pages, `/search` and the home carousel read approved+live listings from `GET /listings/public` (filters: category, asset type, offering type, area, brand; no text search). Don't reintroduce hardcoded sample listings — `src/data/category-data.ts` is for editorial content only.
+
+### Website addresses and search engines
+
+| Address | Page |
+|---|---|
+| `/cars` | A category (`data/categories.ts`) |
+| `/cars/listings?page=2` | Everything in it, 13 a page |
+| `/cars/ferrari`, `/real-estate/palm-jumeirah` | A collection: a brand, area or type, listed in `data/categories.ts` |
+| `/cars/ferrari/ferrari-sf90-mdb-cr-00007` | A listing |
+
+- The reference at the end of a listing's address finds it, so a changed title redirects to the new address. A listing that is no longer live answers 404.
+- A list page without listings is `noindex` and not in the sitemap. It appears by itself when the first listing is live.
+- Old addresses (`/category`, `/all-listings`, `/details`, `/blog`, `/article`, `/onboarding`) redirect permanently.
+- The whole site is `noindex` on localhost and on `*.vercel.app` (`SITE_IS_PUBLIC` in `core/env.ts`). Setting `NEXT_PUBLIC_SITE_URL` to the real domain turns indexing on.
+- Phone, address, licence and social links: `core/company.ts`. Empty ones are not shown.
+- Arabic is off: only the languages in `liveLocales` (`i18n/config.ts`) can be opened; `/ar` redirects to English. Adding `"ar"` there turns it on.
 
 ### Roles & permissions
 

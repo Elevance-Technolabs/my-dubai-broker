@@ -12,13 +12,8 @@
   },
   "links": {
     "home": "Home",
-    "realEstate": "Real Estate",
-    "cars": "Cars",
-    "yachts": "Yachts",
-    "jets": "Jets",
-    "blog": "The View (Blog)",
+    "blog": "The View",
     "search": "Search",
-    "testimonials": "Testimonials",
     "about": "About Us",
     "contact": "Contact Us",
     "faq": "Help & FAQ",
@@ -26,6 +21,11 @@
     "privacy": "Privacy Policy",
     "terms": "Terms & Conditions",
     "login": "Login",
-    "register": "Register"
+    "register": "Sell With Us",
+    "allListings": "All listings",
+    "standards": "Verified Buying Standards",
+    "journeys": "Trusted Journeys",
+    "brand": "Advertising Solutions",
+    "businessTerms": "Business & Marketing Terms"
   }
 }

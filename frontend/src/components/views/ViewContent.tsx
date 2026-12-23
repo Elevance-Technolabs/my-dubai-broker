@@ -6,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import PageHero from "@/components/layout/PageHero";
 import SectionWrapper from "@/components/layout/SectionWrapper";
 import Newsletter from "@/components/newsletter/Newsletter";
-import type { Locale } from "@/i18n/config";
+import { type Locale, localePath } from "@/i18n/config";
 import type { BlogDict, HomeDict } from "@/types/dictionary";
 
 interface ViewContentProps {
@@ -84,17 +84,35 @@ export default function ViewContent({ t, locale }: ViewContentProps) {
 
 interface ArticleProps {
   article: BlogDict["articles"][number];
-  locale: string;
+  locale: Locale;
   idx: number;
+}
+
+/** The article's link, or a plain box for one that is not written yet. */
+function ArticleFrame({ article, locale, idx, className, children }: ArticleProps & React.ComponentProps<"div">) {
+  const style = { animationDelay: `${idx * 150}ms` };
+  if (!article.slug) {
+    return (
+      <div className={className} style={style}>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Link href={localePath(locale, `/the-view/${article.slug}`)} className={className} style={style}>
+      {children}
+    </Link>
+  );
 }
 
 function ArticleSmall({ article, locale, idx }: ArticleProps) {
   const isAr = locale === "ar";
   return (
-    <Link
-      href={article.id === 1 ? `/${locale}/article/dubai-property-market-report-2026` : `/${locale}/the-view`}
-      className="group cursor-pointer flex flex-col h-full animate-in fade-in slide-in-from-bottom-12 duration-1000"
-      style={{ animationDelay: `${idx * 150}ms` }}
+    <ArticleFrame
+      article={article}
+      locale={locale}
+      idx={idx}
+      className="group flex flex-col h-full animate-in fade-in slide-in-from-bottom-12 duration-1000"
     >
       <div className="aspect-3/2 overflow-hidden mb-6 w-full bg-slate-100 relative shadow-md">
         <img
@@ -110,21 +128,23 @@ function ArticleSmall({ article, locale, idx }: ArticleProps) {
       <div className={`flex flex-col items-start ${isAr ? "text-right items-end" : "text-left"}`}>
         <span className="text-slate-400 font-sans text-[11px] font-bold uppercase tracking-[0.25em] mb-4">
           {article.category}
+          {!article.slug && " • Coming soon"}
         </span>
         <h3 className="text-2xl font-canela text-slate-900 group-hover:text-gold transition-colors duration-500 leading-tight font-light tracking-tight">
           {article.title}
         </h3>
       </div>
-    </Link>
+    </ArticleFrame>
   );
 }
 
 function ArticleFeatured({ article, locale, idx }: ArticleProps) {
   return (
-    <Link
-      href={`/${locale}/the-view`}
-      className="group cursor-pointer relative flex flex-col h-full w-full overflow-hidden animate-in fade-in zoom-in-95 duration-1000 aspect-[0.7] md:aspect-[0.75] shadow-xl"
-      style={{ animationDelay: `${idx * 150}ms` }}
+    <ArticleFrame
+      article={article}
+      locale={locale}
+      idx={idx}
+      className="group relative flex flex-col h-full w-full overflow-hidden animate-in fade-in zoom-in-95 duration-1000 aspect-[0.7] md:aspect-[0.75] shadow-xl"
     >
       <div className="absolute inset-0 bg-slate-100">
         <img
@@ -140,6 +160,7 @@ function ArticleFeatured({ article, locale, idx }: ArticleProps) {
       <div className="mt-auto relative p-10 md:p-16 text-center flex flex-col items-center">
         <span className="text-white/90 font-sans text-[12px] font-bold uppercase tracking-[0.4em] mb-6 inline-block">
           {article.category}
+          {!article.slug && " • Coming soon"}
         </span>
         <h3 className="text-3xl md:text-5xl lg:text-6xl font-canela text-white group-hover:text-gold transition-colors duration-500 leading-[1.05] mb-6 font-light max-w-2xl mx-auto shadow-sm">
           {article.title}
@@ -148,6 +169,6 @@ function ArticleFeatured({ article, locale, idx }: ArticleProps) {
           {article.excerpt}
         </p>
       </div>
-    </Link>
+    </ArticleFrame>
   );
 }

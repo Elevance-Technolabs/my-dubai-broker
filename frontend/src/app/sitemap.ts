@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
-import { locales } from "@/i18n/config";
-import { languageUrls, PUBLIC_PATHS, pageUrl } from "@/lib/seo";
+import { CATEGORIES } from "@/data/categories";
+import { liveLocales } from "@/i18n/config";
+import { LISTED_PATHS, languageUrls, pageUrl } from "@/lib/seo";
 import { listingService } from "@/services/listing.service";
 import type { Listing } from "@/types/listing";
 
@@ -20,16 +21,30 @@ async function liveListings(): Promise<Listing[]> {
 }
 
 const inEveryLanguage = (path: string, lastModified?: string): MetadataRoute.Sitemap =>
-  locales.map((locale) => ({
-    url: pageUrl(locale, path),
-    lastModified,
-    alternates: { languages: languageUrls(path) },
-  }));
+  liveLocales.map((locale) => {
+    const languages = languageUrls(path);
+    return { url: pageUrl(locale, path), lastModified, ...(languages && { alternates: { languages } }) };
+  });
+
+/** The pages that show listings, each with the date its newest listing changed. Pages without any are left out. */
+const pagesWithListings = (listings: Listing[]) => {
+  const pages = new Map<string, string>();
+  for (const listing of listings) {
+    for (const path of listing.shownOn) {
+      const changed = listing.metadata.updatedAt;
+      if (changed > (pages.get(path) ?? "")) pages.set(path, changed);
+    }
+  }
+  return pages;
+};
+
+const isCategoryPage = (path: string) => CATEGORIES.some(({ slug }) => path.split("/")[1] === slug);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const listings = await liveListings();
   return [
-    ...PUBLIC_PATHS.flatMap((path) => inEveryLanguage(path)),
-    ...listings.flatMap((listing) => inEveryLanguage(`/details/${listing.id}`, listing.metadata.updatedAt)),
+    ...LISTED_PATHS.filter((path) => !isCategoryPage(path)).flatMap((path) => inEveryLanguage(path)),
+    ...[...pagesWithListings(listings)].flatMap(([path, changed]) => inEveryLanguage(path, changed)),
+    ...listings.flatMap((listing) => inEveryLanguage(listing.path, listing.metadata.updatedAt)),
   ];
 }

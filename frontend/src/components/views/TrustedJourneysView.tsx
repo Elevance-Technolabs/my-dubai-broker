@@ -2,7 +2,6 @@
 
 import { Badge, Diamond, Globe, type LucideIcon, Mail, TrendingUp } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { cn } from "@/lib/utils/cn";
 import type { TrustedJourneysDict } from "@/types/dictionary";
 import PageHero from "../layout/PageHero";
@@ -64,14 +63,12 @@ const PromiseCard = ({ title, description, icon: Icon }: { title: string; descri
     <div className="mb-6 rounded-full transition-colors flex items-center justify-center">
       <Icon className="w-8 h-8 text-gold group-hover:scale-110 transition-transform duration-500" />
     </div>
-    <h4 className="text-[13px] font-satoshi font-medium mb-3 text-slate-900">{title}</h4>
+    <h3 className="text-[13px] font-satoshi font-medium mb-3 text-slate-900">{title}</h3>
     <p className="text-[11px] text-slate-500 leading-[1.6] font-satoshi max-w-[200px]">{description}</p>
   </div>
 );
 
 export default function TrustedJourneysView({ dict }: TrustedJourneysViewProps) {
-  const { locale } = useParams();
-
   const icons = [Badge, Globe, Diamond, TrendingUp];
 
   return (
@@ -150,14 +147,14 @@ export default function TrustedJourneysView({ dict }: TrustedJourneysViewProps) 
 
           <div className="flex flex-col sm:flex-row gap-4 mb-20 items-center sm:items-start justify-center">
             <Link
-              href={`/${locale}/contact`}
+              href="/contact"
               className="w-full sm:w-auto flex items-center justify-center gap-3 px-12 py-5 border border-gold/40 text-[11px] tracking-[0.25em] font-bold text-gold uppercase hover:bg-gold hover:text-white transition-all duration-700 font-satoshi"
             >
               <Mail size={16} className="mt-[-2px]" />
               {dict.cta.listBrand}
             </Link>
             <Link
-              href={`/${locale}/category/realEstate`}
+              href="/real-estate"
               className="w-full sm:w-auto px-12 py-5 border border-slate-100 flex items-center justify-center text-[11px] tracking-[0.25em] font-bold text-slate-500 uppercase hover:bg-slate-900 hover:text-white transition-all duration-700 font-satoshi"
             >
               {dict.cta.exploreOpportunities}

@@ -32,7 +32,7 @@ interface BrandVisibilityViewProps {
 
 const StatCard = ({ value, label }: { value: string; label: string }) => (
   <div className="flex flex-col items-center text-center px-4">
-    <h3 className="text-4xl md:text-5xl font-canela text-gold mb-3 font-medium">{value}</h3>
+    <p className="text-4xl md:text-5xl font-canela text-gold mb-3 font-medium">{value}</p>
     <p className="text-[10px] md:text-[11px] tracking-[0.2em] font-medium uppercase text-slate-400">{label}</p>
   </div>
 );
@@ -73,7 +73,7 @@ const PortfolioCard = ({ id, title, description }: { id: string; title: string; 
       <div className="mb-8">
         <Icon className="w-6 h-6 text-gold" strokeWidth={1.5} />
       </div>
-      <h4 className="text-base font-bold text-slate-900 mb-5">{title}</h4>
+      <h3 className="text-base font-bold text-slate-900 mb-5">{title}</h3>
       <p className="text-[13px] text-slate-500 font-satoshi leading-relaxed">{description}</p>
     </div>
   );
@@ -120,9 +120,9 @@ export default function BrandVisibilityView({ t, locale }: BrandVisibilityViewPr
 
       {/* Categories Section */}
       <div className="page-container py-24 md:py-40 bg-white">
-        <h3 className="text-3xl md:text-4xl font-canela text-slate-900 mb-20 font-medium">
+        <h2 className="text-3xl md:text-4xl font-canela text-slate-900 mb-20 font-medium">
           {t.brandVisibility.categoriesHeader}
-        </h3>
+        </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
           {t.brandVisibility.categories.map((cat) => (
             <CategoryItem key={cat.id} id={cat.id} title={cat.title} />
@@ -134,9 +134,9 @@ export default function BrandVisibilityView({ t, locale }: BrandVisibilityViewPr
       <div className="bg-slate-50/30 py-24 md:py-40">
         <div className="page-container">
           <div className="mb-20 text-left">
-            <h3 className="text-4xl font-canela text-slate-900 mb-6 font-medium">
+            <h2 className="text-4xl font-canela text-slate-900 mb-6 font-medium">
               {t.brandVisibility.portfolioHeader}
-            </h3>
+            </h2>
             <p className="text-slate-400 font-satoshi text-xs normal-case tracking-normal">
               {t.brandVisibility.portfolioSub}
             </p>
@@ -162,9 +162,9 @@ export default function BrandVisibilityView({ t, locale }: BrandVisibilityViewPr
             />
           </div>
           <div className="bg-slate-50/30 flex flex-col justify-center p-8 md:p-16 xl:p-24 space-y-12">
-            <h3 className="text-4xl md:text-5xl font-canela text-slate-900 font-medium leading-tight">
+            <h2 className="text-4xl md:text-5xl font-canela text-slate-900 font-medium leading-tight">
               {t.brandVisibility.storytelling.title}
-            </h3>
+            </h2>
             <div className="space-y-12 text-slate-500 font-satoshi leading-relaxed text-base md:text-lg">
               <p>{t.brandVisibility.storytelling.description}</p>
               <p>{t.brandVisibility.storytelling.subDescription}</p>
@@ -183,9 +183,9 @@ export default function BrandVisibilityView({ t, locale }: BrandVisibilityViewPr
       {/* CTA Section */}
       <div className="bg-white py-32 md:py-48 border-t border-slate-50 text-center">
         <div className="container mx-auto px-6 max-w-4xl">
-          <h3 className="text-4xl md:text-6xl font-canela text-slate-900 mb-10 font-medium">
+          <h2 className="text-4xl md:text-6xl font-canela text-slate-900 mb-10 font-medium">
             {t.brandVisibility.ctaSection.title}
-          </h3>
+          </h2>
           <p className="text-slate-600 font-satoshi mb-16 text-lg md:text-xl leading-relaxed max-w-3xl mx-auto opacity-80">
             {t.brandVisibility.ctaSection.description}
           </p>
