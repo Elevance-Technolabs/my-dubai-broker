@@ -1,46 +1,59 @@
 import type { Request, Response } from "express";
+import { DealClaimStatus } from "../../../generated/prisma/enums.js";
+import { isReviewerOnly } from "../../middleware/permissions.js";
+import { parsePage } from "../../utils/pagination.js";
+import { queryOneOf, queryText, requesterOf } from "../../utils/request.js";
 import { sendSuccess } from "../../utils/response.js";
+import { CATEGORIES } from "../listings/listings.constants.js";
 import * as deals from "./deals.service.js";
 import { submitClaimSchema, updateClaimSchema } from "./deals.validation.js";
 
 // The validate middleware checks the body; parse() here also converts it (numbers, dates).
-const requester = (req: Request) => ({ userId: req.user.id, companyId: req.user.companyId, role: req.user.role });
-const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-const STATUSES = ["SUBMITTED", "MORE_INFO_REQUIRED", "APPROVED", "REJECTED"] as const;
+const STATUSES = Object.values(DealClaimStatus);
 
 export const listCompanyClaimsHandler = async (req: Request, res: Response) => {
-	sendSuccess(res, await deals.listCompanyClaims(requester(req)));
+	sendSuccess(res, await deals.listCompanyClaims(requesterOf(req)));
 };
 
 export const submitClaimHandler = async (req: Request, res: Response) => {
-	sendSuccess(res, await deals.submitClaim(requester(req), submitClaimSchema.parse(req.body)), "Deal sent for verification", 201);
+	sendSuccess(
+		res,
+		await deals.submitClaim(requesterOf(req), submitClaimSchema.parse(req.body)),
+		"Deal sent for verification",
+		201,
+	);
 };
 
 export const updateClaimHandler = async (req: Request, res: Response) => {
-	sendSuccess(res, await deals.updateClaim(req.params.id as string, requester(req), updateClaimSchema.parse(req.body)), "Deal updated and sent again");
+	sendSuccess(
+		res,
+		await deals.updateClaim(req.params.id as string, requesterOf(req), updateClaimSchema.parse(req.body)),
+		"Deal updated and sent again",
+	);
 };
 
 export const getClaimHandler = async (req: Request, res: Response) => {
-	sendSuccess(res, await deals.getClaim(req.params.id as string, requester(req)));
+	sendSuccess(res, await deals.getClaim(req.params.id as string, requesterOf(req)));
 };
 
 export const evidenceLinkHandler = async (req: Request, res: Response) => {
 	const index = Number(req.params.index);
-	sendSuccess(res, await deals.evidenceLink(req.params.id as string, Number.isInteger(index) ? index : -1, requester(req)));
+	sendSuccess(
+		res,
+		await deals.evidenceLink(req.params.id as string, Number.isInteger(index) ? index : -1, requesterOf(req)),
+	);
 };
 
 export const reviewQueueHandler = async (req: Request, res: Response) => {
-	const status = str(req.query.status);
 	sendSuccess(
 		res,
 		await deals.listClaimsForReview({
-			status: (STATUSES as readonly string[]).includes(status ?? "") ? (status as (typeof STATUSES)[number]) : undefined,
-			companyId: str(req.query.companyId),
-			category: str(req.query.category),
-			search: str(req.query.search)?.slice(0, 100),
-			page: Number(req.query.page) || 1,
-			limit: Number(req.query.limit) || 25,
-			assignedTo: req.user.role === "platform_reviewer" ? req.user.id : undefined,
+			status: queryOneOf(req, "status", STATUSES),
+			companyId: queryText(req, "companyId"),
+			category: queryOneOf(req, "category", CATEGORIES),
+			search: queryText(req, "search", 100),
+			...parsePage(req.query, 25),
+			assignedTo: isReviewerOnly(req.user.role) ? req.user.id : undefined,
 		}),
 	);
 };
@@ -48,7 +61,7 @@ export const reviewQueueHandler = async (req: Request, res: Response) => {
 export const decideClaimHandler = async (req: Request, res: Response) => {
 	sendSuccess(
 		res,
-		await deals.decideClaim(req.params.id as string, requester(req), req.body.decision, req.body.reason),
+		await deals.decideClaim(req.params.id as string, requesterOf(req), req.body.decision, req.body.reason),
 		"Decision saved",
 	);
 };

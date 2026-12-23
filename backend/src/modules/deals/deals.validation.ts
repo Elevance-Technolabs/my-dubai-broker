@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DAY_MS } from "../../utils/time.js";
 
 const evidenceItem = z.object({
 	uploadId: z.string().uuid("Upload the file again"),
@@ -14,7 +15,7 @@ const claimFields = {
 	currency: z.enum(["AED", "USD", "EUR", "GBP", "SAR", "QAR"]).default("AED"),
 	transactionDate: z.coerce
 		.date({ error: "Choose the transaction date" })
-		.refine((d) => d.getTime() <= Date.now() + 24 * 60 * 60 * 1000, "The transaction date cannot be in the future"),
+		.refine((d) => d.getTime() <= Date.now() + DAY_MS, "The transaction date cannot be in the future"),
 	notes: z.string().trim().max(2000, "Keep the notes under 2,000 characters").optional(),
 };
 
@@ -34,4 +35,7 @@ export const decideClaimSchema = z
 		decision: z.enum(["APPROVED", "REJECTED", "MORE_INFO_REQUIRED"]),
 		reason: z.string().trim().max(2000, "Keep the reason under 2,000 characters").optional(),
 	})
-	.refine((d) => d.decision === "APPROVED" || !!d.reason?.trim(), { message: "Give the company a reason", path: ["reason"] });
+	.refine((d) => d.decision === "APPROVED" || !!d.reason?.trim(), {
+		message: "Give the company a reason",
+		path: ["reason"],
+	});

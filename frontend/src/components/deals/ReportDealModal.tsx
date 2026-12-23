@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { FileText, Paperclip, X as XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ActionButton, FieldError, FieldLabel, Modal, inputClass } from "@/components/admin/AdminUI";
-import { DealService, type DealClaim, type DealType } from "@/services/deal.service";
-import { UploadService } from "@/services/upload.service";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
+import { Modal } from "@/components/admin/Popups";
 import { cn } from "@/lib/utils/cn";
+import { today } from "@/lib/utils/dates";
+import { type DealClaim, DealService, type DealType } from "@/services/deal.service";
+import { UploadService } from "@/services/upload.service";
 
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
 const MAX_FILES = 10;
 const MAX_BYTES = 5 * 1024 * 1024;
 
-const today = () => new Date().toISOString().slice(0, 10);
-const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const kb = (n: number) =>
+  n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 /**
  * Report a closed deal for one My Dubai Broker enquiry, with private evidence.
@@ -82,10 +85,21 @@ export default function ReportDealModal({
     try {
       const uploads = [];
       for (const file of files) {
-        const up = await UploadService.uploadImage(file, { documents: true, context: "deal-evidence", optimize: false });
+        const up = await UploadService.uploadImage(file, {
+          documents: true,
+          context: "deal-evidence",
+          optimize: false,
+        });
         uploads.push({ uploadId: up.uploadId, name: file.name });
       }
-      const payload = { dealType, value: amount, currency, transactionDate: date, notes: notes.trim() || undefined, evidence: uploads };
+      const payload = {
+        dealType,
+        value: amount,
+        currency,
+        transactionDate: date,
+        notes: notes.trim() || undefined,
+        evidence: uploads,
+      };
       const res = existing ? await DealService.update(existing.id, payload) : await DealService.submit(leadId, payload);
       if (!res.success || !res.data) {
         await Promise.all(uploads.map((u) => UploadService.remove(u.uploadId)));
@@ -116,8 +130,8 @@ export default function ReportDealModal({
         ) : (
           <>
             For {customerName ? <span className="text-luxury-black">{customerName}</span> : "this enquiry"}
-            {listingTitle ? <> on {listingTitle}</> : null}. My Dubai Broker checks the evidence before the deal counts as a
-            verified MDB-generated transaction. Marking the lead as Won does not verify it.
+            {listingTitle ? <> on {listingTitle}</> : null}. My Dubai Broker checks the evidence before the deal counts
+            as a verified MDB-generated transaction. Marking the lead as Won does not verify it.
           </>
         )
       }
@@ -143,7 +157,13 @@ export default function ReportDealModal({
         </div>
         <div>
           <FieldLabel required>Transaction date</FieldLabel>
-          <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className={inputClass(!!errors.date)} />
+          <input
+            type="date"
+            value={date}
+            max={today()}
+            onChange={(e) => setDate(e.target.value)}
+            className={inputClass(!!errors.date)}
+          />
           <FieldError message={errors.date} />
         </div>
         <div>
@@ -176,9 +196,9 @@ export default function ReportDealModal({
           Evidence
         </FieldLabel>
         <p className="text-xs text-gray-400 mb-3 leading-relaxed">
-          Sale: title deed or transfer confirmation. Rental: Ejari or tenancy contract. Charter: signed charter agreement. You may
-          black out personal details; the owner&apos;s Emirates ID is not needed. Files are private to your company and the
-          platform reviewers.
+          Sale: title deed or transfer confirmation. Rental: Ejari or tenancy contract. Charter: signed charter
+          agreement. You may black out personal details; the owner&apos;s Emirates ID is not needed. Files are private
+          to your company and the platform reviewers.
         </p>
         {existing && existing.evidence.length > 0 && (
           <p className="text-xs text-gray-500 mb-2">{existing.evidence.length} file(s) already sent.</p>
@@ -232,7 +252,13 @@ export default function ReportDealModal({
 
       <div className="mt-5 mb-2">
         <FieldLabel optional>Notes for the reviewer</FieldLabel>
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={2000} className={cn(inputClass(), "resize-none")} />
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={3}
+          maxLength={2000}
+          className={cn(inputClass(), "resize-none")}
+        />
       </div>
     </Modal>
   );

@@ -33,13 +33,7 @@ export async function hashPassword(password: string): Promise<string> {
 	return `${salt}:${key.toString("hex")}`;
 }
 
-export async function verifyPassword({
-	hash,
-	password,
-}: {
-	hash: string;
-	password: string;
-}): Promise<boolean> {
+export async function verifyPassword({ hash, password }: { hash: string; password: string }): Promise<boolean> {
 	const [salt, key] = hash.split(":");
 	if (!salt || !key) throw new Error("Invalid password hash");
 	const derived = await deriveKey(password, salt);

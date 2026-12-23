@@ -1,4 +1,5 @@
 import { apiRequest } from "@/core/api";
+import type { Pagination, QueryFilters } from "@/types/api/shared";
 
 export type DealType = "SALE" | "RENTAL" | "CHARTER";
 export type DealStatus = "SUBMITTED" | "MORE_INFO_REQUIRED" | "APPROVED" | "REJECTED";
@@ -25,13 +26,26 @@ export interface DealClaim {
   decisionReason: string | null;
   reviewedAt: string | null;
   evidence: { index: number; name: string; contentType: string; size: number }[];
-  lead: { id: string; customerName: string; createdAt: string; stage: string; sourceForm: string | null; isDuplicate: boolean };
+  lead: {
+    id: string;
+    customerName: string;
+    createdAt: string;
+    stage: string;
+    sourceForm: string | null;
+    isDuplicate: boolean;
+  };
   listing: { id: string; title: string; publicRef: string; category: string };
   company: { id: string; name: string };
   agent: { id: string; name: string; email: string };
   submittedBy: { id: string; name: string };
   reviewer: { id: string; name: string } | null;
 }
+
+export type DealQueue = {
+  claims: DealClaim[];
+  summary: Partial<Record<DealStatus, number>>;
+  pagination: Pagination;
+};
 
 export type DealInput = {
   dealType: DealType;
@@ -52,9 +66,9 @@ export const DealService = {
   get: async (id: string) => apiRequest<DealClaim>(`/deals/${id}`),
   evidenceLink: async (id: string, index: number) =>
     apiRequest<{ url: string; name: string; contentType: string }>(`/deals/${id}/evidence/${index}`),
-  reviewQueue: async (params: Record<string, string | number | undefined>) =>
-    apiRequest<{ claims: DealClaim[]; summary: Partial<Record<DealStatus, number>>; pagination: any }>("/deals/review", {
-      params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v != null)) as any,
+  reviewQueue: async (params: QueryFilters) =>
+    apiRequest<DealQueue>("/deals/review", {
+      params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v != null)),
     }),
   decide: async (id: string, decision: "APPROVED" | "REJECTED" | "MORE_INFO_REQUIRED", reason?: string) =>
     apiRequest<DealClaim>(`/deals/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, reason }) }),

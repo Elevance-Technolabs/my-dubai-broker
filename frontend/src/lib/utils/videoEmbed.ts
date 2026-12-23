@@ -59,9 +59,11 @@ const vimeo = (url: URL): VideoEmbed | null => {
   const parts = url.pathname.split("/").filter(Boolean);
   const index = parts.findIndex((p) => /^\d+$/.test(p));
   if (index < 0) return null;
-  const id = parts[index]!;
+  const id = parts[index];
   // Unlisted videos carry a private hash, as the next path part or ?h=.
-  const hash = url.searchParams.get("h") ?? (host === "vimeo.com" && /^[a-f0-9]{6,}$/i.test(parts[index + 1] ?? "") ? parts[index + 1] : null);
+  const hash =
+    url.searchParams.get("h") ??
+    (host === "vimeo.com" && /^[a-f0-9]{6,}$/i.test(parts[index + 1] ?? "") ? parts[index + 1] : null);
   return {
     provider: "vimeo",
     id,

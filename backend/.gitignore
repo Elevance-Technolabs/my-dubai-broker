@@ -11,3 +11,8 @@ node_modules
 
 /mdb
 /mdb.pub
+
+# Real settings never go in git (use .env.example for the names)
+/env
+.env.*
+!.env.example

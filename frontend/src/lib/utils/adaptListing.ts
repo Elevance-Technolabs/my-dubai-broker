@@ -1,13 +1,14 @@
+import { resolveListingPrice } from "@/lib/utils/listingPrice";
 import type { Listing } from "@/types/listing";
-import { resolveListingPrice } from "@/lib/utils/listingCompleteness";
+import type { ListingRecord } from "@/types/listingRecord";
 
 // The backend's mapToListing returns a nested shape (pricing, details,
 // timestamps, category/assetType). The public-site components were written
 // against a flat legacy shape (type, price, currency, brand, ...). This
 // adapter bridges the two so those components keep working.
-export const adaptListing = (raw: any): Listing => {
-  const d = raw.details ?? {};
-  const p = raw.pricing ?? {};
+export const adaptListing = (raw: ListingRecord): Listing => {
+  const d = raw.details;
+  const p = raw.pricing;
 
   const type =
     raw.category === "CARS"

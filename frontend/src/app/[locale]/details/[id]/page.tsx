@@ -1,29 +1,47 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getDictionary } from "@/i18n/getDictionary";
-import Navbar from "@/components/layout/Navbar";
+import { cache } from "react";
 import Footer from "@/components/layout/Footer";
+import Navbar from "@/components/layout/Navbar";
 import SectionWrapper from "@/components/layout/SectionWrapper";
-import Breadcrumb from "@/components/ui/Breadcrumb";
-import BackButton from "@/components/ui/BackButton";
+import Newsletter from "@/components/newsletter/Newsletter";
+import AgentSidebar from "@/components/property/AgentSidebar";
 import PropertyGallery from "@/components/property/PropertyGallery";
 import PropertyInfo from "@/components/property/PropertyInfo";
-import AgentSidebar from "@/components/property/AgentSidebar";
-import { Locale, LocaleParams } from "@/i18n/config";
 import SeeMoreProperties from "@/components/property/SeeMoreProperties";
-import Newsletter from "@/components/newsletter/Newsletter";
-import { listingService } from "@/services/listing.service";
+import JsonLd from "@/components/seo/JsonLd";
 import { TrackListingView } from "@/components/tracking/TrackListing";
+import BackButton from "@/components/ui/BackButton";
+import type { Locale, LocaleParams } from "@/i18n/config";
+import { getDictionary } from "@/i18n/getDictionary";
+import { buildMetadata } from "@/lib/seo";
+import { listingData } from "@/lib/structuredData";
+import { listingService } from "@/services/listing.service";
 
-export default async function PropertyDetailsPage({
-  params,
-}: {
-  params: Promise<LocaleParams & { id: string }>;
-}) {
+type Props = { params: Promise<LocaleParams & { id: string }> };
+
+/** Read once per request, for both the page and its search-engine tags. */
+const getListing = cache((id: string) => listingService.getPublicListingById(id));
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, id } = await params;
+  const { data: listing } = await getListing(id);
+  if (!listing) return { title: "Listing not found" };
+  return buildMetadata({
+    locale,
+    path: `/details/${id}`,
+    title: listing.title,
+    description: listing.description,
+    image: listing.media.photos[0],
+  });
+}
+
+export default async function PropertyDetailsPage({ params }: Props) {
   const { locale, id } = await params;
   const t = await getDictionary(locale, ["home"]);
 
   // SSR: the approved listing is fetched server-side for SEO and fast first paint.
-  const response = await listingService.getPublicListingById(id);
+  const response = await getListing(id);
   if (!response.success || !response.data) {
     notFound();
   }
@@ -36,12 +54,11 @@ export default async function PropertyDetailsPage({
   });
   const relatedListings = relatedResponse.success && relatedResponse.data ? relatedResponse.data.listings : [];
 
-  const galleryImages = listing.media.photos.length
-    ? listing.media.photos
-    : ["/images/placeholder.jpg"];
+  const galleryImages = listing.media.photos.length ? listing.media.photos : ["/images/placeholder.jpg"];
 
   return (
     <>
+      <JsonLd data={listingData(listing, locale)} />
       <TrackListingView listingId={listing.id} />
       <Navbar
         t={t.home}
@@ -53,7 +70,6 @@ export default async function PropertyDetailsPage({
       />
       <div className="bg-[#FFFFFF] pt-24">
         <SectionWrapper>
-          {/* <Breadcrumb className="my-6" /> */}
           <BackButton label="Back to Collection" className="my-6" />
         </SectionWrapper>
       </div>

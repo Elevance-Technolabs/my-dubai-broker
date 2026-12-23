@@ -1,26 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import { BackLink } from "@/components/admin/PageHeader";
+import { Pill, StatusPill } from "@/components/admin/Pill";
+import { Spinner } from "@/components/admin/Spinner";
+import { auditChanges, auditLabel, auditSeverity } from "@/lib/auditLabels";
+import { fmtDate, fmtGst, fmtMinutes, fmtMoney, fmtPercent, humanize } from "@/lib/utils/format";
 import { AdminService } from "@/services/admin.service";
 import { DEAL_TYPE_LABELS } from "@/services/deal.service";
-import { auditChanges, auditLabel, auditSeverity } from "@/lib/auditLabels";
-import {
-  BackLink,
-  EmptyState,
-  Pill,
-  SectionCard,
-  Spinner,
-  StatTile,
-  StatusPill,
-  fmtDate,
-  fmtGst,
-  fmtMinutes,
-  fmtMoney,
-  fmtPercent,
-  humanize,
-} from "@/components/admin/AdminUI";
+import type { UserProfile } from "@/types/api/company";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -35,16 +26,17 @@ const STAFF = new Set(["super_admin", "platform_reviewer"]);
 
 /** One person: company, role, listings, enquiry workload, response performance and account activity. */
 export default function AdminUserProfileView({ id }: { id: string }) {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<UserProfile | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     AdminService.getUserProfile(id).then((res) => {
       if (cancelled) return;
-      if (res.success) setData(res.data);
+      if (res.success && res.data) setData(res.data);
       else {
         toast.error(res.error || "Could not open this user");
-        setData(false);
+        setFailed(true);
       }
     });
     return () => {
@@ -52,8 +44,7 @@ export default function AdminUserProfileView({ id }: { id: string }) {
     };
   }, [id]);
 
-  if (data === null) return <Spinner />;
-  if (data === false) {
+  if (failed) {
     return (
       <div className="animate-fade-in-up">
         <BackLink href="/admin/users" label="Users and roles" />
@@ -61,6 +52,7 @@ export default function AdminUserProfileView({ id }: { id: string }) {
       </div>
     );
   }
+  if (!data) return <Spinner />;
 
   const u = data.user;
   const staff = STAFF.has(u.role);
@@ -103,7 +95,10 @@ export default function AdminUserProfileView({ id }: { id: string }) {
         <SectionCard title="Account">
           <Row label="Company">
             {u.company ? (
-              <Link href={`/admin/companies/${u.company.id}`} className="underline underline-offset-2 hover:text-luxury-gold">
+              <Link
+                href={`/admin/companies/${u.company.id}`}
+                className="underline underline-offset-2 hover:text-luxury-gold"
+              >
                 {u.company.name}
               </Link>
             ) : (
@@ -121,8 +116,11 @@ export default function AdminUserProfileView({ id }: { id: string }) {
         {!staff && (
           <SectionCard title="Verified MDB deals">
             {data.deals.length ? (
-              data.deals.map((d: any) => (
-                <Row key={`${d.dealType}-${d.currency}`} label={DEAL_TYPE_LABELS[d.dealType as keyof typeof DEAL_TYPE_LABELS]}>
+              data.deals.map((d) => (
+                <Row
+                  key={`${d.dealType}-${d.currency}`}
+                  label={DEAL_TYPE_LABELS[d.dealType as keyof typeof DEAL_TYPE_LABELS]}
+                >
                   {d.count} · {fmtMoney(d.value, d.currency)}
                 </Row>
               ))
@@ -137,9 +135,12 @@ export default function AdminUserProfileView({ id }: { id: string }) {
         <SectionCard title="Listings" className="mb-6">
           {data.listings.rows.length ? (
             <ul className="divide-y divide-gray-50">
-              {data.listings.rows.map((l: any) => (
+              {data.listings.rows.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/admin/listings?listing=${l.id}`} className="flex items-center gap-4 py-2 text-sm hover:text-luxury-gold">
+                  <Link
+                    href={`/admin/listings?listing=${l.id}`}
+                    className="flex items-center gap-4 py-2 text-sm hover:text-luxury-gold"
+                  >
                     <span className="flex-1 truncate">{l.title}</span>
                     <span className="text-xs text-gray-400">{l.publicRef}</span>
                     <StatusPill status={l.deletedAt ? "DELETED" : l.approvalStatus} />
@@ -164,17 +165,19 @@ export default function AdminUserProfileView({ id }: { id: string }) {
       <SectionCard title="Account activity">
         {data.activity.length ? (
           <ol className="relative border-l border-gray-100 ml-2">
-            {data.activity.map((e: any, i: number) => {
+            {data.activity.map((e, i) => {
               const changes = auditChanges(e.previousValue, e.newValue);
               return (
-                <li key={i} className="ml-5 pb-5 last:pb-0">
+                <li key={`${e.at}-${e.action}-${i}`} className="ml-5 pb-5 last:pb-0">
                   <span
                     className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${auditSeverity(e.action) === "major" ? "bg-luxury-gold" : "bg-gray-300"}`}
                     aria-hidden="true"
                   />
                   <p className="text-sm text-luxury-black">{auditLabel(e.action)}</p>
                   {changes.length > 0 && (
-                    <p className="text-xs text-gray-500 mt-0.5">{changes.map((c) => `${c.label}: ${c.from} → ${c.to}`).join(" · ")}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {changes.map((c) => `${c.label}: ${c.from} → ${c.to}`).join(" · ")}
+                    </p>
                   )}
                   {e.reason && <p className="text-xs text-gray-500 mt-0.5">“{e.reason}”</p>}
                   <p className="text-xs text-gray-400 mt-0.5">

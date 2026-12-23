@@ -1,12 +1,5 @@
 import { z } from "zod";
-import {
-  enumField,
-  numberField,
-  optionalNumberField,
-  optionalText,
-  requiredText,
-  yearField,
-} from "./common";
+import { enumField, numberField, optionalNumberField, optionalText, requiredText, yearField } from "./common";
 import { defaultLocationValues, listingBaseShape, validateListingPhotos } from "./listingBase";
 
 export const jetSchema = z

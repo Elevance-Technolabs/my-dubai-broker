@@ -1,37 +1,15 @@
 "use client";
 "use no memo";
 
+import { MapPin, Plus, X as XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
-import { MapPin, Plus, X as XIcon } from "lucide-react";
+import { SearchableSelect } from "@/components/admin/SearchableSelect";
 import Input from "@/components/ui/Input";
 import { cn } from "@/lib/utils/cn";
 import { isDirectVideoFile, toVideoEmbed } from "@/lib/utils/videoEmbed";
-import { SearchableSelect } from "@/components/admin/AdminUI";
 import { listingService } from "@/services/listing.service";
-
-export const LABEL = "text-[10px] uppercase tracking-widest text-gray-500";
-
-export function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h3 className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold border-b border-gray-50 pb-2">
-      {children}
-    </h3>
-  );
-}
-
-/** A labelled checkbox registered on the form. */
-export function CheckboxField({ id, label }: { id: string; label: string }) {
-  const { register } = useFormContext();
-  return (
-    <div className="flex items-center gap-3">
-      <input type="checkbox" id={id} {...register(id)} className="h-4 w-4 accent-luxury-gold" />
-      <label htmlFor={id} className={LABEL}>
-        {label}
-      </label>
-    </div>
-  );
-}
+import { CheckboxField, LABEL, SectionTitle } from "./ListingFields";
 
 const COORDS = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
 
@@ -43,7 +21,13 @@ export function LocationFields({ baseLabel, basePlaceholder }: { baseLabel?: str
   const { register, setValue, watch } = useFormContext();
   const lat = watch("latitude");
   const lng = watch("longitude");
-  const hasPin = lat !== undefined && lat !== "" && lng !== undefined && lng !== "" && !Number.isNaN(Number(lat)) && !Number.isNaN(Number(lng));
+  const hasPin =
+    lat !== undefined &&
+    lat !== "" &&
+    lng !== undefined &&
+    lng !== "" &&
+    !Number.isNaN(Number(lat)) &&
+    !Number.isNaN(Number(lng));
 
   // Pasting "25.1189, 55.1336" (as Google Maps copies it) fills both boxes.
   const onPasteCoords = (e: React.ClipboardEvent<HTMLInputElement>) => {
@@ -58,9 +42,21 @@ export function LocationFields({ baseLabel, basePlaceholder }: { baseLabel?: str
     <div className="space-y-8">
       <SectionTitle>Location</SectionTitle>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Input labelClassName={LABEL} id="country" label="Country" placeholder="United Arab Emirates" register={register} />
+        <Input
+          labelClassName={LABEL}
+          id="country"
+          label="Country"
+          placeholder="United Arab Emirates"
+          register={register}
+        />
         <Input labelClassName={LABEL} id="city" label="City / Emirate" placeholder="Dubai" register={register} />
-        <Input labelClassName={LABEL} id="area" label="Area / Community" placeholder="e.g. Palm Jumeirah" register={register} />
+        <Input
+          labelClassName={LABEL}
+          id="area"
+          label="Area / Community"
+          placeholder="e.g. Palm Jumeirah"
+          register={register}
+        />
       </div>
       <Input
         labelClassName={LABEL}
@@ -70,7 +66,13 @@ export function LocationFields({ baseLabel, basePlaceholder }: { baseLabel?: str
         register={register}
       />
       {baseLabel && (
-        <Input labelClassName={LABEL} id="operatingBase" label={baseLabel} placeholder={basePlaceholder} register={register} />
+        <Input
+          labelClassName={LABEL}
+          id="operatingBase"
+          label={baseLabel}
+          placeholder={basePlaceholder}
+          register={register}
+        />
       )}
       <div className="space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -96,8 +98,8 @@ export function LocationFields({ baseLabel, basePlaceholder }: { baseLabel?: str
           />
         </div>
         <p className="text-[11px] text-gray-400 leading-relaxed">
-          In Google Maps, right-click the spot and click the numbers to copy them, then paste here; both boxes fill
-          in. Leave empty for no map.
+          In Google Maps, right-click the spot and click the numbers to copy them, then paste here; both boxes fill in.
+          Leave empty for no map.
           {hasPin && (
             <>
               {" "}
@@ -112,7 +114,10 @@ export function LocationFields({ baseLabel, basePlaceholder }: { baseLabel?: str
             </>
           )}
         </p>
-        <CheckboxField id="hideExactLocation" label="Hide exact location (show the area only, not the address or exact pin)" />
+        <CheckboxField
+          id="hideExactLocation"
+          label="Hide exact location (show the area only, not the address or exact pin)"
+        />
       </div>
     </div>
   );
@@ -129,17 +134,14 @@ function VideoPreview({ link }: { link?: string }) {
     );
   }
   const embed = toVideoEmbed(value);
-  const file = !embed && isDirectVideoFile(value);
-  if (!embed && !file) return null; // the field shows why
+  if (!embed && !isDirectVideoFile(value)) return null; // the field shows why
   return (
     <div className="space-y-2">
       <div className="aspect-video w-full max-w-md overflow-hidden bg-black">
-        {file ? (
-          <video src={value} controls preload="metadata" className="h-full w-full" />
-        ) : (
+        {embed ? (
           <iframe
-            key={embed!.embedUrl}
-            src={embed!.embedUrl}
+            key={embed.embedUrl}
+            src={embed.embedUrl}
             title="Video preview"
             allow="encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
@@ -147,6 +149,9 @@ function VideoPreview({ link }: { link?: string }) {
             loading="lazy"
             className="h-full w-full"
           />
+        ) : (
+          // biome-ignore lint/a11y/useMediaCaption: sellers' own videos come without captions
+          <video src={value} controls preload="metadata" className="h-full w-full" />
         )}
       </div>
       <p className="text-[11px] text-gray-400 leading-relaxed">
@@ -175,7 +180,13 @@ export function ListingExtrasFields() {
           placeholder="YouTube, Vimeo or Google Drive link"
           register={register}
         />
-        <Input labelClassName={LABEL} id="vrTourUrl" label="Virtual tour link" placeholder="https://..." register={register} />
+        <Input
+          labelClassName={LABEL}
+          id="vrTourUrl"
+          label="Virtual tour link"
+          placeholder="https://..."
+          register={register}
+        />
       </div>
       <VideoPreview link={videoUrl} />
       <Input
@@ -242,7 +253,7 @@ export function DeveloperField({
       <SearchableSelect
         id={`${name}-select`}
         ariaLabel={label}
-        value={other ? OTHER : listed ?? ""}
+        value={other ? OTHER : (listed ?? "")}
         onChange={(v) => {
           if (v === OTHER) {
             setOther(true);
@@ -262,6 +273,7 @@ export function DeveloperField({
       {other && (
         <input
           type="text"
+          // biome-ignore lint/a11y/noAutofocus: shown when the seller picks "Other", to be typed in
           autoFocus={!value}
           value={value}
           maxLength={120}

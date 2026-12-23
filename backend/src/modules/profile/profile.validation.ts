@@ -9,7 +9,7 @@ export const updateProfileSchema = z.object({
 	whatsapp: z.string().optional(),
 	email: z.string().email("Enter a valid email address").optional(),
 	languages: z.array(z.string()).optional(),
-	specialities: z.array(z.enum(Object.values(CompanyCategory) as [string, ...string[]])).optional(),
+	specialities: z.array(z.enum(CompanyCategory)).optional(),
 	showPhone: z.boolean().optional(),
 	showWhatsapp: z.boolean().optional(),
 	showEmail: z.boolean().optional(),

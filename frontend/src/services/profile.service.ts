@@ -1,4 +1,4 @@
-import { apiRequest, ApiResponse } from "@/core/api";
+import { type ApiResponse, apiRequest } from "@/core/api";
 
 export interface AgentProfile {
   id: string;

@@ -1,7 +1,7 @@
 "use client";
-import { cn } from "@/lib/utils/cn";
 import type React from "react";
-import { useFormContext } from "react-hook-form";
+import { cn } from "@/lib/utils/cn";
+import { FIELD_LABEL_CLASS, type RegisterField, useFieldError } from "./formField";
 
 type TextareaProps = {
   id: string;
@@ -9,7 +9,7 @@ type TextareaProps = {
   placeholder?: string;
   value?: string;
   onChange?: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
-  register?: any;
+  register?: RegisterField;
   className?: string;
   wrapperClassName?: string;
   disabled?: boolean;
@@ -33,17 +33,12 @@ const Textarea: React.FC<TextareaProps> = ({
   labelClassName,
   ...props
 }) => {
-  const context = useFormContext();
-  const errorObj = id
-    .split(".")
-    .reduce<any>((obj, key) => obj?.[key], context?.formState?.errors);
-  const fieldError = errorObj?.message as string | undefined;
+  const fieldError = useFieldError(id);
 
   const baseTextareaClasses =
     "w-full border border-gray-200 px-4 py-3 text-sm font-sans focus:outline-none focus:border-gold transition-colors placeholder:text-gray-300 resize-none";
 
-  const disabledTextareaClasses =
-    "bg-gray-100 text-gray-400 cursor-not-allowed";
+  const disabledTextareaClasses = "bg-gray-100 text-gray-400 cursor-not-allowed";
 
   const mergedClasses = cn(
     baseTextareaClasses,
@@ -52,10 +47,7 @@ const Textarea: React.FC<TextareaProps> = ({
     className,
   );
 
-  const labelClasses = cn(
-    "text-sm font-sans text-slate-900 mb-2 ml-1 transition-colors group-focus-within:text-luxury-gold",
-    labelClassName,
-  );
+  const labelClasses = cn(FIELD_LABEL_CLASS, labelClassName);
 
   return (
     <div className={cn("flex flex-col group", wrapperClassName)}>
@@ -72,11 +64,11 @@ const Textarea: React.FC<TextareaProps> = ({
           className={mergedClasses}
           rows={rows}
           {...(register
-            ? register(id)
+            ? register(id as never)
             : {
-              value,
-              onChange,
-            })}
+                value,
+                onChange,
+              })}
           disabled={disabled}
           {...props}
         />

@@ -1,38 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import {
+  BadgeCheck,
+  BarChart3,
+  Bell,
+  Building2,
+  ClipboardCheck,
+  Contact,
+  HandCoins,
+  History,
   LayoutDashboard,
   List,
-  Building2,
-  Menu,
-  X,
   LogOut,
-  BadgeCheck,
-  Users as UsersIcon,
-  Contact,
-  UserCircle,
-  History,
-  UserCog,
-  ClipboardCheck,
-  BarChart3,
+  type LucideIcon,
+  Menu,
   Settings2,
-  Bell,
-  HandCoins,
+  UserCircle,
+  UserCog,
+  Users as UsersIcon,
+  X,
 } from "lucide-react";
-import { NotificationService, type SidebarBadges } from "@/services/notification.service";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useCurrentUser } from "@/lib/useCurrentUser";
 import { cn } from "@/lib/utils/cn";
-import { useSession } from "@/lib/auth-client";
 import { FrontendAuthService } from "@/services/auth.service";
+import { NotificationService, type SidebarBadges } from "@/services/notification.service";
 import {
-  UserRole,
   COMPANY_MANAGEMENT_ROLES,
   COMPANY_ROLES,
   LEAD_ROLES,
   LISTING_CREATE_ROLES,
   PLATFORM_STAFF_ROLES,
+  UserRole,
 } from "@/types/enums";
 
 const SidebarItem = ({
@@ -43,7 +44,7 @@ const SidebarItem = ({
   onClick,
   badge,
 }: {
-  icon: any;
+  icon: LucideIcon;
   label: string;
   href: string;
   isActive: boolean;
@@ -63,14 +64,13 @@ const SidebarItem = ({
     <Icon
       className={cn(
         "w-4 h-4 transition-colors duration-300",
-        isActive
-          ? "text-luxury-gold"
-          : "group-hover:text-luxury-black text-gray-300",
+        isActive ? "text-luxury-gold" : "group-hover:text-luxury-black text-gray-300",
       )}
     />
     <span>{label}</span>
     {!!badge && (
       <span
+        role="img"
         className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-luxury-gold text-white text-[10px] font-bold flex items-center justify-center"
         aria-label={`${badge} waiting`}
       >
@@ -88,10 +88,9 @@ export default function Sidebar() {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { data: session } = useSession();
+  const { user, role: userRole } = useCurrentUser();
 
   // Helper for cleaner role checking
-  const userRole = (session?.user as any)?.role as UserRole | undefined;
   const isCompanyRole = !!userRole && COMPANY_ROLES.includes(userRole);
   const canManageCompany = !!userRole && COMPANY_MANAGEMENT_ROLES.includes(userRole);
   const canSeeLeads = !!userRole && LEAD_ROLES.includes(userRole);
@@ -109,7 +108,7 @@ export default function Sidebar() {
   const closeSidebar = () => setIsOpen(false);
 
   const [badges, setBadges] = useState<SidebarBadges>(badgesCache);
-  const sessionUserId = session?.user?.id;
+  const sessionUserId = user?.id;
   useEffect(() => {
     if (!sessionUserId) return;
     let cancelled = false;
@@ -147,10 +146,9 @@ export default function Sidebar() {
     <>
       {/* --- MOBILE HEADER --- */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-gray-100 flex items-center justify-between px-6 z-[60]">
-        <h1 className="font-serif text-sm tracking-tighter text-luxury-black">
-          MY DUBAI BROKER
-        </h1>
+        <h1 className="font-serif text-sm tracking-tighter text-luxury-black">MY DUBAI BROKER</h1>
         <button
+          type="button"
           onClick={() => setIsOpen(!isOpen)}
           className="p-2 text-luxury-black"
           aria-label="Toggle Menu"
@@ -161,7 +159,9 @@ export default function Sidebar() {
 
       {/* --- MOBILE OVERLAY (Backdrop) --- */}
       {isOpen && (
-        <div
+        <button
+          type="button"
+          aria-label="Close menu"
           className="fixed inset-0 bg-black/20 backdrop-blur-sm z-[51] lg:hidden transition-opacity"
           onClick={closeSidebar}
         />
@@ -176,13 +176,9 @@ export default function Sidebar() {
       >
         {/* Brand */}
         <div className="p-8 pb-12 text-center">
-          <h1 className="font-serif text-xl text-luxury-black hidden lg:block">
-            MY DUBAI BROKER
-          </h1>
+          <h1 className="font-serif text-xl text-luxury-black hidden lg:block">MY DUBAI BROKER</h1>
           <div className="h-px w-6 bg-luxury-gold mb-4 mx-auto mt-6 hidden lg:block" />
-          <p className="text-[9px] uppercase tracking-widest text-gray-400 mt-16 lg:mt-0">
-            Overview
-          </p>
+          <p className="text-[9px] uppercase tracking-widest text-gray-400 mt-16 lg:mt-0">Overview</p>
         </div>
 
         {/* Navigation */}
@@ -358,19 +354,16 @@ export default function Sidebar() {
         <div className="p-6 border-t border-gray-100 bg-white">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-8 h-8 bg-luxury-black text-white flex items-center justify-center font-sans font-medium text-xs">
-              {session?.user?.name?.charAt(0).toUpperCase() || "U"}
+              {user?.name?.charAt(0).toUpperCase() || "U"}
             </div>
             <div className="flex flex-col overflow-hidden">
-              <span className="text-xs font-sans font-medium text-luxury-black truncate">
-                {session?.user?.name || "User"}
-              </span>
-              <span className="text-[9px] text-gray-400 uppercase tracking-tight">
-                {userRole?.replace("_", " ")}
-              </span>
+              <span className="text-xs font-sans font-medium text-luxury-black truncate">{user?.name || "User"}</span>
+              <span className="text-[9px] text-gray-400 uppercase tracking-tight">{userRole?.replace("_", " ")}</span>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={handleSignOut}
             className="w-full py-3 flex items-center justify-center gap-2 border border-gray-200 text-[10px] uppercase tracking-widest font-medium text-gray-400 hover:text-red-600 hover:border-red-100 transition-all active:scale-95"
           >

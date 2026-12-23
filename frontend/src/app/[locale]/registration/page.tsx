@@ -1,43 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { ArrowLeft, ExternalLink, Upload } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
+import { Pill } from "@/components/admin/Pill";
+import { Spinner } from "@/components/admin/Spinner";
 import AuthGuard from "@/components/auth/AuthGuard";
 import { invalidateCompanyStatus } from "@/components/layout/AdminPanelLayout";
-import {
-  ActionButton,
-  CATEGORY_OPTIONS,
-  DOCUMENT_LABELS,
-  Pill,
-  FieldError,
-  FieldLabel,
-  Spinner,
-  fmtDate,
-  inputClass,
-} from "@/components/admin/AdminUI";
+import { CATEGORY_OPTIONS, DOCUMENT_LABELS } from "@/data/filterOptions";
+import { requiredApiDocuments } from "@/lib/schemas/onboardingSchema";
+import { useCurrentUser } from "@/lib/useCurrentUser";
+import { cn } from "@/lib/utils/cn";
+import { toInputDate } from "@/lib/utils/dates";
+import { fmtDate } from "@/lib/utils/format";
 import { CompanyService } from "@/services/company.service";
 import { UploadService } from "@/services/upload.service";
-import { useSession } from "@/lib/auth-client";
-import { cn } from "@/lib/utils/cn";
-import { COMPANY_ROLES } from "@/types/enums";
+import type { CompanyRecord } from "@/types/api/company";
+import { COMPANY_ROLES, UserRole } from "@/types/enums";
 
-/** Documents each category needs (backend upload field names). */
-const CATEGORY_DOCUMENTS: Record<string, string[]> = {
-  REAL_ESTATE: ["tradeLicense", "reraLicense"],
-  CARS: ["carTradeLicense", "carDealerLicense", "showroomRegistration"],
-  YACHTS: ["marineTradeLicense", "boatDealerCertificate"],
-  PRIVATE_AVIATION: ["aviationDealerLicense", "aocOperatorDocument"],
-  COLLECTIBLES: ["collectiblesTradeLicense", "consignmentAuthority"],
-};
-const OWNER_DOCUMENTS = ["emiratesId", "passport"];
-const LANGUAGES = ["English", "Arabic", "Hindi", "Urdu", "Russian", "French", "German", "Chinese", "Italian", "Spanish"];
+const LANGUAGES = [
+  "English",
+  "Arabic",
+  "Hindi",
+  "Urdu",
+  "Russian",
+  "French",
+  "German",
+  "Chinese",
+  "Italian",
+  "Spanish",
+];
 
 const toSnake = (f: string) => f.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
-const toInputDate = (v?: string | null) => (v ? new Date(v).toISOString().slice(0, 10) : "");
-
 type DocDetails = { documentNumber: string; issuingAuthority: string; issueDate: string; expiryDate: string };
 
 export default function RegistrationPage() {
@@ -54,9 +52,8 @@ export default function RegistrationPage() {
  */
 function EditRegistration() {
   const router = useRouter();
-  const { data: session } = useSession();
-  const isOwner = (session?.user as any)?.role === "company_owner";
-  const [company, setCompany] = useState<any>(null);
+  const isOwner = useCurrentUser().role === UserRole.COMPANY_OWNER;
+  const [company, setCompany] = useState<CompanyRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
     name: "",
@@ -74,7 +71,7 @@ function EditRegistration() {
 
   useEffect(() => {
     CompanyService.getMyCompany().then((res) => {
-      const c = res.success ? res.data : null;
+      const c = (res.success && res.data) || null;
       setCompany(c);
       if (c) {
         setForm({
@@ -110,7 +107,11 @@ function EditRegistration() {
       <Notice
         title="Nothing to update"
         text="The registration can only be changed when the platform has asked for changes."
-        action={<Link href="/dashboard" className="text-luxury-gold text-sm">Go to your dashboard</Link>}
+        action={
+          <Link href="/dashboard" className="text-luxury-gold text-sm">
+            Go to your dashboard
+          </Link>
+        }
       />
     );
   }
@@ -118,21 +119,27 @@ function EditRegistration() {
     return <Notice title="Owner only" text="Only the company owner can update and resubmit the registration." />;
   }
 
-  const docsByType = new Map<string, any>((company.documents ?? []).map((d: any) => [d.documentType, d]));
+  const docsByType = new Map(company.documents.map((d) => [d.documentType, d]));
   // The category is fixed at sign-up, so are the documents it needs.
-  const neededFields = [...(CATEGORY_DOCUMENTS[company.category] ?? []), ...OWNER_DOCUMENTS];
+  const neededFields = requiredApiDocuments(company.category);
   const categoryLabel = CATEGORY_OPTIONS.find((o) => o.value === company.category)?.label ?? company.category;
 
-  const set = (key: keyof typeof form, value: any) => {
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: "" }));
   };
   const toggleLanguage = (value: string) =>
-    set("languages", form.languages.includes(value) ? form.languages.filter((v) => v !== value) : [...form.languages, value]);
+    set(
+      "languages",
+      form.languages.includes(value) ? form.languages.filter((v) => v !== value) : [...form.languages, value],
+    );
   const setDetail = (type: string, key: keyof DocDetails, value: string) => {
     setDetails((d) => ({
       ...d,
-      [type]: { ...(d[type] ?? { documentNumber: "", issuingAuthority: "", issueDate: "", expiryDate: "" }), [key]: value },
+      [type]: {
+        ...(d[type] ?? { documentNumber: "", issuingAuthority: "", issueDate: "", expiryDate: "" }),
+        [key]: value,
+      },
     }));
     setErrors((e) => ({ ...e, [`doc_${type}`]: "" }));
   };
@@ -151,7 +158,8 @@ function EditRegistration() {
       const type = toSnake(field);
       if (!docsByType.has(type) && !files[field]) e[`doc_${type}`] = `${DOCUMENT_LABELS[type] ?? type} is required.`;
       const d = details[type];
-      if (d?.issueDate && d?.expiryDate && d.expiryDate <= d.issueDate) e[`doc_${type}`] = "Expiry date must be after the issue date.";
+      if (d?.issueDate && d?.expiryDate && d.expiryDate <= d.issueDate)
+        e[`doc_${type}`] = "Expiry date must be after the issue date.";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -164,7 +172,9 @@ function EditRegistration() {
     }
     setSaving(true);
     try {
-      const payload: Record<string, any> = {
+      const documentDetails: Record<string, Partial<DocDetails>> = {};
+      const uploads: Record<string, string> = {};
+      const profile = {
         name: form.name.trim(),
         description: form.description.trim(),
         address: form.address.trim(),
@@ -172,18 +182,17 @@ function EditRegistration() {
         contactPhone: form.contactPhone.trim(),
         websiteUrl: form.websiteUrl.trim(),
         languages: form.languages,
-        documentDetails: {} as Record<string, any>,
       };
       for (const field of neededFields) {
         const type = toSnake(field);
         const file = files[field];
         if (file) {
           const up = await UploadService.uploadImage(file, { documents: true, context: "company-document" });
-          payload[`${field}UploadId`] = up.uploadId;
+          uploads[`${field}UploadId`] = up.uploadId;
         }
         const d = details[type];
         if (d && (file || docsByType.has(type))) {
-          payload.documentDetails[field] = {
+          documentDetails[field] = {
             documentNumber: d.documentNumber.trim() || undefined,
             issuingAuthority: d.issuingAuthority.trim() || undefined,
             issueDate: d.issueDate || undefined,
@@ -191,9 +200,9 @@ function EditRegistration() {
           };
         }
       }
-      const res = await CompanyService.resubmitRegistration(payload);
+      const res = await CompanyService.resubmitRegistration({ ...profile, ...uploads, documentDetails });
       if (!res.success) {
-        if (res.fieldErrors) setErrors(res.fieldErrors as Record<string, string>);
+        if (res.fieldErrors) setErrors(res.fieldErrors);
         toast.error(res.error || "Could not resubmit the registration");
         return;
       }
@@ -207,12 +216,18 @@ function EditRegistration() {
     }
   };
 
-  const text = (key: keyof typeof form, label: string, opts: { type?: string; placeholder?: string } = {}) => (
+  const text = (
+    key: Exclude<keyof typeof form, "languages">,
+    label: string,
+    opts: { type?: string; placeholder?: string } = {},
+  ) => (
     <div>
-      <FieldLabel required={key !== "websiteUrl"} optional={key === "websiteUrl"}>{label}</FieldLabel>
+      <FieldLabel required={key !== "websiteUrl"} optional={key === "websiteUrl"}>
+        {label}
+      </FieldLabel>
       <input
         type={opts.type ?? "text"}
-        value={form[key] as string}
+        value={form[key]}
         placeholder={opts.placeholder}
         onChange={(e) => set(key, e.target.value)}
         className={inputClass(!!errors[key])}
@@ -224,7 +239,10 @@ function EditRegistration() {
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-4xl mx-auto px-6 py-12 animate-fade-in-up">
-        <Link href="/dashboard" className="inline-flex items-center gap-2 text-[10px] uppercase tracking-widest text-gray-400 hover:text-luxury-black mb-8">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-2 text-[10px] uppercase tracking-widest text-gray-400 hover:text-luxury-black mb-8"
+        >
           <ArrowLeft size={14} /> Back
         </Link>
         <h1 className="text-4xl font-serif text-luxury-black mb-2">Update your registration</h1>
@@ -289,7 +307,10 @@ function EditRegistration() {
               const d = details[type] ?? { documentNumber: "", issuingAuthority: "", issueDate: "", expiryDate: "" };
               const file = files[field];
               return (
-                <div key={field} className={cn("border p-6", errors[`doc_${type}`] ? "border-red-300" : "border-gray-100")}>
+                <div
+                  key={field}
+                  className={cn("border p-6", errors[`doc_${type}`] ? "border-red-300" : "border-gray-100")}
+                >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5">
                     <div>
                       <p className="font-serif text-xl text-luxury-black">
@@ -297,7 +318,11 @@ function EditRegistration() {
                         <span className="text-red-500 text-sm"> *</span>
                       </p>
                       <p className="text-xs text-gray-400 mt-1">
-                        {file ? `New file: ${file.name}` : doc ? `Uploaded ${fmtDate(doc.createdAt)}` : "Not uploaded yet"}
+                        {file
+                          ? `New file: ${file.name}`
+                          : doc
+                            ? `Uploaded ${fmtDate(doc.createdAt)}`
+                            : "Not uploaded yet"}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -343,19 +368,37 @@ function EditRegistration() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
                       <div>
                         <FieldLabel optional>Document number</FieldLabel>
-                        <input className={inputClass()} value={d.documentNumber} onChange={(e) => setDetail(type, "documentNumber", e.target.value)} />
+                        <input
+                          className={inputClass()}
+                          value={d.documentNumber}
+                          onChange={(e) => setDetail(type, "documentNumber", e.target.value)}
+                        />
                       </div>
                       <div>
                         <FieldLabel optional>Issuing authority</FieldLabel>
-                        <input className={inputClass()} value={d.issuingAuthority} onChange={(e) => setDetail(type, "issuingAuthority", e.target.value)} />
+                        <input
+                          className={inputClass()}
+                          value={d.issuingAuthority}
+                          onChange={(e) => setDetail(type, "issuingAuthority", e.target.value)}
+                        />
                       </div>
                       <div>
                         <FieldLabel optional>Issue date</FieldLabel>
-                        <input type="date" className={inputClass()} value={d.issueDate} onChange={(e) => setDetail(type, "issueDate", e.target.value)} />
+                        <input
+                          type="date"
+                          className={inputClass()}
+                          value={d.issueDate}
+                          onChange={(e) => setDetail(type, "issueDate", e.target.value)}
+                        />
                       </div>
                       <div>
                         <FieldLabel optional>Expiry date</FieldLabel>
-                        <input type="date" className={inputClass()} value={d.expiryDate} onChange={(e) => setDetail(type, "expiryDate", e.target.value)} />
+                        <input
+                          type="date"
+                          className={inputClass()}
+                          value={d.expiryDate}
+                          onChange={(e) => setDetail(type, "expiryDate", e.target.value)}
+                        />
                       </div>
                     </div>
                   )}
@@ -382,7 +425,9 @@ function EditRegistration() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-10">
-      <h2 className="text-[10px] uppercase tracking-widest font-medium text-gray-500 mb-5 pb-3 border-b border-gray-100">{title}</h2>
+      <h2 className="text-[10px] uppercase tracking-widest font-medium text-gray-500 mb-5 pb-3 border-b border-gray-100">
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -409,7 +454,9 @@ function Chips({
             aria-pressed={on}
             className={cn(
               "h-9 px-4 border text-[10px] font-medium uppercase tracking-[0.15em] transition-colors cursor-pointer",
-              on ? "border-luxury-gold bg-luxury-gold text-white" : "border-gray-200 text-gray-500 hover:border-luxury-gold hover:text-luxury-black",
+              on
+                ? "border-luxury-gold bg-luxury-gold text-white"
+                : "border-gray-200 text-gray-500 hover:border-luxury-gold hover:text-luxury-black",
             )}
           >
             {o.label}

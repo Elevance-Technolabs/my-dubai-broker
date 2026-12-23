@@ -1,8 +1,9 @@
-"use client";
-
-import React from "react";
+import type React from "react";
 import AdminPanelLayout from "@/components/layout/AdminPanelLayout";
+import { privateMetadata } from "@/lib/seo";
 import { COMPANY_ROLES, PLATFORM_STAFF_ROLES } from "@/types/enums";
+
+export const metadata = privateMetadata("Partner Panel");
 
 /**
  * One panel (sidebar + company status) for every signed-in page, admin and

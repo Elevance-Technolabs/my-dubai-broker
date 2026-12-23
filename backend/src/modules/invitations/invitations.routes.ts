@@ -4,14 +4,15 @@ import { requireCapability } from "../../middleware/permissions.js";
 import { rateLimit } from "../../middleware/rateLimit.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
+import { HOUR_MS } from "../../utils/time.js";
 import {
+	acceptInvitationHandler,
 	createInvitationHandler,
+	getInvitationByTokenHandler,
 	listInvitationsHandler,
 	revokeInvitationHandler,
-	getInvitationByTokenHandler,
-	acceptInvitationHandler,
 } from "./invitations.controller.js";
-import { createInvitationSchema, acceptInvitationSchema } from "./invitations.validation.js";
+import { acceptInvitationSchema, createInvitationSchema } from "./invitations.validation.js";
 
 const router: Router = Router();
 
@@ -20,7 +21,7 @@ const router: Router = Router();
 router.get("/token/:token", asyncHandler(getInvitationByTokenHandler));
 router.post(
 	"/token/:token/accept",
-	rateLimit(10, 60 * 60 * 1000),
+	rateLimit(10, HOUR_MS),
 	validate({ body: acceptInvitationSchema }),
 	asyncHandler(acceptInvitationHandler),
 );
@@ -37,11 +38,6 @@ router.post(
 
 router.get("/", requireAuth, requireCapability("team.invite_users"), asyncHandler(listInvitationsHandler));
 
-router.post(
-	"/:id/revoke",
-	requireAuth,
-	requireCapability("team.invite_users"),
-	asyncHandler(revokeInvitationHandler),
-);
+router.post("/:id/revoke", requireAuth, requireCapability("team.invite_users"), asyncHandler(revokeInvitationHandler));
 
 export default router;

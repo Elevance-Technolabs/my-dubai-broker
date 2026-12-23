@@ -1,13 +1,13 @@
-import React from "react";
-import Navbar from "@/components/layout/Navbar";
+import type { Metadata } from "next";
 import Footer from "@/components/layout/Footer";
-import { Locale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/getDictionary";
+import Navbar from "@/components/layout/Navbar";
 import ListingView from "@/components/listing-view/ListingView";
-import Newsletter from "@/components/newsletter/Newsletter";
-import SectionWrapper from "@/components/layout/SectionWrapper";
+import type { Locale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/getDictionary";
+import { categoryForPath } from "@/lib/categoryPages";
+import { buildMetadata, PUBLIC_PATHS, pageText } from "@/lib/seo";
 import { listingService } from "@/services/listing.service";
-import { Listing } from "@/types/listing";
+import type { Listing } from "@/types/listing";
 
 type Props = {
   params: Promise<{
@@ -16,21 +16,12 @@ type Props = {
   }>;
 };
 
-const getCategoryType = (type: string) => {
-  switch (type) {
-    case "cars":
-    case "automotive":
-      return "CARS";
-    case "yachts":
-      return "YACHTS";
-    case "jets":
-    case "helicopters":
-      return "PRIVATE_AVIATION";
-    case "real-estate":
-    default:
-      return "REAL_ESTATE";
-  }
-};
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, type } = await params;
+  // Other spellings of a category (e.g. automotive) show the real estate or default texts.
+  const path = PUBLIC_PATHS.find((page) => page === `/all-listings/${type}`) ?? "/all-listings/realEstate";
+  return buildMetadata({ locale: locale as Locale, path, ...pageText(locale as Locale, path) });
+}
 
 export default async function ListingDetailsPage({ params }: Props) {
   const { locale, type } = await params;
@@ -54,11 +45,10 @@ export default async function ListingDetailsPage({ params }: Props) {
 
   // SSR: approved listings are fetched server-side for SEO and fast first paint.
   const response = await listingService.getPublicListings({
-    categoryType: getCategoryType(type),
+    categoryType: categoryForPath(type),
     limit: 13,
   });
-  const listings: Listing[] =
-    response.success && response.data ? response.data.listings : [];
+  const listings: Listing[] = response.success && response.data ? response.data.listings : [];
   const loadError = !response.success ? response.error : null;
 
   return (
@@ -73,15 +63,14 @@ export default async function ListingDetailsPage({ params }: Props) {
       />
 
       {loadError && (
-        <div className="max-w-7xl mx-auto px-6 pt-32">
+        <div className="page-container pt-32">
           <p className="text-sm text-red-500 font-light bg-red-50 border border-red-100 px-4 py-3">
-            We couldn&apos;t load these listings right now. Please refresh the
-            page.
+            We couldn&apos;t load these listings right now. Please refresh the page.
           </p>
         </div>
       )}
 
-      <ListingView category={type} title={getTitle(type)} listings={listings} />
+      <ListingView title={getTitle(type)} listings={listings} />
 
       <Footer t={t.home} />
     </main>

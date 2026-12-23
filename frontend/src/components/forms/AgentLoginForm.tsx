@@ -1,22 +1,18 @@
 "use client";
 "use no memo";
 
-import React from "react";
-import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  loginSchema,
-  LoginFormData,
-  defaultLoginValues,
-} from "@/lib/schemas/loginSchema";
 import Link from "next/link";
-import Input from "@/components/ui/Input";
-import Button from "@/components/ui/Button";
+import React from "react";
+import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import EmailCodeVerification from "@/components/auth/EmailCodeVerification";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import type { Locale } from "@/i18n/config";
+import { defaultLoginValues, type LoginFormData, loginSchema } from "@/lib/schemas/loginSchema";
 import { summarizeFieldErrors } from "@/lib/utils/formErrors";
 import { FrontendAuthService } from "@/services/auth.service";
-import EmailCodeVerification from "@/components/auth/EmailCodeVerification";
-import type { Locale } from "@/i18n/config";
 
 interface AgentLoginFormProps {
   onSuccess?: (data: LoginFormData) => void;
@@ -73,9 +69,7 @@ export default function AgentLoginForm({ onSuccess, locale }: AgentLoginFormProp
         toast.info(response.error);
         setUnverified(data);
       } else {
-        toast.error(
-          response.error || "Failed to sign in. Please check your credentials.",
-        );
+        toast.error(response.error || "Failed to sign in. Please check your credentials.");
       }
     } catch {
       toast.error("Could not reach the server. Please try again in a moment.");
@@ -129,10 +123,7 @@ export default function AgentLoginForm({ onSuccess, locale }: AgentLoginFormProp
               onChange={(e) => setRememberMe(e.target.checked)}
               className="h-4 w-4 text-gold focus:ring-gold border-gray-300 rounded cursor-pointer transition-colors"
             />
-            <label
-              htmlFor="remember-me"
-              className="ml-2 block text-sm text-slate-500 cursor-pointer font-sans"
-            >
+            <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-500 cursor-pointer font-sans">
               Remember me
             </label>
           </div>
@@ -148,12 +139,7 @@ export default function AgentLoginForm({ onSuccess, locale }: AgentLoginFormProp
         </div>
 
         <div className="pt-2">
-          <Button
-            type="submit"
-            variant="dark"
-            className="w-full"
-            disabled={isLoading}
-          >
+          <Button type="submit" variant="dark" className="w-full" disabled={isLoading}>
             {isLoading ? "SIGNING IN..." : "SIGN IN"}
           </Button>
         </div>

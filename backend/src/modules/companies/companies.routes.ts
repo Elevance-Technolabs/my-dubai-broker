@@ -3,20 +3,21 @@ import { requireAuth } from "../../middleware/auth.middleware.js";
 import { requireCapability, requireCompanyOwnerOrManager } from "../../middleware/permissions.js";
 import { rateLimit } from "../../middleware/rateLimit.js";
 import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { HOUR_MS } from "../../utils/time.js";
 import {
-	getOnboardingStatusHandler,
-	updateOnboardingHandler,
-	getMyCompanyHandler,
+	deactivateUserHandler,
 	getCompanyDashboardHandler,
 	getCompanyUsersHandler,
+	getMyCompanyHandler,
+	getOnboardingStatusHandler,
 	getTeamMemberProfileHandler,
-	deactivateUserHandler,
 	reactivateUserHandler,
-	updateUserPermissionsHandler,
 	resubmitRegistrationHandler,
+	updateOnboardingHandler,
+	updateUserPermissionsHandler,
 } from "./companies.controller.js";
 import { onboardingSchema, resubmitRegistrationSchema, updateUserPermissionsSchema } from "./companies.validation.js";
-import { asyncHandler } from "../../utils/asyncHandler.js";
 
 const router: Router = Router();
 
@@ -33,7 +34,7 @@ router.put(
 
 router.post(
 	"/onboarding",
-	rateLimit(10, 60 * 60 * 1000),
+	rateLimit(10, HOUR_MS),
 	validate({ body: onboardingSchema }),
 	asyncHandler(updateOnboardingHandler),
 );
@@ -41,7 +42,12 @@ router.post(
 // The team list and each member's profile: owner and managers (read only).
 // Deactivating and changing permissions stay owner-only (team.* capabilities).
 router.get("/me/users", requireAuth, requireCompanyOwnerOrManager, asyncHandler(getCompanyUsersHandler));
-router.get("/me/users/:userId/profile", requireAuth, requireCompanyOwnerOrManager, asyncHandler(getTeamMemberProfileHandler));
+router.get(
+	"/me/users/:userId/profile",
+	requireAuth,
+	requireCompanyOwnerOrManager,
+	asyncHandler(getTeamMemberProfileHandler),
+);
 router.post(
 	"/me/users/:userId/deactivate",
 	requireAuth,

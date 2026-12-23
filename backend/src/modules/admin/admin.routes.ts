@@ -1,43 +1,43 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.middleware.js";
-import { requirePlatformStaff, requireCapability, requireAssignedToReviewer } from "../../middleware/permissions.js";
+import { requireAssignedToReviewer, requireCapability, requirePlatformStaff } from "../../middleware/permissions.js";
+import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import {
-	getPlatformStatsHandler,
-	getCompaniesHandler,
-	getCompanyByIdHandler,
-	getCompany360Handler,
-	getUserProfileHandler,
-	exportAuditLogHandler,
-	updateAlertConfigHandler,
-	updateDevelopersConfigHandler,
-	updateCompanyStatusHandler,
-	getListingApprovalQueueHandler,
-	getAuditLogHandler,
-	getAllUsersHandler,
-	updateUserRoleHandler,
-	adminDeactivateUserHandler,
-	adminReactivateUserHandler,
-	getReviewersHandler,
-	setCompanyReviewerHandler,
 	addCompanyNoteHandler,
-	updateCompanyDocumentHandler,
+	adminDeactivateUserHandler,
 	adminInviteUserHandler,
-	getAdminLeadsHandler,
-	getReportSummaryHandler,
+	adminReactivateUserHandler,
+	exportAuditLogHandler,
 	exportReportHandler,
+	getAdminLeadsHandler,
+	getAllUsersHandler,
+	getAuditLogHandler,
+	getCompaniesHandler,
+	getCompany360Handler,
+	getCompanyByIdHandler,
 	getConfigurationHandler,
+	getListingApprovalQueueHandler,
+	getPlatformStatsHandler,
+	getReportSummaryHandler,
+	getReviewersHandler,
+	getUserProfileHandler,
+	recalculateScoresHandler,
+	setCompanyReviewerHandler,
+	updateAlertConfigHandler,
+	updateCompanyDocumentHandler,
+	updateCompanyStatusHandler,
+	updateDevelopersConfigHandler,
 	updateQualityConfigHandler,
 	updateRankingConfigHandler,
-	recalculateScoresHandler,
+	updateUserRoleHandler,
 } from "./admin.controller.js";
-import { validate } from "../../middleware/validate.js";
 import {
 	addNoteSchema,
-	inviteUserSchema,
-	qualityConfigSchema,
 	alertConfigSchema,
 	developersConfigSchema,
+	inviteUserSchema,
+	qualityConfigSchema,
 	rankingConfigSchema,
 	setReviewerSchema,
 	updateDocumentSchema,
@@ -64,11 +64,7 @@ adminRouter.patch("/companies/:id/status", asyncHandler(updateCompanyStatusHandl
 adminRouter.get("/listing-approvals", asyncHandler(getListingApprovalQueueHandler));
 
 // Audit log — super_admin only (platform_reviewer lacks admin.view_audit_log)
-adminRouter.get(
-	"/audit-log",
-	requireCapability("admin.view_audit_log"),
-	asyncHandler(getAuditLogHandler),
-);
+adminRouter.get("/audit-log", requireCapability("admin.view_audit_log"), asyncHandler(getAuditLogHandler));
 adminRouter.get("/audit-log/export", requireCapability("admin.view_audit_log"), asyncHandler(exportAuditLogHandler));
 
 // Platform-wide user management — super_admin only
@@ -97,7 +93,11 @@ adminRouter.patch(
 
 // Leads, reports and configuration
 adminRouter.get("/leads", requireCapability("leads.view_all_company"), asyncHandler(getAdminLeadsHandler));
-adminRouter.get("/reports/summary", requireCapability("performance.view_company"), asyncHandler(getReportSummaryHandler));
+adminRouter.get(
+	"/reports/summary",
+	requireCapability("performance.view_company"),
+	asyncHandler(getReportSummaryHandler),
+);
 adminRouter.get("/reports/export/:type", requireCapability("performance.export"), asyncHandler(exportReportHandler));
 adminRouter.get("/config", requireCapability("admin.manage_config"), asyncHandler(getConfigurationHandler));
 adminRouter.put(
@@ -124,5 +124,10 @@ adminRouter.put(
 	validate({ body: alertConfigSchema }),
 	asyncHandler(updateAlertConfigHandler),
 );
-adminRouter.post("/config/recalculate", requireCapability("admin.manage_config"), asyncHandler(recalculateScoresHandler));
+adminRouter.post(
+	"/config/recalculate",
+	requireCapability("admin.manage_config"),
+	asyncHandler(recalculateScoresHandler),
+);
+
 export { adminRouter };

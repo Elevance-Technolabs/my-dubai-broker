@@ -1,16 +1,13 @@
-import { HelicopterFormData } from "@/lib/schemas/helicopterSchema";
+import type { HelicopterFormData } from "@/lib/schemas/helicopterSchema";
 import { toCommonPayload } from "@/lib/schemas/listingBase";
-import { apiRequest, ApiResponse } from "../core/api";
-import { UploadService } from "@/services/upload.service";
+import { createListingFormService, saleOrCharter } from "./listingForm.service";
 
 // Helicopters are PRIVATE_AVIATION listings (asset type HELICOPTER) on the unified /listings API.
 const toListingPayload = (data: HelicopterFormData) => ({
   ...toCommonPayload(data),
   category: "PRIVATE_AVIATION",
   assetType: "HELICOPTER",
-  ...(data.offeringType === "CHARTER"
-    ? { offeringType: "CHARTER", ...(data.rateBasis === "DAY" ? { dailyRate: data.price } : { charterRate: data.price }) }
-    : { offeringType: "SALE", salePrice: data.price }),
+  ...saleOrCharter(data),
   details: {
     manufacturer: data.manufacturer,
     model: data.model,
@@ -31,33 +28,4 @@ const toListingPayload = (data: HelicopterFormData) => ({
   },
 });
 
-export const helicopterService = {
-  createHelicopter: async (
-    data: HelicopterFormData,
-  ): Promise<ApiResponse<any>> => {
-    return UploadService.sendWithPhotos(
-      "/listings",
-      "POST",
-      toListingPayload(data),
-    );
-  },
-  getHelicopter: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest(`/listings/${id}`);
-  },
-  updateHelicopter: async (
-    id: string,
-    data: HelicopterFormData,
-  ): Promise<ApiResponse<any>> => {
-    return UploadService.sendWithPhotos(
-      `/listings/${id}`,
-      "PUT",
-      toListingPayload(data),
-    );
-  },
-  // Deleting keeps the listing on record as history (see listing.service).
-  deleteHelicopter: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest(`/listings/${id}`, {
-      method: "DELETE",
-    });
-  },
-};
+export const helicopterService = createListingFormService(toListingPayload);

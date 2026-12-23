@@ -6,12 +6,12 @@
 const AUTH_TOKEN_KEY = "bearer_token";
 
 export const getAuthToken = (): string | null =>
-    typeof window === "undefined" ? null : localStorage.getItem(AUTH_TOKEN_KEY);
+  typeof window === "undefined" ? null : localStorage.getItem(AUTH_TOKEN_KEY);
 
 export const setAuthToken = (token: string) => {
-    if (typeof window !== "undefined") localStorage.setItem(AUTH_TOKEN_KEY, token);
+  if (typeof window !== "undefined") localStorage.setItem(AUTH_TOKEN_KEY, token);
 };
 
 export const clearAuthToken = () => {
-    if (typeof window !== "undefined") localStorage.removeItem(AUTH_TOKEN_KEY);
+  if (typeof window !== "undefined") localStorage.removeItem(AUTH_TOKEN_KEY);
 };

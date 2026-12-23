@@ -8,7 +8,7 @@ import { toast } from "sonner";
 export function afterListingSaved(
   mode: "create" | "edit" | undefined,
   listingId: string | undefined,
-  response: { data?: any },
+  response: { data?: { id: string; pendingChanges?: unknown } },
   router: { push: (href: string) => void },
   createdMessage: string,
 ) {

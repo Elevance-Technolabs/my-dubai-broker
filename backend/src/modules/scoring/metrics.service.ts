@@ -1,4 +1,6 @@
 import { prisma } from "../../prisma/client.js";
+import { DAY_MS } from "../../utils/time.js";
+import { DEFAULT_SLA_MINUTES, tallyResponses } from "./responseStats.js";
 
 /**
  * Listing performance numbers from recorded events (plan Section 16).
@@ -39,7 +41,10 @@ export const getListingMetrics = async (
 
 	const createdAt =
 		range.from || range.to
-			? { ...(range.from ? { gte: range.from } : {}), ...(range.to ? { lte: range.to } : {}) }
+			? {
+					...(range.from ? { gte: range.from } : {}),
+					...(range.to ? { lte: range.to } : {}),
+				}
 			: undefined;
 
 	const [events, leads] = await Promise.all([
@@ -55,7 +60,11 @@ export const getListingMetrics = async (
 		}),
 		prisma.lead.groupBy({
 			by: ["listingId"],
-			where: { listingId: { in: listingIds }, isDuplicate: false, ...(createdAt ? { createdAt } : {}) },
+			where: {
+				listingId: { in: listingIds },
+				isDuplicate: false,
+				...(createdAt ? { createdAt } : {}),
+			},
 			_count: { _all: true },
 		}),
 	]);
@@ -81,11 +90,16 @@ export const getListingMetrics = async (
 
 /** Daily views and enquiries for one listing over the last `days` days. */
 export const getListingDailySeries = async (listingId: string, days = 30) => {
-	const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+	const from = new Date(Date.now() - days * DAY_MS);
 	from.setHours(0, 0, 0, 0);
 	const [events, leads] = await Promise.all([
 		prisma.performanceEvent.findMany({
-			where: { listingId, createdAt: { gte: from }, isStaff: false, isSuspicious: false },
+			where: {
+				listingId,
+				createdAt: { gte: from },
+				isStaff: false,
+				isSuspicious: false,
+			},
 			select: { createdAt: true, eventType: true },
 		}),
 		prisma.lead.findMany({
@@ -95,7 +109,7 @@ export const getListingDailySeries = async (listingId: string, days = 30) => {
 	]);
 	const series = new Map<string, { date: string; impressions: number; views: number; enquiries: number }>();
 	for (let i = 0; i <= days; i++) {
-		const d = new Date(from.getTime() + i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+		const d = new Date(from.getTime() + i * DAY_MS).toISOString().slice(0, 10);
 		series.set(d, { date: d, impressions: 0, views: 0, enquiries: 0 });
 	}
 	for (const e of events) {
@@ -117,30 +131,25 @@ export const getListingDailySeries = async (listingId: string, days = 30) => {
  */
 export const getCompanyResponseStats = async (companyId: string, since?: Date) => {
 	const [company, leads] = await Promise.all([
-		prisma.company.findUnique({ where: { id: companyId }, select: { leadSlaMinutes: true } }),
+		prisma.company.findUnique({
+			where: { id: companyId },
+			select: { leadSlaMinutes: true },
+		}),
 		prisma.lead.findMany({
-			where: { companyId, isDuplicate: false, ...(since ? { createdAt: { gte: since } } : {}) },
+			where: {
+				companyId,
+				isDuplicate: false,
+				...(since ? { createdAt: { gte: since } } : {}),
+			},
 			select: { createdAt: true, firstRespondedAt: true },
 		}),
 	]);
-	const sla = company?.leadSlaMinutes ?? 60;
-	if (leads.length === 0) return { total: 0, responseRate: null, avgFirstResponseMinutes: null, slaMinutes: sla };
-	const responded = leads.filter((l) => l.firstRespondedAt);
-	const withinSla = responded.filter(
-		(l) => (l.firstRespondedAt!.getTime() - l.createdAt.getTime()) / 60000 <= sla,
-	).length;
-	const avg =
-		responded.length > 0
-			? responded.reduce((s, l) => s + (l.firstRespondedAt!.getTime() - l.createdAt.getTime()) / 60000, 0) /
-				responded.length
-			: null;
+	const sla = company?.leadSlaMinutes ?? DEFAULT_SLA_MINUTES;
+	const tally = tallyResponses(leads, sla);
 	return {
 		total: leads.length,
-		responseRate: ratio(
-			withinSla,
-			leads.filter((l) => l.firstRespondedAt || (Date.now() - l.createdAt.getTime()) / 60000 > sla).length,
-		),
-		avgFirstResponseMinutes: avg != null ? Math.round(avg) : null,
+		responseRate: ratio(tally.inTime, tally.due),
+		avgFirstResponseMinutes: tally.averageMinutes,
 		slaMinutes: sla,
 	};
 };

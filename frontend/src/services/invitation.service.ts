@@ -22,11 +22,7 @@ export interface InvitationPreview {
 }
 
 export const InvitationService = {
-  create: async (data: {
-    email: string;
-    role: UserRole;
-    permissions?: Record<string, boolean>;
-  }) => {
+  create: async (data: { email: string; role: UserRole; permissions?: Record<string, boolean> }) => {
     return apiRequest<Invitation>("/invitations", {
       method: "POST",
       body: JSON.stringify(data),
@@ -48,10 +44,7 @@ export const InvitationService = {
     return apiRequest<InvitationPreview>(`/invitations/token/${token}`);
   },
 
-  accept: async (
-    token: string,
-    data: { name: string; password: string; phoneNumber?: string },
-  ) => {
+  accept: async (token: string, data: { name: string; password: string; phoneNumber?: string }) => {
     return apiRequest(`/invitations/token/${token}/accept`, {
       method: "POST",
       body: JSON.stringify(data),

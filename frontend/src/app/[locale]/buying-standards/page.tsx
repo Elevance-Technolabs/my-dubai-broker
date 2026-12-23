@@ -1,15 +1,13 @@
-import React from "react";
+import BuyingStandardsPage from "@/components/legal/BuyingStandardsPage";
+import type { LocaleParams } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
-import { Locale, LocaleParams } from "@/i18n/config";
-import BuyingStandardsContent from "@/components/buying-standards/BuyingStandardsContent";
+import { pageMetadata } from "@/lib/seo";
 
-export default async function BuyingStandardsPage({
-    params,
-}: {
-    params: Promise<LocaleParams>;
-}) {
-    const { locale } = await params;
-    const t = await getDictionary(locale, ["home", "buyingStandards"]);
+export const generateMetadata = pageMetadata("/buying-standards");
 
-    return <BuyingStandardsContent t={t} locale={locale as Locale} />;
+export default async function Page({ params }: { params: Promise<LocaleParams> }) {
+  const { locale } = await params;
+  const t = await getDictionary(locale, ["home", "buyingStandards"]);
+
+  return <BuyingStandardsPage home={t.home} locale={locale} text={t.buyingStandards} />;
 }

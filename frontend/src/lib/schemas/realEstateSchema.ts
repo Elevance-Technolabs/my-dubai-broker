@@ -1,21 +1,13 @@
 import { z } from "zod";
-import {
-  enumField,
-  numberField,
-  optionalNumberField,
-  optionalText,
-  requiredText,
-  selectField,
-} from "./common";
-import { defaultLocationValues, listingBaseShape, validateListingPhotos } from "./listingBase";
 import { earliestPermitEnd, permitFileProblem } from "@/services/permit.service";
+import { enumField, numberField, optionalNumberField, optionalText, selectField } from "./common";
+import { defaultLocationValues, listingBaseShape, validateListingPhotos } from "./listingBase";
 
 /**
  * How the property is offered, and so which price the listing has:
  * sale / off-plan → sale price, yearly or monthly rent, short stay → per night.
  */
 export const PROPERTY_OFFERINGS = ["SALE", "OFF_PLAN", "RENT_YEARLY", "RENT_MONTHLY", "SHORT_TERM"] as const;
-export type PropertyOffering = (typeof PROPERTY_OFFERINGS)[number];
 
 /** Property types (the listing's asset type). */
 export const PROPERTY_TYPES = [
@@ -33,41 +25,41 @@ export const PROPERTY_TYPES = [
 const { licenseNumber: _licenseNumber, ...propertyBaseShape } = listingBaseShape;
 
 const realEstateShape = {
-    ...propertyBaseShape,
-    status: enumField("Listing type", PROPERTY_OFFERINGS),
-    propertyType: selectField("Property type"),
-    building: optionalText("Building / project", 150),
-    bedrooms: numberField("Bedrooms", { min: 0, int: true }),
-    bathrooms: numberField("Bathrooms", { min: 0, int: true }),
-    builtUpArea: numberField("Built-up area", { gt: 0 }),
-    plotArea: z.preprocess(
-      (val) => (val === 0 || val === "" || val === null ? undefined : val),
-      optionalNumberField("Plot area", { gt: 0 }),
-    ),
-    floor: optionalNumberField("Floor", { int: true }),
-    totalFloors: optionalNumberField("Total floors", { min: 0, int: true }),
-    parking: optionalNumberField("Parking spaces", { min: 0, int: true }),
-    developer: optionalText("Developer", 120),
-    completionStatus: optionalText("Completion status"),
-    serviceCharge: optionalNumberField("Service charge", { min: 0 }),
-    furnished: z.boolean().optional(),
-    paymentPlan: optionalText("Payment plan"),
+  ...propertyBaseShape,
+  status: enumField("Listing type", PROPERTY_OFFERINGS),
+  propertyType: selectField("Property type"),
+  building: optionalText("Building / project", 150),
+  bedrooms: numberField("Bedrooms", { min: 0, int: true }),
+  bathrooms: numberField("Bathrooms", { min: 0, int: true }),
+  builtUpArea: numberField("Built-up area", { gt: 0 }),
+  plotArea: z.preprocess(
+    (val) => (val === 0 || val === "" || val === null ? undefined : val),
+    optionalNumberField("Plot area", { gt: 0 }),
+  ),
+  floor: optionalNumberField("Floor", { int: true }),
+  totalFloors: optionalNumberField("Total floors", { min: 0, int: true }),
+  parking: optionalNumberField("Parking spaces", { min: 0, int: true }),
+  developer: optionalText("Developer", 120),
+  completionStatus: optionalText("Completion status"),
+  serviceCharge: optionalNumberField("Service charge", { min: 0 }),
+  furnished: z.boolean().optional(),
+  paymentPlan: optionalText("Payment plan"),
 
-    views: z.array(z.string()),
-    outdoor: z.array(z.string()),
-    indoor: z.array(z.string()),
-    communityFeatures: z.array(z.string()),
-    amenities: z.array(z.string()),
-    propertyTags: z.array(z.string()),
+  views: z.array(z.string()),
+  outdoor: z.array(z.string()),
+  indoor: z.array(z.string()),
+  communityFeatures: z.array(z.string()),
+  amenities: z.array(z.string()),
+  propertyTags: z.array(z.string()),
 
-    // The permit: required when the listing is created. Later permits are sent
-    // for review from the listing page, so editing leaves these empty.
-    permitNumber: optionalText("Permit number", 100),
-    permitDocument: z.custom<File | null | undefined>(
-      (v) => v == null || (typeof File !== "undefined" && v instanceof File),
-      "Upload the permit document (PDF)",
-    ),
-    permitExpiresOn: optionalText("Permit end date"),
+  // The permit: required when the listing is created. Later permits are sent
+  // for review from the listing page, so editing leaves these empty.
+  permitNumber: optionalText("Permit number", 100),
+  permitDocument: z.custom<File | null | undefined>(
+    (v) => v == null || (typeof File !== "undefined" && v instanceof File),
+    "Upload the permit document (PDF)",
+  ),
+  permitExpiresOn: optionalText("Permit end date"),
 };
 
 /** Editing: the permit is managed on its own (see ListingPermitPanel). */

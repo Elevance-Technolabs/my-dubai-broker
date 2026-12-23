@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DAY_MS, MINUTE_MS } from "../../utils/time.js";
 
 export const createLeadSchema = z
 	.object({
@@ -7,9 +8,7 @@ export const createLeadSchema = z
 		customerPhone: z.string().optional(),
 		customerEmail: z.string().email("Enter a valid email address").optional(),
 		customerCountry: z.string().optional(),
-		preferredContact: z
-			.enum(["call", "whatsapp", "email"], "Choose call, WhatsApp or email")
-			.optional(),
+		preferredContact: z.enum(["call", "whatsapp", "email"], "Choose call, WhatsApp or email").optional(),
 		consentRecorded: z.boolean().optional(),
 		message: z.string().optional(),
 		sourcePage: z.string().optional(),
@@ -18,53 +17,17 @@ export const createLeadSchema = z
 		utmMedium: z.string().optional(),
 		utmCampaign: z.string().optional(),
 		utmContent: z.string().optional(),
-		budget: z
-			.number("Budget must be a number")
-			.positive("Budget must be greater than 0")
-			.optional(),
+		budget: z.number("Budget must be a number").positive("Budget must be greater than 0").optional(),
 		timeframe: z.string().optional(),
-		intent: z
-			.enum(["buy", "rent", "invest", "charter"], "Choose a valid enquiry type")
-			.optional(),
+		intent: z.enum(["buy", "rent", "invest", "charter"], "Choose a valid enquiry type").optional(),
 	})
 	.refine((data) => data.customerPhone || data.customerEmail, {
 		message: "Provide at least a phone number or an email address",
 		path: ["customerPhone"],
 	});
 
-export const getLeadsQuerySchema = z.object({
-	page: z
-		.string()
-		.optional()
-		.transform((v) => (v ? Number(v) : 1)),
-	limit: z
-		.string()
-		.optional()
-		.transform((v) => (v ? Number(v) : 20)),
-	stage: z
-		.enum([
-			"NEW",
-			"CONTACTED",
-			"QUALIFIED",
-			"APPOINTMENT",
-			"NEGOTIATION",
-			"WON",
-			"LOST",
-		])
-		.optional(),
-	assignedToId: z.string().optional(),
-});
-
 export const updateLeadStageSchema = z.object({
-	stage: z.enum([
-		"NEW",
-		"CONTACTED",
-		"QUALIFIED",
-		"APPOINTMENT",
-		"NEGOTIATION",
-		"WON",
-		"LOST",
-	]),
+	stage: z.enum(["NEW", "CONTACTED", "QUALIFIED", "APPOINTMENT", "NEGOTIATION", "WON", "LOST"]),
 	note: z.string().trim().max(1000, "Keep the note under 1,000 characters").optional(),
 	// How the customer was reached, logged together with the stage change.
 	contact: z
@@ -82,8 +45,8 @@ export const addLeadActivitySchema = z.object({
 
 const followUpDate = z.coerce
 	.date({ error: "Choose a valid date and time" })
-	.refine((d) => d.getTime() > Date.now() - 5 * 60 * 1000, "Choose a time in the future")
-	.refine((d) => d.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, "Choose a date within the next year");
+	.refine((d) => d.getTime() > Date.now() - 5 * MINUTE_MS, "Choose a time in the future")
+	.refine((d) => d.getTime() < Date.now() + 366 * DAY_MS, "Choose a date within the next year");
 
 export const scheduleFollowUpSchema = z.object({
 	scheduledAt: followUpDate,

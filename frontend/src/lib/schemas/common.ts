@@ -5,16 +5,9 @@ import { MAX_ORIGINAL_IMAGE_BYTES } from "@/lib/utils/imageOptimize";
 // Rules here are never stricter than the backend's, except phone format and
 // URL scheme which the product asks the client to enforce.
 
-const isBlank = (v: unknown) =>
-  v === "" ||
-  v === null ||
-  v === undefined ||
-  (typeof v === "number" && Number.isNaN(v));
+const isBlank = (v: unknown) => v === "" || v === null || v === undefined || (typeof v === "number" && Number.isNaN(v));
 
-export const requiredText = (
-  label: string,
-  { min = 1, max }: { min?: number; max?: number } = {},
-) => {
+export const requiredText = (label: string, { min = 1, max }: { min?: number; max?: number } = {}) => {
   let s = z.string({ error: `${label} is required` }).min(1, `${label} is required`);
   if (min > 1) {
     s = s.min(min, `${label} must be at least ${min} characters`);
@@ -65,8 +58,7 @@ export const optionalPhoneField = (label = "Phone number") =>
     })
     .optional();
 
-const URL_MESSAGE = (label: string) =>
-  `${label} must be a valid URL starting with http:// or https://`;
+const URL_MESSAGE = (label: string) => `${label} must be a valid URL starting with http:// or https://`;
 
 const isHttpUrl = (v: string) => {
   if (!/^https?:\/\//i.test(v)) return false;
@@ -85,12 +77,6 @@ export const urlField = (label: string) =>
     .refine((v) => v === "" || isHttpUrl(v), URL_MESSAGE(label))
     .optional();
 
-export const requiredUrlField = (label: string) =>
-  z
-    .string({ error: `${label} is required` })
-    .min(1, `${label} is required`)
-    .refine(isHttpUrl, URL_MESSAGE(label));
-
 type NumberOpts = {
   min?: number;
   max?: number;
@@ -99,15 +85,9 @@ type NumberOpts = {
   int?: boolean;
 };
 
-const buildNumber = (
-  label: string,
-  { min, max, gt, int }: NumberOpts,
-) => {
+const buildNumber = (label: string, { min, max, gt, int }: NumberOpts) => {
   let n = z.number({
-    error: (iss) =>
-      iss.input === undefined
-        ? `${label} is required`
-        : `${label} must be a number`,
+    error: (iss) => (iss.input === undefined ? `${label} is required` : `${label} must be a number`),
   });
   if (int) n = n.int(`${label} must be a whole number`);
   if (gt !== undefined) n = n.gt(gt, `${label} must be greater than ${gt}`);
@@ -117,18 +97,13 @@ const buildNumber = (
 };
 
 const toNumber = (v: unknown) =>
-  isBlank(v) || (typeof v === "string" && v.trim() === "")
-    ? undefined
-    : typeof v === "string"
-      ? Number(v)
-      : v;
+  isBlank(v) || (typeof v === "string" && v.trim() === "") ? undefined : typeof v === "string" ? Number(v) : v;
 
 /**
  * Number from an <input>: "" -> "<Label> is required" (not NaN / not 0),
  * garbage -> "<Label> must be a number".
  */
-export const numberField = (label: string, opts: NumberOpts = {}) =>
-  z.preprocess(toNumber, buildNumber(label, opts));
+export const numberField = (label: string, opts: NumberOpts = {}) => z.preprocess(toNumber, buildNumber(label, opts));
 
 export const optionalNumberField = (label: string, opts: NumberOpts = {}) =>
   z.preprocess(toNumber, buildNumber(label, opts).optional());
@@ -141,14 +116,9 @@ export const yearField = (label = "Year") =>
   });
 
 export const selectField = (label: string) =>
-  z
-    .string({ error: `Please select a ${label.toLowerCase()}` })
-    .min(1, `Please select a ${label.toLowerCase()}`);
+  z.string({ error: `Please select a ${label.toLowerCase()}` }).min(1, `Please select a ${label.toLowerCase()}`);
 
-export const enumField = <const T extends readonly [string, ...string[]]>(
-  label: string,
-  values: T,
-) =>
+export const enumField = <const T extends readonly [string, ...string[]]>(label: string, values: T) =>
   z.enum(values, {
     error: () => `Please select a ${label.toLowerCase()}`,
   });

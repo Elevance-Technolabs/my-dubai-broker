@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { X } from "lucide-react";
+import { useEffect, useState } from "react";
 import Button from "../ui/Button";
-import { Images, X } from "lucide-react";
 
 interface PropertyGalleryProps {
   images: string[];
@@ -34,11 +34,7 @@ const PropertyGallery = ({ images }: PropertyGalleryProps) => {
       <div className="grid grid-cols-1 md:grid-cols-4 grid-rows-2 h-[400px] md:h-[600px] gap-2">
         {/* Main large image */}
         <div className="col-span-1 md:col-span-2 row-span-2">
-          <img
-            src={displayImages[0]}
-            alt="Property Main View"
-            className="w-full h-full object-cover"
-          />
+          <img src={displayImages[0]} alt="Property Main View" className="w-full h-full object-cover" />
         </div>
 
         {/* Right side grid */}
@@ -88,6 +84,7 @@ const PropertyGallery = ({ images }: PropertyGalleryProps) => {
           <div className="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-slate-100 px-6 py-4 flex justify-between items-center">
             <h2 className="text-xl font-canela text-slate-900">Property Photos</h2>
             <button
+              type="button"
               onClick={() => setShowAll(false)}
               className="p-2 hover:bg-slate-100 rounded-full transition-colors"
               aria-label="Close gallery"
@@ -99,10 +96,13 @@ const PropertyGallery = ({ images }: PropertyGalleryProps) => {
           <div className="max-w-7xl mx-auto p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {images.map((img, idx) => (
-                <div key={idx} className="aspect-square rounded-lg overflow-hidden bg-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                <div
+                  key={img}
+                  className="aspect-square rounded-lg overflow-hidden bg-slate-100 shadow-sm hover:shadow-md transition-shadow"
+                >
                   <img
                     src={img}
-                    alt={`Property Photo ${idx + 1}`}
+                    alt={`Property view ${idx + 1}`}
                     className="w-full h-full object-cover hover:scale-105 transition-transform duration-500 cursor-zoom-in"
                   />
                 </div>

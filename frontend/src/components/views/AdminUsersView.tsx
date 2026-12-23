@@ -1,30 +1,24 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
-import Link from "next/link";
 import { Copy, UserPlus } from "lucide-react";
-import { AdminService } from "@/services/admin.service";
-import { useSession } from "@/lib/auth-client";
-import {
-  ActionButton,
-  EmptyState,
-  FieldError,
-  FieldLabel,
-  FilterBar,
-  FilterSelect,
-  Modal,
-  PageHeader,
-  Pagination,
-  Pill,
-  ReasonModal,
-  SearchField,
-  Spinner,
-  Tabs,
-  fmtDate,
-  inputClass,
-} from "@/components/admin/AdminUI";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { EmptyState } from "@/components/admin/Cards";
+import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
+import { FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
+import { Pagination, Tabs } from "@/components/admin/Navigation";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Pill } from "@/components/admin/Pill";
+import { Modal } from "@/components/admin/Popups";
+import { ReasonModal } from "@/components/admin/ReasonModal";
+import { Spinner } from "@/components/admin/Spinner";
+import { useCurrentUser } from "@/lib/useCurrentUser";
 import { cn } from "@/lib/utils/cn";
+import { fmtDate } from "@/lib/utils/format";
+import { AdminService } from "@/services/admin.service";
+import type { AdminUserRow, AdminUsers } from "@/types/api/admin";
 import { UserRole } from "@/types/enums";
 
 type UserType = "partner" | "staff";
@@ -44,16 +38,15 @@ const toOptions = (roles: string[]) => roles.map((r) => ({ value: r, label: ROLE
 const emptyFilters = { search: "", role: "", companyId: "", status: "" };
 
 export default function AdminUsersView() {
-  const { data: session } = useSession();
-  const me = session?.user?.id;
+  const me = useCurrentUser().user?.id;
   const [type, setType] = useState<UserType>("partner");
   const [filters, setFilters] = useState(emptyFilters);
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<AdminUsers | null>(null);
   const [loading, setLoading] = useState(true);
   const [companies, setCompanies] = useState<{ value: string; label: string; status?: string }[]>([]);
-  const [roleChange, setRoleChange] = useState<{ user: any; role: string } | null>(null);
-  const [deactivating, setDeactivating] = useState<any>(null);
+  const [roleChange, setRoleChange] = useState<{ user: AdminUserRow; role: string } | null>(null);
+  const [deactivating, setDeactivating] = useState<AdminUserRow | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const setFilter = (key: keyof typeof emptyFilters, value: string) => {
@@ -64,7 +57,7 @@ export default function AdminUsersView() {
   const load = useCallback(async () => {
     setLoading(true);
     const res = await AdminService.getAllUsers({ ...filters, type, page, limit: 25 });
-    if (res.success) setData(res.data);
+    if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load users");
     setLoading(false);
   }, [filters, type, page]);
@@ -75,11 +68,13 @@ export default function AdminUsersView() {
 
   useEffect(() => {
     AdminService.getCompanies({ limit: 100, sort: "name" }).then(
-      (r) => r.success && setCompanies((r.data?.companies ?? []).map((c: any) => ({ value: c.id, label: c.name, status: c.status }))),
+      (r) =>
+        r.success &&
+        setCompanies((r.data?.companies ?? []).map((c) => ({ value: c.id, label: c.name, status: c.status }))),
     );
   }, []);
 
-  const reactivate = async (user: any) => {
+  const reactivate = async (user: AdminUserRow) => {
     const res = await AdminService.reactivatePlatformUser(user.id);
     if (res.success) {
       toast.success(`${user.name} reactivated`);
@@ -87,7 +82,7 @@ export default function AdminUsersView() {
     } else toast.error(res.error || "Failed to reactivate user");
   };
 
-  const users: any[] = data?.users ?? [];
+  const users = data?.users ?? [];
   const roleOptions = type === "staff" ? STAFF_ROLES : PARTNER_ROLES;
 
   return (
@@ -117,11 +112,26 @@ export default function AdminUsersView() {
         ]}
       />
 
-      <FilterBar onReset={() => { setFilters(emptyFilters); setPage(1); }}>
+      <FilterBar
+        onReset={() => {
+          setFilters(emptyFilters);
+          setPage(1);
+        }}
+      >
         <SearchField value={filters.search} onChange={(v) => setFilter("search", v)} placeholder="Name or email" />
-        <FilterSelect label="Role" value={filters.role} onChange={(v) => setFilter("role", v)} options={toOptions(roleOptions)} />
+        <FilterSelect
+          label="Role"
+          value={filters.role}
+          onChange={(v) => setFilter("role", v)}
+          options={toOptions(roleOptions)}
+        />
         {type === "partner" && (
-          <FilterSelect label="Company" value={filters.companyId} onChange={(v) => setFilter("companyId", v)} options={companies} />
+          <FilterSelect
+            label="Company"
+            value={filters.companyId}
+            onChange={(v) => setFilter("companyId", v)}
+            options={companies}
+          />
         )}
         <FilterSelect
           label="Status"
@@ -155,7 +165,10 @@ export default function AdminUsersView() {
               {users.map((u) => (
                 <tr key={u.id} className="hover:bg-slate-50/50">
                   <td className="px-5 py-4">
-                    <Link href={`/admin/users/${u.id}`} className="font-medium text-luxury-black hover:text-luxury-gold">
+                    <Link
+                      href={`/admin/users/${u.id}`}
+                      className="font-medium text-luxury-black hover:text-luxury-gold"
+                    >
                       {u.name}
                     </Link>
                     <p className="text-xs text-slate-500">{u.email}</p>
@@ -163,7 +176,10 @@ export default function AdminUsersView() {
                   {type === "partner" && (
                     <td className="px-5 py-4 text-slate-700">
                       {u.company ? (
-                        <Link href={`/admin/companies/${u.company.id}`} className="hover:text-luxury-gold underline-offset-2 hover:underline">
+                        <Link
+                          href={`/admin/companies/${u.company.id}`}
+                          className="hover:text-luxury-gold underline-offset-2 hover:underline"
+                        >
                           {u.company.name}
                         </Link>
                       ) : (
@@ -188,17 +204,27 @@ export default function AdminUsersView() {
                   </td>
                   <td className="px-5 py-4">
                     {u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}
-                    {u.banned && u.banReason && <p className="text-xs text-slate-500 mt-1 max-w-[220px]">{u.banReason}</p>}
+                    {u.banned && u.banReason && (
+                      <p className="text-xs text-slate-500 mt-1 max-w-[220px]">{u.banReason}</p>
+                    )}
                   </td>
                   <td className="px-5 py-4 text-slate-700">{fmtDate(u.createdAt)}</td>
                   <td className="px-5 py-4 text-right">
                     {type === "partner" &&
                       (u.banned ? (
-                        <ActionButton tone="success" onClick={() => reactivate(u)}>Reactivate</ActionButton>
+                        <ActionButton tone="success" onClick={() => reactivate(u)}>
+                          Reactivate
+                        </ActionButton>
                       ) : (
-                        <ActionButton tone="danger" onClick={() => setDeactivating(u)}>Deactivate</ActionButton>
+                        <ActionButton tone="danger" onClick={() => setDeactivating(u)}>
+                          Deactivate
+                        </ActionButton>
                       ))}
-                    {type === "staff" && <span className="text-xs text-gray-400">{u.id === me ? "This is you" : "Change the role to update access"}</span>}
+                    {type === "staff" && (
+                      <span className="text-xs text-gray-400">
+                        {u.id === me ? "This is you" : "Change the role to update access"}
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -206,7 +232,12 @@ export default function AdminUsersView() {
           </table>
         </div>
       )}
-      <Pagination page={page} totalPages={data?.pagination?.totalPages ?? 1} total={data?.pagination?.total} onChange={setPage} />
+      <Pagination
+        page={page}
+        totalPages={data?.pagination?.totalPages ?? 1}
+        total={data?.pagination?.total}
+        onChange={setPage}
+      />
 
       <ReasonModal
         open={!!roleChange}
@@ -214,8 +245,10 @@ export default function AdminUsersView() {
         description={
           roleChange && (
             <>
-              <span className="font-medium text-luxury-black">{roleChange.user.name}</span>: {ROLE_LABELS[roleChange.user.role]} →{" "}
-              <span className="font-medium text-luxury-black">{ROLE_LABELS[roleChange.role]}</span>. The reason is saved in the audit log.
+              <span className="font-medium text-luxury-black">{roleChange.user.name}</span>:{" "}
+              {ROLE_LABELS[roleChange.user.role]} →{" "}
+              <span className="font-medium text-luxury-black">{ROLE_LABELS[roleChange.role]}</span>. The reason is saved
+              in the audit log.
             </>
           )
         }
@@ -243,8 +276,8 @@ export default function AdminUsersView() {
         description={
           deactivating && (
             <>
-              <span className="font-medium text-luxury-black">{deactivating.name}</span> loses access immediately. Their history is kept
-              and their open leads move to the company owner.
+              <span className="font-medium text-luxury-black">{deactivating.name}</span> loses access immediately. Their
+              history is kept and their open leads move to the company owner.
             </>
           )
         }
@@ -267,12 +300,7 @@ export default function AdminUsersView() {
       />
 
       {inviteOpen && (
-        <InviteModal
-          team={type}
-          companies={companies}
-          onClose={() => setInviteOpen(false)}
-          onInvited={() => load()}
-        />
+        <InviteModal team={type} companies={companies} onClose={() => setInviteOpen(false)} onInvited={() => load()} />
       )}
     </div>
   );
@@ -337,8 +365,8 @@ function InviteModal({
         title="Invitation created"
         description={
           <>
-            Share this link with <span className="font-medium text-luxury-black">{form.email.trim()}</span>. Email delivery is not
-            connected yet. The link is valid for 7 days.
+            Share this link with <span className="font-medium text-luxury-black">{form.email.trim()}</span>. Email
+            delivery is not connected yet. The link is valid for 7 days.
           </>
         }
         footer={
@@ -349,7 +377,12 @@ function InviteModal({
       >
         <FieldLabel>Invitation link</FieldLabel>
         <div className="flex">
-          <input readOnly value={inviteUrl} className={cn(inputClass(), "border-r-0")} onFocus={(e) => e.target.select()} />
+          <input
+            readOnly
+            value={inviteUrl}
+            className={cn(inputClass(), "border-r-0")}
+            onFocus={(e) => e.target.select()}
+          />
           <ActionButton
             size="md"
             tone="outline"
@@ -389,7 +422,11 @@ function InviteModal({
         {!isStaff && (
           <div>
             <FieldLabel required>Company</FieldLabel>
-            <select value={form.companyId} onChange={(e) => set("companyId", e.target.value)} className={inputClass(!!errors.companyId)}>
+            <select
+              value={form.companyId}
+              onChange={(e) => set("companyId", e.target.value)}
+              className={inputClass(!!errors.companyId)}
+            >
               <option value="">Choose an approved company</option>
               {approved.map((c) => (
                 <option key={c.value} value={c.value}>

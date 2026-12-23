@@ -1,0 +1,118 @@
+{
+  "/": {
+    "title": "Verified Luxury Property, Cars, Yachts & Jets in Dubai",
+    "description": "A curated marketplace of verified luxury real estate, cars, yachts and private jets in Dubai. Every listing is reviewed before it is shown."
+  },
+  "/about": {
+    "title": "About Us",
+    "description": "How My Dubai Broker verifies every seller and listing, and why only selected luxury assets are shown."
+  },
+  "/the-view": {
+    "title": "The View",
+    "description": "Insights, trends and stories from Dubai's luxury property, car, yacht and aviation markets."
+  },
+  "/article/dubai-property-market-report-2026": {
+    "title": "Dubai Property Market Report 2026",
+    "description": "Our look at the Dubai luxury property market in 2026: demand, prices and the areas to watch."
+  },
+  "/blog": {
+    "title": "Blog",
+    "description": "News and stories from the world of luxury in Dubai."
+  },
+  "/stories": {
+    "title": "Client Stories",
+    "description": "Experiences from the people who bought and sold with My Dubai Broker."
+  },
+  "/trusted-journeys": {
+    "title": "Trusted Journeys",
+    "description": "How My Dubai Broker guides sellers and buyers of luxury assets, from first enquiry to handover."
+  },
+  "/brand-visibility": {
+    "title": "Brand & Visibility Solutions",
+    "description": "Advertising and visibility options for luxury brands and sellers in Dubai."
+  },
+  "/buying-standards": {
+    "title": "Verified Buying Standards",
+    "description": "The checks behind every listing, and how to buy safely on My Dubai Broker."
+  },
+  "/contact": {
+    "title": "Contact Us",
+    "description": "Contact My Dubai Broker for enquiries, assistance or verified submissions."
+  },
+  "/support": {
+    "title": "Support Center",
+    "description": "Help with your account, your listings and your enquiries."
+  },
+  "/faq": {
+    "title": "Help & FAQ",
+    "description": "Answers to common questions about buying, selling and verification on My Dubai Broker."
+  },
+  "/search": {
+    "title": "Search",
+    "description": "Search luxury listings and developers in Dubai."
+  },
+  "/select-category": {
+    "title": "Choose Your Category",
+    "description": "Pick the luxury category you sell in and start your verified partner application."
+  },
+  "/onboarding": {
+    "title": "Sell With Us",
+    "description": "Apply to list your luxury property, cars, yachts or aircraft with My Dubai Broker."
+  },
+  "/category/realEstate": {
+    "title": "Luxury Real Estate in Dubai",
+    "description": "Verified villas, penthouses and residences in Dubai's most sought-after communities."
+  },
+  "/category/cars": {
+    "title": "Luxury Cars in Dubai",
+    "description": "Verified supercars, classics and limited editions for sale in Dubai."
+  },
+  "/category/yachts": {
+    "title": "Luxury Yachts in Dubai",
+    "description": "Verified motor yachts and superyachts for sale in Dubai."
+  },
+  "/category/jets": {
+    "title": "Private Jets in Dubai",
+    "description": "Verified private jets for sale in Dubai."
+  },
+  "/category/rentals": {
+    "title": "Luxury Rentals in Dubai",
+    "description": "Verified luxury homes for rent in Dubai."
+  },
+  "/category/collectibles": {
+    "title": "Luxury Collectibles",
+    "description": "Rare and collectible luxury pieces, verified by My Dubai Broker."
+  },
+  "/all-listings/realEstate": {
+    "title": "All Real Estate Listings",
+    "description": "Browse every verified luxury property listed on My Dubai Broker."
+  },
+  "/all-listings/cars": {
+    "title": "All Car Listings",
+    "description": "Browse every verified luxury car listed on My Dubai Broker."
+  },
+  "/all-listings/yachts": {
+    "title": "All Yacht Listings",
+    "description": "Browse every verified yacht listed on My Dubai Broker."
+  },
+  "/all-listings/jets": {
+    "title": "All Jet Listings",
+    "description": "Browse every verified private jet listed on My Dubai Broker."
+  },
+  "/business-terms": {
+    "title": "Business & Marketing Terms",
+    "description": "The terms for sellers, brokers and advertisers on My Dubai Broker."
+  },
+  "/terms": {
+    "title": "Terms of Use",
+    "description": "The terms for using My Dubai Broker."
+  },
+  "/privacy": {
+    "title": "Privacy Policy",
+    "description": "How My Dubai Broker collects, uses and protects your personal data."
+  },
+  "/sitemap": {
+    "title": "Sitemap",
+    "description": "Every page of My Dubai Broker in one place."
+  }
+}

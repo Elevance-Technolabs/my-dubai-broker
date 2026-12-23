@@ -15,7 +15,15 @@ const DEFAULT_MESSAGE =
 	/^(Too small:|Too big:|Invalid input|Invalid option|Invalid URL|Invalid email address|Invalid string|Invalid number|Invalid (?:input|value))/;
 
 const issueMessage = (issue: ZodIssue): string => {
-	const i = issue as any;
+	// The fields each kind of issue may carry, read together below.
+	const i = issue as ZodIssue & {
+		origin?: string;
+		minimum?: number;
+		maximum?: number;
+		inclusive?: boolean;
+		format?: string;
+		expected?: string;
+	};
 	const isDefault = DEFAULT_MESSAGE.test(issue.message);
 	// "Invalid email address" is zod's default AND a message we use ourselves —
 	// both read fine, so only translate when we have something better.
@@ -55,9 +63,7 @@ const issueMessage = (issue: ZodIssue): string => {
 		case "invalid_value":
 			return "is not a valid option";
 		case "invalid_type":
-			return /received undefined/.test(issue.message)
-				? "is required"
-				: `must be a valid ${i.expected ?? "value"}`;
+			return /received undefined/.test(issue.message) ? "is required" : `must be a valid ${i.expected ?? "value"}`;
 		default:
 			return issue.message;
 	}
@@ -98,36 +104,34 @@ export const formatZodIssues = (error: ZodError) => {
 	return { errors, message: `Please correct: ${summary}${more}` };
 };
 
-export const validate =
-	(schema: ValidationSchema) =>
-	async (req: Request, res: Response, next: NextFunction) => {
-		try {
-			if (schema.body) {
-				await schema.body.parseAsync(req.body);
-			}
-
-			if (schema.query) {
-				await schema.query.parseAsync(req.query);
-			}
-
-			if (schema.params) {
-				await schema.params.parseAsync(req.params);
-			}
-
-			next();
-		} catch (error) {
-			if (error instanceof ZodError) {
-				// Written directly (not via sendError, which strips extra detail in
-				// production): field messages aren't sensitive and the client needs
-				// them to highlight the offending inputs.
-				const { errors, message } = formatZodIssues(error);
-				return res.status(400).json({
-					success: false,
-					message,
-					errors,
-				});
-			}
-
-			next(error);
+export const validate = (schema: ValidationSchema) => async (req: Request, res: Response, next: NextFunction) => {
+	try {
+		if (schema.body) {
+			await schema.body.parseAsync(req.body);
 		}
-	};
+
+		if (schema.query) {
+			await schema.query.parseAsync(req.query);
+		}
+
+		if (schema.params) {
+			await schema.params.parseAsync(req.params);
+		}
+
+		next();
+	} catch (error) {
+		if (error instanceof ZodError) {
+			// Written directly (not via sendError, which strips extra detail in
+			// production): field messages aren't sensitive and the client needs
+			// them to highlight the offending inputs.
+			const { errors, message } = formatZodIssues(error);
+			return res.status(400).json({
+				success: false,
+				message,
+				errors,
+			});
+		}
+
+		next(error);
+	}
+};

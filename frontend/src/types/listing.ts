@@ -86,6 +86,7 @@ export interface YachtListing extends BaseListing {
   cabins: number;
   materials?: string;
   navigation?: string[];
+  amenities?: string[];
 }
 
 export interface JetListing extends BaseListing {
@@ -102,6 +103,7 @@ export interface JetListing extends BaseListing {
   avionics?: string;
   maintenanceHistory?: string;
   maintenance?: string;
+  amenities?: string[];
 }
 
 export interface RealEstateListing extends BaseListing {
@@ -125,8 +127,4 @@ export interface RealEstateListing extends BaseListing {
   amenities?: string[];
 }
 
-export type Listing =
-  | CarListing
-  | YachtListing
-  | JetListing
-  | RealEstateListing;
+export type Listing = CarListing | YachtListing | JetListing | RealEstateListing;

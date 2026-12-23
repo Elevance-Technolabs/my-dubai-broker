@@ -1,22 +1,18 @@
 "use client";
 "use no memo";
 
-import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
-import Link from "next/link";
-import {
-  loginSchema,
-  defaultLoginValues,
-  LoginFormData,
-} from "@/lib/schemas/loginSchema";
-import { FrontendAuthService } from "@/services/auth.service";
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React from "react";
-import { useForm, FormProvider } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import { defaultLoginValues, type LoginFormData, loginSchema } from "@/lib/schemas/loginSchema";
 import { summarizeFieldErrors } from "@/lib/utils/formErrors";
-import { PLATFORM_STAFF_ROLES, UserRole } from "@/types/enums";
+import { FrontendAuthService } from "@/services/auth.service";
+import { PLATFORM_STAFF_ROLES } from "@/types/enums";
 
 // The credential check itself is identical to /login (better-auth resolves
 // the account's real role from the database either way) — but this page is
@@ -54,18 +50,14 @@ export default function LoginPage() {
       });
 
       if (!response.success) {
-        toast.error(
-          response.error || "Failed to sign in. Please check your credentials.",
-        );
+        toast.error(response.error || "Failed to sign in. Please check your credentials.");
         return;
       }
 
-      const role = response.data?.user?.role as UserRole | undefined;
+      const role = response.data?.role;
       if (!role || !PLATFORM_STAFF_ROLES.includes(role)) {
         await FrontendAuthService.signOut();
-        toast.error(
-          "This sign-in is for platform administrators only. Use the regular login page instead.",
-        );
+        toast.error("This sign-in is for platform administrators only. Use the regular login page instead.");
         return;
       }
 
@@ -84,7 +76,9 @@ export default function LoginPage() {
       <div className="hidden lg:flex lg:w-7/12 relative bg-luxury-black overflow-hidden group">
         {/* Background Image with slow zoom */}
         <div className="absolute inset-0">
-          <img loading="lazy" decoding="async"
+          <img
+            loading="lazy"
+            decoding="async"
             src="https://images.unsplash.com/photo-1615747476205-991a14cd2358?q=80&w=765&auto=format&fit=crop"
             alt="Dubai Skyline"
             className="w-full h-full object-cover transition-transform duration-[60s] ease-linear hover:scale-110 opacity-90"
@@ -103,8 +97,8 @@ export default function LoginPage() {
           </h1>
           <div className="w-24 h-0.5 bg-luxury-gold mb-8 opacity-0 animate-[fadeInUp_0.8s_ease-out_0.6s_forwards]" />
           <p className="text-white/90 font-sans text-lg font-light leading-relaxed max-w-md opacity-0 animate-[fadeInUp_0.8s_ease-out_0.8s_forwards]">
-            Experience exclusive access to the regions most prestigious real
-            estate portfolio. Where luxury meets legacy.
+            Experience exclusive access to the regions most prestigious real estate portfolio. Where luxury meets
+            legacy.
           </p>
         </div>
       </div>
@@ -114,19 +108,18 @@ export default function LoginPage() {
         <div className="w-full max-w-md space-y-10 opacity-0 animate-[fadeInUp_1s_ease-out_0.5s_forwards]">
           {/* Header */}
           <div className="text-center space-y-3">
-            <h2 className="text-4xl font-serif text-luxury-black tracking-tight">
-              MY DUBAI BROKER
-            </h2>
-            <p className="text-[10px] uppercase tracking-[0.3em] text-gray-400 font-semibold">
-              Members Only Access
-            </p>
+            <h2 className="text-4xl font-serif text-luxury-black tracking-tight">MY DUBAI BROKER</h2>
+            <p className="text-[10px] uppercase tracking-[0.3em] text-gray-400 font-semibold">Members Only Access</p>
           </div>
 
           {/* Form Inputs */}
           <FormProvider {...methods}>
             <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
               <div className="group space-y-1.5">
-                <label className="text-[10px] uppercase tracking-widest font-sans text-gray-500 font-bold ml-1 transition-colors group-focus-within:text-luxury-gold">
+                <label
+                  htmlFor="email"
+                  className="text-[10px] uppercase tracking-widest font-sans text-gray-500 font-bold ml-1 transition-colors group-focus-within:text-luxury-gold"
+                >
                   Email Credentials
                 </label>
                 <Input
@@ -141,7 +134,10 @@ export default function LoginPage() {
               </div>
 
               <div className="group space-y-1.5">
-                <label className="text-[10px] uppercase tracking-widest font-sans text-gray-500 font-bold ml-1 transition-colors group-focus-within:text-luxury-gold">
+                <label
+                  htmlFor="password"
+                  className="text-[10px] uppercase tracking-widest font-sans text-gray-500 font-bold ml-1 transition-colors group-focus-within:text-luxury-gold"
+                >
                   Password
                 </label>
                 <Input
@@ -189,14 +185,13 @@ export default function LoginPage() {
           </div> */}
 
           {/* Google Button */}
-          {/* <button className="w-full h-14 flex items-center justify-center border border-gray-200 bg-white hover:border-luxury-gold hover:bg-orange-50/10 transition-colors duration-300 group shadow-sm hover:shadow-md">
+          {/* <button type="button" className="w-full h-14 flex items-center justify-center border border-gray-200 bg-white hover:border-luxury-gold hover:bg-orange-50/10 transition-colors duration-300 group shadow-sm hover:shadow-md">
             <GoogleIcon />
             <span className="text-xs font-medium tracking-[0.15em] text-gray-600 group-hover:text-luxury-black uppercase transition-colors">
               Google
             </span>
           </button> */}
         </div>
-
       </div>
     </div>
   );

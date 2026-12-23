@@ -1,12 +1,23 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { toast } from "sonner";
 import { AlertOctagon, AlertTriangle, ArrowRight, BellRing, Info } from "lucide-react";
-import { NotificationService, type AppNotification, type NotificationFilter } from "@/services/notification.service";
-import { ActionButton, EmptyState, PageHeader, Pagination, Pill, Spinner, Tabs, fmtGst } from "@/components/admin/AdminUI";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { EmptyState } from "@/components/admin/Cards";
+import { Pagination, Tabs } from "@/components/admin/Navigation";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Pill } from "@/components/admin/Pill";
+import { Spinner } from "@/components/admin/Spinner";
 import { cn } from "@/lib/utils/cn";
+import { fmtGst } from "@/lib/utils/format";
+import {
+  type AppNotification,
+  type NotificationFilter,
+  type NotificationPage,
+  NotificationService,
+} from "@/services/notification.service";
 
 const LEVELS = {
   CRITICAL: { label: "Critical", tone: "red" as const, Icon: AlertOctagon, color: "text-rose-600" },
@@ -26,17 +37,66 @@ const EMPTY: Record<NotificationFilter, string> = {
   information: "No information updates.",
 };
 
+function NotificationRow({ notification: n, onRead }: { notification: AppNotification; onRead: () => void }) {
+  const level = levelOf(n.priority);
+  const resolved = !!n.resolvedAt;
+  const content = (
+    <div
+      className={cn(
+        "flex gap-4 p-4 border transition-colors",
+        n.readAt ? "bg-white border-gray-100" : "bg-gold/5 border-gold/30",
+        resolved ? "opacity-70" : "",
+      )}
+    >
+      <level.Icon size={20} className={cn("shrink-0 mt-0.5", resolved ? "text-gray-300" : level.color)} />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <p className={cn("text-sm text-luxury-black", n.readAt ? "" : "font-medium")}>{n.title}</p>
+          <Pill tone={level.tone}>{level.label}</Pill>
+          {resolved && <Pill tone="green">Resolved</Pill>}
+          {(n.occurrences ?? 1) > 1 && <Pill>Raised {n.occurrences} times</Pill>}
+        </div>
+        <p className="text-sm text-gray-600 mt-1">{n.body}</p>
+        <p className="text-xs text-gray-400 mt-1.5 flex items-center gap-3 flex-wrap">
+          {fmtGst(n.lastTriggeredAt ?? n.createdAt)}
+          {resolved && <span>Resolved {fmtGst(n.resolvedAt)}</span>}
+          {n.actionUrl && (
+            <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.15em] text-luxury-gold">
+              Open <ArrowRight size={11} />
+            </span>
+          )}
+        </p>
+      </div>
+      {!n.readAt && <span className="w-2 h-2 rounded-full bg-gold mt-2 shrink-0" role="img" aria-label="Unread" />}
+    </div>
+  );
+  return n.actionUrl ? (
+    <Link href={n.actionUrl} onClick={onRead} className="block">
+      {content}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      onClick={onRead}
+      title={n.readAt ? undefined : "Mark as read"}
+      className={cn("block w-full text-left", n.readAt ? "cursor-default" : "cursor-pointer")}
+    >
+      {content}
+    </button>
+  );
+}
+
 /** Notification centre (PDF Change 21): every role sees only its own. Read is not the same as resolved. */
 export default function NotificationsView() {
   const [filter, setFilter] = useState<NotificationFilter>("all");
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<NotificationPage | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     const res = await NotificationService.list({ page, limit: 20, filter });
-    if (res.success) setData(res.data);
+    if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load notifications");
     setLoading(false);
   }, [page, filter]);
@@ -49,13 +109,13 @@ export default function NotificationsView() {
   const markRead = async (n: AppNotification) => {
     if (n.readAt) return;
     const readAt = new Date().toISOString();
-    setData((d: any) =>
+    setData((d) =>
       d
         ? {
             ...d,
-            unreadCount: Math.max(0, (d.unreadCount ?? 1) - 1),
+            unreadCount: Math.max(0, d.unreadCount - 1),
             counts: d.counts ? { ...d.counts, unread: Math.max(0, d.counts.unread - 1) } : d.counts,
-            notifications: d.notifications.map((x: AppNotification) => (x.id === n.id ? { ...x, readAt } : x)),
+            notifications: d.notifications.map((x) => (x.id === n.id ? { ...x, readAt } : x)),
           }
         : d,
     );
@@ -73,15 +133,21 @@ export default function NotificationsView() {
     } else toast.error(res.error || "Failed to update notifications");
   };
 
-  const items: AppNotification[] = data?.notifications ?? [];
+  const items = data?.notifications ?? [];
   const counts = data?.counts;
 
   return (
     <div className="animate-fade-in-up max-w-4xl">
       <PageHeader
         title="Notifications"
-        subtitle={data ? `${data.unreadCount} unread${counts?.action ? ` · ${counts.action} need action` : ""}` : undefined}
-        actions={<ActionButton className="h-10" disabled={!data?.unreadCount} onClick={markAll}>Mark all as read</ActionButton>}
+        subtitle={
+          data ? `${data.unreadCount} unread${counts?.action ? ` · ${counts.action} need action` : ""}` : undefined
+        }
+        actions={
+          <ActionButton className="h-10" disabled={!data?.unreadCount} onClick={markAll}>
+            Mark all as read
+          </ActionButton>
+        }
       />
       <Tabs
         className="mb-6"
@@ -104,58 +170,17 @@ export default function NotificationsView() {
         <EmptyState message={EMPTY[filter]} />
       ) : (
         <div className={cn("space-y-2", loading ? "opacity-60" : "")}>
-          {items.map((n) => {
-            const level = levelOf(n.priority);
-            const resolved = !!n.resolvedAt;
-            const content = (
-              <div
-                className={cn(
-                  "flex gap-4 p-4 border transition-colors",
-                  n.readAt ? "bg-white border-gray-100" : "bg-gold/5 border-gold/30",
-                  resolved ? "opacity-70" : "",
-                )}
-              >
-                <level.Icon size={20} className={cn("shrink-0 mt-0.5", resolved ? "text-gray-300" : level.color)} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className={cn("text-sm text-luxury-black", n.readAt ? "" : "font-medium")}>{n.title}</p>
-                    <Pill tone={level.tone}>{level.label}</Pill>
-                    {resolved && <Pill tone="green">Resolved</Pill>}
-                    {(n.occurrences ?? 1) > 1 && <Pill>Raised {n.occurrences} times</Pill>}
-                  </div>
-                  <p className="text-sm text-gray-600 mt-1">{n.body}</p>
-                  <p className="text-xs text-gray-400 mt-1.5 flex items-center gap-3 flex-wrap">
-                    {fmtGst(n.lastTriggeredAt ?? n.createdAt)}
-                    {resolved && <span>Resolved {fmtGst(n.resolvedAt)}</span>}
-                    {n.actionUrl && (
-                      <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.15em] text-luxury-gold">
-                        Open <ArrowRight size={11} />
-                      </span>
-                    )}
-                  </p>
-                </div>
-                {!n.readAt && <span className="w-2 h-2 rounded-full bg-gold mt-2 shrink-0" aria-label="Unread" />}
-              </div>
-            );
-            return n.actionUrl ? (
-              <Link key={n.id} href={n.actionUrl} onClick={() => markRead(n)} className="block">
-                {content}
-              </Link>
-            ) : (
-              <button
-                key={n.id}
-                type="button"
-                onClick={() => markRead(n)}
-                title={n.readAt ? undefined : "Mark as read"}
-                className={cn("block w-full text-left", n.readAt ? "cursor-default" : "cursor-pointer")}
-              >
-                {content}
-              </button>
-            );
-          })}
+          {items.map((n) => (
+            <NotificationRow key={n.id} notification={n} onRead={() => markRead(n)} />
+          ))}
         </div>
       )}
-      <Pagination page={page} totalPages={data?.pagination?.totalPages ?? 1} total={data?.pagination?.total} onChange={setPage} />
+      <Pagination
+        page={page}
+        totalPages={data?.pagination?.totalPages ?? 1}
+        total={data?.pagination?.total}
+        onChange={setPage}
+      />
     </div>
   );
 }

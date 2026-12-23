@@ -33,10 +33,9 @@ export type NotifyInput = {
 	repeatAfterMinutes?: number;
 };
 
-const escalate = (priority: string, occurrences: number): Priority => {
-	const base = LADDER.includes(priority as Priority) ? (priority as Priority) : "MEDIUM";
+const escalate = (priority: Priority, occurrences: number): Priority => {
 	const steps = Math.floor((occurrences - 1) / ESCALATE_EVERY);
-	return LADDER[Math.min(LADDER.length - 1, LADDER.indexOf(base) + steps)]!;
+	return LADDER[LADDER.indexOf(priority) + steps] ?? "CRITICAL";
 };
 
 export const notify = async (input: NotifyInput) => {
@@ -48,7 +47,12 @@ export const notify = async (input: NotifyInput) => {
 		if (input.dedupeKey) {
 			const open = await prisma.notification.findFirst({
 				where: { userId, dedupeKey: input.dedupeKey, resolvedAt: null },
-				select: { id: true, occurrences: true, priority: true, lastTriggeredAt: true },
+				select: {
+					id: true,
+					occurrences: true,
+					priority: true,
+					lastTriggeredAt: true,
+				},
 			});
 			if (
 				open &&
@@ -100,13 +104,4 @@ export const resolveNotifications = async (dedupeKey: string | string[]) => {
 		data: { resolvedAt: new Date() },
 	});
 	return count;
-};
-
-/** Platform staff who should hear about an item: every super admin, plus its assigned reviewer. */
-export const staffFor = async (assignedReviewerId?: string | null) => {
-	const admins = await prisma.user.findMany({
-		where: { role: "super_admin", banned: false },
-		select: { id: true },
-	});
-	return [...admins.map((a) => a.id), assignedReviewerId ?? null];
 };

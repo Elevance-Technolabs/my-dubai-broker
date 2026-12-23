@@ -1,8 +1,8 @@
 "use client";
-import { HomeDict } from "@/types/dictionary";
-import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState, useCallback, useEffect } from "react";
+import Image from "next/image";
+import { useCallback, useEffect, useState } from "react";
+import type { HomeDict } from "@/types/dictionary";
 
 const HERO_SLIDES = [
   {
@@ -11,13 +11,11 @@ const HERO_SLIDES = [
   },
   {
     id: 2,
-    image:
-      "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=1920&auto=format&fit=crop",
+    image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=1920&auto=format&fit=crop",
   },
   {
     id: 3,
-    image:
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?q=80&w=1920&auto=format&fit=crop",
+    image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?q=80&w=1920&auto=format&fit=crop",
   },
 ];
 
@@ -34,9 +32,7 @@ const Hero = ({ t }: HeroProps) => {
   }, []);
 
   const prevSlide = useCallback(() => {
-    setActiveSlide(
-      (prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length,
-    );
+    setActiveSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
   }, []);
 
   useEffect(() => {
@@ -69,11 +65,9 @@ const Hero = ({ t }: HeroProps) => {
         </div>
       ))}
 
-      <div className="absolute inset-0 z-20 container mx-auto px-6 flex flex-col justify-end pb-10 md:pb-16">
+      <div className="absolute inset-0 z-20 page-container flex flex-col justify-end pb-10 md:pb-16">
         <div className="flex flex-col lg:flex-row justify-between items-end gap-6">
-          <div
-            className="w-full max-w-4xl min-h-[140px] text-end flex flex-col justify-end"
-          >
+          <div className="w-full max-w-4xl min-h-[140px] text-end flex flex-col justify-end">
             <h1 className="text-3xl font-canela text-white leading-none mb-4 drop-shadow-md animate-fade-in-up">
               {currentText?.title}
             </h1>
@@ -86,13 +80,8 @@ const Hero = ({ t }: HeroProps) => {
             <div className="flex items-center gap-6">
               <div className="hidden md:block w-px h-16 bg-white/30"></div>
 
-              <div
-                key={activeSlide}
-                className="text-right md:text-left min-w-[200px] md:w-[250px] animate-fade-in-up"
-              >
-                <h3 className="text-2xl font-canela text-white leading-tight">
-                  {currentText?.propertyName}
-                </h3>
+              <div key={activeSlide} className="text-right md:text-left min-w-[200px] md:w-[250px] animate-fade-in-up">
+                <h3 className="text-2xl font-canela text-white leading-tight">{currentText?.propertyName}</h3>
                 <p className="text-slate-300 font-satoshi italic text-xs tracking-[0.2em] uppercase mt-1">
                   {currentText?.propertyLocation}
                 </p>
@@ -101,23 +90,25 @@ const Hero = ({ t }: HeroProps) => {
 
             <div className="flex items-center justify-center gap-6 min-w-40">
               <div className="flex gap-3 items-center">
-                {HERO_SLIDES.map((_, idx) => (
+                {HERO_SLIDES.map((slide, idx) => (
                   <button
-                    key={idx}
+                    type="button"
+                    key={slide.id}
+                    aria-label={`Show slide ${idx + 1}`}
                     onClick={() => {
                       setActiveSlide(idx);
                       setIsAutoPlaying(false);
                     }}
-                    className={`rounded-full transition-all duration-300 ${idx === activeSlide
-                      ? "w-3 h-3 bg-gold"
-                      : "w-2 h-2 bg-white/50 hover:bg-white"
-                      }`}
+                    className={`rounded-full transition-all duration-300 ${
+                      idx === activeSlide ? "w-3 h-3 bg-gold" : "w-2 h-2 bg-white/50 hover:bg-white"
+                    }`}
                   />
                 ))}
               </div>
 
               <div className="flex gap-3">
                 <button
+                  type="button"
                   onClick={() => {
                     prevSlide();
                     setIsAutoPlaying(false);
@@ -128,6 +119,7 @@ const Hero = ({ t }: HeroProps) => {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => {
                     nextSlide();
                     setIsAutoPlaying(false);

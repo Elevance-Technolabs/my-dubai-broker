@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ActionButton, FieldError, FieldLabel, Modal, fmtGst, inputClass } from "@/components/admin/AdminUI";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
+import { Modal } from "@/components/admin/Popups";
 import { cn } from "@/lib/utils/cn";
+import { fmtGst } from "@/lib/utils/format";
 
 export type FollowUpMode = "plan" | "reschedule" | "complete";
 
@@ -73,6 +76,7 @@ export default function FollowUpModal({
   const needsTime = mode !== "complete";
   const copy = COPY[mode];
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the form is reset each time it opens
   useEffect(() => {
     if (!open) return;
     setWhen(toInput(tomorrowMorning()));
@@ -88,9 +92,9 @@ export default function FollowUpModal({
     let scheduledAt: string | undefined;
     if (needsTime) {
       if (!pickedValid) return setError("Choose a date and time.");
-      if (picked!.getTime() <= Date.now()) return setError("Choose a time in the future.");
-      if (picked!.getTime() > Date.now() + YEAR_MS) return setError("Choose a date within the next year.");
-      scheduledAt = picked!.toISOString();
+      if (picked.getTime() <= Date.now()) return setError("Choose a time in the future.");
+      if (picked.getTime() > Date.now() + YEAR_MS) return setError("Choose a date within the next year.");
+      scheduledAt = picked.toISOString();
     }
     setBusy(true);
     const ok = await onSubmit({ scheduledAt, note: note.trim() || undefined });
@@ -107,12 +111,13 @@ export default function FollowUpModal({
         mode === "complete" ? (
           <>
             The follow-up{current ? ` planned for ${fmtGst(current)}` : ""} with{" "}
-            <span className="text-luxury-black">{customerName ?? "the customer"}</span> is closed and kept in the lead history.
+            <span className="text-luxury-black">{customerName ?? "the customer"}</span> is closed and kept in the lead
+            history.
           </>
         ) : (
           <>
-            When should the team get back to <span className="text-luxury-black">{customerName ?? "the customer"}</span>? An
-            alert is raised if it is missed.
+            When should the team get back to <span className="text-luxury-black">{customerName ?? "the customer"}</span>
+            ? An alert is raised if it is missed.
             {mode === "reschedule" && current ? <> Currently {fmtGst(current)}.</> : null}
           </>
         )

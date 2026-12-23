@@ -1,8 +1,12 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
+import { logger } from "../../lib/logger.js";
 import { notify, resolveNotifications } from "../../lib/notify.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
+import { HOUR_MS, MINUTE_MS } from "../../utils/time.js";
+import { OPEN_STAGES } from "../leads/leads.constants.js";
 import { checkPermits } from "../listings/listings.permits.js";
+import { activeSuperAdminIds } from "../users/users.repository.js";
 
 /**
  * Overdue alerts and the daily platform summary (PDF Change 21).
@@ -39,7 +43,9 @@ const LIMITS: Record<keyof AlertThresholds, [number, number]> = {
 };
 
 export const getAlertThresholds = async (): Promise<AlertThresholds> => {
-	const row = await prisma.platformSetting.findUnique({ where: { key: SETTING_KEY } });
+	const row = await prisma.platformSetting.findUnique({
+		where: { key: SETTING_KEY },
+	});
 	const saved = (row?.value ?? {}) as Partial<AlertThresholds>;
 	const out = { ...DEFAULT_THRESHOLDS };
 	for (const k of Object.keys(DEFAULT_THRESHOLDS) as (keyof AlertThresholds)[]) {
@@ -55,7 +61,8 @@ export const updateAlertThresholds = async (values: AlertThresholds, reason: str
 	for (const k of Object.keys(DEFAULT_THRESHOLDS) as (keyof AlertThresholds)[]) {
 		const v = values[k];
 		const [min, max] = LIMITS[k];
-		if (!Number.isInteger(v) || v < min || v > max) throw new AppError(`${k} must be a whole number from ${min} to ${max}.`, 400);
+		if (!Number.isInteger(v) || v < min || v > max)
+			throw new AppError(`${k} must be a whole number from ${min} to ${max}.`, 400);
 	}
 	const previous = await getAlertThresholds();
 	const next: AlertThresholds = {
@@ -86,44 +93,47 @@ export const updateAlertThresholds = async (values: AlertThresholds, reason: str
 
 // ─── Helpers ─────────────────────────────────────────────────
 
-const OPEN_STAGES = ["NEW", "CONTACTED", "QUALIFIED", "APPOINTMENT", "NEGOTIATION"] as const;
 const BATCH = 500;
-const MIN = 60_000;
 /** An open alert is raised again (and so escalates) at most this often. */
 const REPEAT_LEADS_MIN = 60;
 const REPEAT_REVIEWS_MIN = 24 * 60;
 
 const ago = (from: Date, now: number) => {
-	const m = Math.max(0, Math.round((now - from.getTime()) / MIN));
+	const m = Math.max(0, Math.round((now - from.getTime()) / MINUTE_MS));
 	if (m < 60) return `${m} min`;
 	const h = Math.round(m / 60);
 	return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`;
 };
 
-/** Active super admins (asked once per run). */
-const superAdmins = async () =>
-	(await prisma.user.findMany({ where: { role: "super_admin", banned: { not: true } }, select: { id: true } })).map((u) => u.id);
-
 /** Active company owners per company. */
 const ownersOf = async (companyIds: string[]) => {
 	const rows = await prisma.user.findMany({
-		where: { companyId: { in: [...new Set(companyIds)] }, role: "company_owner", banned: { not: true } },
+		where: {
+			companyId: { in: [...new Set(companyIds)] },
+			role: "company_owner",
+			banned: { not: true },
+		},
 		select: { id: true, companyId: true },
 	});
 	const map = new Map<string, string[]>();
-	for (const r of rows) map.set(r.companyId!, [...(map.get(r.companyId!) ?? []), r.id]);
+	for (const { id, companyId } of rows) {
+		if (companyId) map.set(companyId, [...(map.get(companyId) ?? []), id]);
+	}
 	return map;
 };
 
 /** Closes open alerts of one kind whose issue no longer exists. */
 const reconcile = async (prefix: string, suffix: string, stillActive: (ids: string[]) => Promise<Set<string>>) => {
 	const open = await prisma.notification.findMany({
-		where: { resolvedAt: null, dedupeKey: { startsWith: `${prefix}:`, endsWith: `:${suffix}` } },
+		where: {
+			resolvedAt: null,
+			dedupeKey: { startsWith: `${prefix}:`, endsWith: `:${suffix}` },
+		},
 		select: { dedupeKey: true },
 		distinct: ["dedupeKey"],
 		take: 5000,
 	});
-	const ids = open.map((n) => n.dedupeKey!.slice(prefix.length + 1, -(suffix.length + 1))).filter(Boolean);
+	const ids = open.map((n) => n.dedupeKey?.slice(prefix.length + 1, -(suffix.length + 1)) ?? "").filter(Boolean);
 	if (!ids.length) return;
 	const active = await stillActive(ids);
 	const gone = ids.filter((id) => !active.has(id)).map((id) => `${prefix}:${id}:${suffix}`);
@@ -139,11 +149,17 @@ const checkUnassignedLeads = async (t: AlertThresholds, admins: string[], now: n
 		assignedToId: null,
 		isDuplicate: false,
 		stage: { in: [...OPEN_STAGES] },
-		createdAt: { lte: new Date(now - t.unassignedLeadMinutes * MIN) },
+		createdAt: { lte: new Date(now - t.unassignedLeadMinutes * MINUTE_MS) },
 	};
 	const leads = await prisma.lead.findMany({
 		where,
-		select: { id: true, companyId: true, customerName: true, createdAt: true, listing: { select: { title: true } } },
+		select: {
+			id: true,
+			companyId: true,
+			customerName: true,
+			createdAt: true,
+			listing: { select: { title: true } },
+		},
 		orderBy: { createdAt: "asc" },
 		take: BATCH,
 	});
@@ -157,11 +173,28 @@ const checkUnassignedLeads = async (t: AlertThresholds, admins: string[], now: n
 			dedupeKey: `lead:${l.id}:unassigned`,
 			repeatAfterMinutes: REPEAT_LEADS_MIN,
 		};
-		await notify({ ...base, userIds: owners.get(l.companyId) ?? [], actionUrl: `/dashboard/leads?lead=${l.id}` });
-		await notify({ ...base, userIds: admins, actionUrl: `/admin/leads?lead=${l.id}` });
+		await notify({
+			...base,
+			userIds: owners.get(l.companyId) ?? [],
+			actionUrl: `/dashboard/leads?lead=${l.id}`,
+		});
+		await notify({
+			...base,
+			userIds: admins,
+			actionUrl: `/admin/leads?lead=${l.id}`,
+		});
 	}
 	await reconcile("lead", "unassigned", async (ids) =>
-		idSet(await prisma.lead.findMany({ where: { id: { in: ids }, assignedToId: null, stage: { in: [...OPEN_STAGES] } }, select: { id: true } })),
+		idSet(
+			await prisma.lead.findMany({
+				where: {
+					id: { in: ids },
+					assignedToId: null,
+					stage: { in: [...OPEN_STAGES] },
+				},
+				select: { id: true },
+			}),
+		),
 	);
 };
 
@@ -172,7 +205,7 @@ const checkFirstResponse = async (admins: string[], now: number) => {
 			firstRespondedAt: null,
 			isDuplicate: false,
 			stage: { in: [...OPEN_STAGES] },
-			createdAt: { lte: new Date(now - 5 * MIN) },
+			createdAt: { lte: new Date(now - 5 * MINUTE_MS) },
 		},
 		select: {
 			id: true,
@@ -186,7 +219,7 @@ const checkFirstResponse = async (admins: string[], now: number) => {
 		orderBy: { createdAt: "asc" },
 		take: BATCH,
 	});
-	const late = candidates.filter((l) => l.createdAt.getTime() + l.company.leadSlaMinutes * MIN <= now);
+	const late = candidates.filter((l) => l.createdAt.getTime() + l.company.leadSlaMinutes * MINUTE_MS <= now);
 	const owners = await ownersOf(late.map((l) => l.companyId));
 	for (const l of late) {
 		const base = {
@@ -197,20 +230,37 @@ const checkFirstResponse = async (admins: string[], now: number) => {
 			dedupeKey: `lead:${l.id}:response`,
 			repeatAfterMinutes: REPEAT_LEADS_MIN,
 		};
-		await notify({ ...base, userIds: [...(owners.get(l.companyId) ?? []), l.assignedToId], actionUrl: `/dashboard/leads?lead=${l.id}` });
-		await notify({ ...base, userIds: admins, actionUrl: `/admin/leads?lead=${l.id}` });
+		await notify({
+			...base,
+			userIds: [...(owners.get(l.companyId) ?? []), l.assignedToId],
+			actionUrl: `/dashboard/leads?lead=${l.id}`,
+		});
+		await notify({
+			...base,
+			userIds: admins,
+			actionUrl: `/admin/leads?lead=${l.id}`,
+		});
 	}
 	await reconcile("lead", "response", async (ids) =>
 		idSet(
 			await prisma.lead.findMany({
-				where: { id: { in: ids }, firstRespondedAt: null, stage: { in: [...OPEN_STAGES] } },
+				where: {
+					id: { in: ids },
+					firstRespondedAt: null,
+					stage: { in: [...OPEN_STAGES] },
+				},
 				select: { id: true },
 			}),
 		),
 	);
 	// The "new enquiry" alert is closed by the first response too.
 	await reconcile("lead", "new", async (ids) =>
-		idSet(await prisma.lead.findMany({ where: { id: { in: ids }, firstRespondedAt: null, stage: "NEW" }, select: { id: true } })),
+		idSet(
+			await prisma.lead.findMany({
+				where: { id: { in: ids }, firstRespondedAt: null, stage: "NEW" },
+				select: { id: true },
+			}),
+		),
 	);
 };
 
@@ -219,12 +269,19 @@ const checkFollowUps = async (t: AlertThresholds, admins: string[], now: number)
 		where: {
 			completedAt: null,
 			cancelled: false,
-			scheduledAt: { lte: new Date(now - t.followUpGraceMinutes * MIN) },
+			scheduledAt: { lte: new Date(now - t.followUpGraceMinutes * MINUTE_MS) },
 			lead: { stage: { in: [...OPEN_STAGES] } },
 		},
 		select: {
 			scheduledAt: true,
-			lead: { select: { id: true, companyId: true, assignedToId: true, customerName: true } },
+			lead: {
+				select: {
+					id: true,
+					companyId: true,
+					assignedToId: true,
+					customerName: true,
+				},
+			},
 		},
 		orderBy: { scheduledAt: "asc" },
 		take: BATCH,
@@ -247,7 +304,11 @@ const checkFollowUps = async (t: AlertThresholds, admins: string[], now: number)
 			userIds: [...(owners.get(f.lead.companyId) ?? []), f.lead.assignedToId],
 			actionUrl: `/dashboard/leads?lead=${f.lead.id}`,
 		});
-		await notify({ ...base, userIds: admins, actionUrl: `/admin/leads?lead=${f.lead.id}` });
+		await notify({
+			...base,
+			userIds: admins,
+			actionUrl: `/admin/leads?lead=${f.lead.id}`,
+		});
 	}
 	await reconcile("lead", "followup", async (ids) => {
 		const rows = await prisma.followUp.findMany({
@@ -255,7 +316,9 @@ const checkFollowUps = async (t: AlertThresholds, admins: string[], now: number)
 				leadId: { in: ids },
 				completedAt: null,
 				cancelled: false,
-				scheduledAt: { lte: new Date(now - t.followUpGraceMinutes * MIN) },
+				scheduledAt: {
+					lte: new Date(now - t.followUpGraceMinutes * MINUTE_MS),
+				},
 				lead: { stage: { in: [...OPEN_STAGES] } },
 			},
 			select: { leadId: true },
@@ -266,7 +329,7 @@ const checkFollowUps = async (t: AlertThresholds, admins: string[], now: number)
 
 /** Listings and companies waiting for a decision for too long (and "to review" alerts once decided). */
 const checkReviews = async (t: AlertThresholds, admins: string[], now: number) => {
-	const cutoff = new Date(now - t.reviewOverdueHours * 3_600_000);
+	const cutoff = new Date(now - t.reviewOverdueHours * HOUR_MS);
 	const queued: Prisma.ListingWhereInput = {
 		publicationStatus: { not: "DELETED" },
 		deletedAt: null,
@@ -278,17 +341,34 @@ const checkReviews = async (t: AlertThresholds, admins: string[], now: number) =
 			AND: [
 				{
 					OR: [
-						{ approvalStatus: { in: ["SUBMITTED", "PENDING_REVIEW"] }, submittedAt: { lte: cutoff } },
-						{ approvalStatus: { notIn: ["SUBMITTED", "PENDING_REVIEW"] }, pendingChangesAt: { lte: cutoff } },
+						{
+							approvalStatus: { in: ["SUBMITTED", "PENDING_REVIEW"] },
+							submittedAt: { lte: cutoff },
+						},
+						{
+							approvalStatus: { notIn: ["SUBMITTED", "PENDING_REVIEW"] },
+							pendingChangesAt: { lte: cutoff },
+						},
 					],
 				},
 			],
 		},
-		select: { id: true, title: true, submittedAt: true, pendingChangesAt: true, approvalStatus: true, assignedReviewerId: true, company: { select: { name: true } } },
+		select: {
+			id: true,
+			title: true,
+			submittedAt: true,
+			pendingChangesAt: true,
+			approvalStatus: true,
+			assignedReviewerId: true,
+			company: { select: { name: true } },
+		},
 		take: BATCH,
 	});
 	for (const l of listings) {
-		const since = (l.approvalStatus === "SUBMITTED" || l.approvalStatus === "PENDING_REVIEW" ? l.submittedAt : l.pendingChangesAt) ?? cutoff;
+		const since =
+			(l.approvalStatus === "SUBMITTED" || l.approvalStatus === "PENDING_REVIEW"
+				? l.submittedAt
+				: l.pendingChangesAt) ?? cutoff;
 		await notify({
 			userIds: [...admins, l.assignedReviewerId],
 			type: "listing_review_overdue",
@@ -300,7 +380,13 @@ const checkReviews = async (t: AlertThresholds, admins: string[], now: number) =
 			repeatAfterMinutes: REPEAT_REVIEWS_MIN,
 		});
 	}
-	const stillQueued = async (ids: string[]) => idSet(await prisma.listing.findMany({ where: { id: { in: ids }, ...queued }, select: { id: true } }));
+	const stillQueued = async (ids: string[]) =>
+		idSet(
+			await prisma.listing.findMany({
+				where: { id: { in: ids }, ...queued },
+				select: { id: true },
+			}),
+		);
 	await reconcile("listing", "review_overdue", stillQueued);
 	await reconcile("listing", "review", stillQueued);
 
@@ -309,7 +395,13 @@ const checkReviews = async (t: AlertThresholds, admins: string[], now: number) =
 			status: { in: ["SUBMITTED", "PENDING_REVIEW"] },
 			OR: [{ onboardingCompletedAt: { lte: cutoff } }, { onboardingCompletedAt: null, createdAt: { lte: cutoff } }],
 		},
-		select: { id: true, name: true, onboardingCompletedAt: true, createdAt: true, assignedReviewerId: true },
+		select: {
+			id: true,
+			name: true,
+			onboardingCompletedAt: true,
+			createdAt: true,
+			assignedReviewerId: true,
+		},
 		take: BATCH,
 	});
 	for (const c of companies) {
@@ -325,7 +417,15 @@ const checkReviews = async (t: AlertThresholds, admins: string[], now: number) =
 		});
 	}
 	const companyQueued = async (ids: string[]) =>
-		idSet(await prisma.company.findMany({ where: { id: { in: ids }, status: { in: ["SUBMITTED", "PENDING_REVIEW"] } }, select: { id: true } }));
+		idSet(
+			await prisma.company.findMany({
+				where: {
+					id: { in: ids },
+					status: { in: ["SUBMITTED", "PENDING_REVIEW"] },
+				},
+				select: { id: true },
+			}),
+		);
 	await reconcile("company", "review_overdue", companyQueued);
 	await reconcile("company", "review", companyQueued);
 };
@@ -339,7 +439,14 @@ const checkAvailability = async (admins: string[], now: number) => {
 	};
 	const listings = await prisma.listing.findMany({
 		where,
-		select: { id: true, title: true, companyId: true, creatorId: true, assignedReviewerId: true, availability: { select: { nextConfirmDue: true } } },
+		select: {
+			id: true,
+			title: true,
+			companyId: true,
+			creatorId: true,
+			assignedReviewerId: true,
+			availability: { select: { nextConfirmDue: true } },
+		},
 		take: BATCH,
 	});
 	const owners = await ownersOf(listings.map((l) => l.companyId));
@@ -347,32 +454,55 @@ const checkAvailability = async (admins: string[], now: number) => {
 		const base = {
 			type: "availability_overdue",
 			title: "Availability not reconfirmed",
-			body: `"${l.title}" is live but its availability was due to be reconfirmed ${ago(l.availability!.nextConfirmDue, now)} ago.`,
+			body: `"${l.title}" is live but its availability was due to be reconfirmed ${ago(l.availability?.nextConfirmDue ?? new Date(now), now)} ago.`,
 			priority: "MEDIUM" as const,
 			dedupeKey: `listing:${l.id}:availability`,
 			repeatAfterMinutes: REPEAT_REVIEWS_MIN,
 		};
-		await notify({ ...base, userIds: [...(owners.get(l.companyId) ?? []), l.creatorId], actionUrl: `/listings/${l.id}` });
-		await notify({ ...base, userIds: [...admins, l.assignedReviewerId], actionUrl: `/admin/listings?listing=${l.id}` });
+		await notify({
+			...base,
+			userIds: [...(owners.get(l.companyId) ?? []), l.creatorId],
+			actionUrl: `/listings/${l.id}`,
+		});
+		await notify({
+			...base,
+			userIds: [...admins, l.assignedReviewerId],
+			actionUrl: `/admin/listings?listing=${l.id}`,
+		});
 	}
-	await reconcile("listing", "availability", async (ids) => idSet(await prisma.listing.findMany({ where: { id: { in: ids }, ...where }, select: { id: true } })));
+	await reconcile("listing", "availability", async (ids) =>
+		idSet(
+			await prisma.listing.findMany({
+				where: { id: { in: ids }, ...where },
+				select: { id: true },
+			}),
+		),
+	);
 };
 
 // ─── Daily platform summary ──────────────────────────────────
 
 /** Sent once a day from 08:00 UAE time to the Super Admin and each reviewer (their items only). */
 const SUMMARY_HOUR_GST = 8;
-const gstDate = (now: number) => new Date(now + 4 * 3_600_000).toISOString().slice(0, 10);
+const gstDate = (now: number) => new Date(now + 4 * HOUR_MS).toISOString().slice(0, 10);
 
 const sendDailySummaries = async (now: number) => {
-	if (new Date(now + 4 * 3_600_000).getUTCHours() < SUMMARY_HOUR_GST) return;
+	if (new Date(now + 4 * HOUR_MS).getUTCHours() < SUMMARY_HOUR_GST) return;
 	const key = `summary:${gstDate(now)}`;
 	const staff = await prisma.user.findMany({
-		where: { role: { in: ["super_admin", "platform_reviewer"] }, banned: { not: true } },
+		where: {
+			role: { in: ["super_admin", "platform_reviewer"] },
+			banned: { not: true },
+		},
 		select: { id: true, role: true },
 	});
 	const sent = idSet(
-		(await prisma.notification.findMany({ where: { dedupeKey: key }, select: { userId: true } })).map((n) => ({ id: n.userId })),
+		(
+			await prisma.notification.findMany({
+				where: { dedupeKey: key },
+				select: { userId: true },
+			})
+		).map((n) => ({ id: n.userId })),
 	);
 	const todo = staff.filter((s) => !sent.has(s.id));
 	if (!todo.length) return;
@@ -380,7 +510,9 @@ const sendDailySummaries = async (now: number) => {
 	const counts = async (reviewerId?: string) => {
 		const mine = reviewerId ? { assignedReviewerId: reviewerId } : {};
 		const [companies, listings, unanswered, followUps, deals, stale] = await Promise.all([
-			prisma.company.count({ where: { ...mine, status: { in: ["SUBMITTED", "PENDING_REVIEW"] } } }),
+			prisma.company.count({
+				where: { ...mine, status: { in: ["SUBMITTED", "PENDING_REVIEW"] } },
+			}),
 			prisma.listing.count({
 				where: {
 					...mine,
@@ -389,17 +521,41 @@ const sendDailySummaries = async (now: number) => {
 					OR: [{ approvalStatus: { in: ["SUBMITTED", "PENDING_REVIEW"] } }, { pendingChangesAt: { not: null } }],
 				},
 			}),
-			reviewerId ? null : prisma.lead.count({ where: { firstRespondedAt: null, isDuplicate: false, stage: { in: [...OPEN_STAGES] } } }),
 			reviewerId
 				? null
-				: prisma.followUp.count({ where: { completedAt: null, cancelled: false, scheduledAt: { lt: new Date(now) }, lead: { stage: { in: [...OPEN_STAGES] } } } }),
-			prisma.dealClaim.count({ where: { status: "SUBMITTED", ...(reviewerId ? { company: { assignedReviewerId: reviewerId } } : {}) } }),
+				: prisma.lead.count({
+						where: {
+							firstRespondedAt: null,
+							isDuplicate: false,
+							stage: { in: [...OPEN_STAGES] },
+						},
+					}),
+			reviewerId
+				? null
+				: prisma.followUp.count({
+						where: {
+							completedAt: null,
+							cancelled: false,
+							scheduledAt: { lt: new Date(now) },
+							lead: { stage: { in: [...OPEN_STAGES] } },
+						},
+					}),
+			prisma.dealClaim.count({
+				where: {
+					status: "SUBMITTED",
+					...(reviewerId ? { company: { assignedReviewerId: reviewerId } } : {}),
+				},
+			}),
 			prisma.listing.count({
 				where: {
 					...mine,
 					publicationStatus: "LIVE",
 					deletedAt: null,
-					OR: [{ availability: { nextConfirmDue: { lt: new Date(now) } } }, { availability: { isAvailable: false } }, { expiresAt: { lt: new Date(now) } }],
+					OR: [
+						{ availability: { nextConfirmDue: { lt: new Date(now) } } },
+						{ availability: { isAvailable: false } },
+						{ expiresAt: { lt: new Date(now) } },
+					],
 				},
 			}),
 		]);
@@ -437,7 +593,7 @@ const sendDailySummaries = async (now: number) => {
 
 export const runAlertChecks = async () => {
 	const now = Date.now();
-	const [t, admins] = await Promise.all([getAlertThresholds(), superAdmins()]);
+	const [t, admins] = await Promise.all([getAlertThresholds(), activeSuperAdminIds()]);
 	const steps: [string, () => Promise<void>][] = [
 		["unassigned leads", () => checkUnassignedLeads(t, admins, now)],
 		["first response", () => checkFirstResponse(admins, now)],
@@ -452,12 +608,12 @@ export const runAlertChecks = async () => {
 		try {
 			await step();
 		} catch (error) {
-			console.error(`Alert check failed (${name}):`, error);
+			logger.error({ err: error }, `Alert check failed (${name})`);
 		}
 	}
 };
 
-const INTERVAL_MS = 5 * MIN;
+const INTERVAL_MS = 5 * MINUTE_MS;
 
 export const startAlertJob = () => {
 	if (process.env.ALERT_JOB === "off") return;
@@ -471,6 +627,6 @@ export const startAlertJob = () => {
 			running = false;
 		}
 	};
-	setTimeout(run, MIN).unref();
+	setTimeout(run, MINUTE_MS).unref();
 	setInterval(run, INTERVAL_MS).unref();
 };

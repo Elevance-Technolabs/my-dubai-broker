@@ -1,27 +1,19 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, XCircle, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { CheckCircle2, Minus, TrendingDown, TrendingUp, XCircle } from "lucide-react";
+import type React from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { listingService } from "@/services/listing.service";
-import { AdminService } from "@/services/admin.service";
-import {
-  ActionButton,
-  EmptyState,
-  Pill,
-  SectionCard,
-  Spinner,
-  StatTile,
-  StatusPill,
-  Tabs,
-  fmtDate,
-  fmtDateTime,
-  fmtMinutes,
-  fmtNumber,
-  fmtPercent,
-  humanize,
-} from "@/components/admin/AdminUI";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import { Tabs } from "@/components/admin/Navigation";
+import { Pill, StatusPill } from "@/components/admin/Pill";
+import { Spinner } from "@/components/admin/Spinner";
 import { cn } from "@/lib/utils/cn";
+import { fmtDate, fmtDateTime, fmtMinutes, fmtNumber, fmtPercent, humanize } from "@/lib/utils/format";
+import { AdminService } from "@/services/admin.service";
+import { listingService } from "@/services/listing.service";
+import type { InsightLead, ListingInsights } from "@/types/api/listing";
 
 export type InsightTab = "overview" | "quality" | "visibility" | "performance" | "leads" | "history";
 
@@ -57,12 +49,12 @@ export default function ListingInsightsTabs({
   initialTab?: InsightTab;
 }) {
   const [tab, setTab] = useState<InsightTab>(initialTab);
-  const [insights, setInsights] = useState<any>(null);
+  const [insights, setInsights] = useState<ListingInsights | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await listingService.getInsights(listingId);
-    if (res.success) {
+    if (res.success && res.data) {
       setInsights(res.data);
       setError(null);
     } else setError(res.error || "Failed to load listing insights");
@@ -93,7 +85,12 @@ export default function ListingInsightsTabs({
       ) : tab === "quality" ? (
         <QualityTab insights={insights} />
       ) : tab === "visibility" ? (
-        <VisibilityTab insights={insights} canConfirmAvailability={canConfirmAvailability} listingId={listingId} onChanged={load} />
+        <VisibilityTab
+          insights={insights}
+          canConfirmAvailability={canConfirmAvailability}
+          listingId={listingId}
+          onChanged={load}
+        />
       ) : tab === "performance" ? (
         <PerformanceTab insights={insights} />
       ) : tab === "leads" ? (
@@ -107,7 +104,7 @@ export default function ListingInsightsTabs({
 
 // ─── Quality ────────────────────────────────────────────────────
 
-function QualityTab({ insights }: { insights: any }) {
+function QualityTab({ insights }: { insights: ListingInsights }) {
   const q = insights.quality;
   if (!q) return <EmptyState message="The quality score has not been calculated yet." />;
   const delta = q.previousScore != null ? q.score - q.previousScore : null;
@@ -119,12 +116,21 @@ function QualityTab({ insights }: { insights: any }) {
           value={`${q.score}/100`}
           hint={<Pill tone={RATING_TONE[q.rating] ?? "slate"}>{q.ratingLabel}</Pill>}
         />
-        <StatTile label="Available points" value={`+${q.availablePoints}`} hint="If every action below is done" tone="amber" />
+        <StatTile
+          label="Available points"
+          value={`+${q.availablePoints}`}
+          hint="If every action below is done"
+          tone="amber"
+        />
         <StatTile label="Actions required" value={q.actions.length} />
         <StatTile
           label="Last calculated"
           value={<span className="text-xl">{fmtDate(q.calculatedAt)}</span>}
-          hint={delta != null && delta !== 0 ? `${delta > 0 ? "+" : ""}${delta} since previous score (${q.previousScore})` : undefined}
+          hint={
+            delta != null && delta !== 0
+              ? `${delta > 0 ? "+" : ""}${delta} since previous score (${q.previousScore})`
+              : undefined
+          }
         />
       </div>
 
@@ -134,8 +140,11 @@ function QualityTab({ insights }: { insights: any }) {
             Your listing is {q.score}/100. Completing these actions can raise it by up to {q.availablePoints} points.
           </p>
           <ul className="space-y-2">
-            {q.actions.map((a: any, i: number) => (
-              <li key={i} className="flex items-center justify-between gap-3 p-3 bg-amber-50/60 border border-amber-100">
+            {q.actions.map((a) => (
+              <li
+                key={a.action}
+                className="flex items-center justify-between gap-3 p-3 bg-amber-50/60 border border-amber-100"
+              >
                 <span className="text-sm text-slate-800">
                   {a.action} <span className="text-slate-500">({a.component})</span>
                 </span>
@@ -147,14 +156,25 @@ function QualityTab({ insights }: { insights: any }) {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {q.components.map((c: any) => (
-          <SectionCard key={c.key} title={c.label} actions={<span className="text-sm font-medium text-luxury-black">{c.score}/{c.maxPoints}</span>}>
+        {q.components.map((c) => (
+          <SectionCard
+            key={c.key}
+            title={c.label}
+            actions={
+              <span className="text-sm font-medium text-luxury-black">
+                {c.score}/{c.maxPoints}
+              </span>
+            }
+          >
             <div className="h-2 rounded-full bg-slate-100 mb-4 overflow-hidden">
-              <div className="h-full bg-gold" style={{ width: `${c.maxPoints ? (c.score / c.maxPoints) * 100 : 0}%` }} />
+              <div
+                className="h-full bg-gold"
+                style={{ width: `${c.maxPoints ? (c.score / c.maxPoints) * 100 : 0}%` }}
+              />
             </div>
             <ul className="space-y-1.5">
-              {c.checks.map((check: any, i: number) => (
-                <li key={i} className="flex items-start gap-2 text-sm">
+              {c.checks.map((check) => (
+                <li key={check.label} className="flex items-start gap-2 text-sm">
                   {check.passed ? (
                     <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
                   ) : (
@@ -162,7 +182,9 @@ function QualityTab({ insights }: { insights: any }) {
                   )}
                   <span className={check.passed ? "text-slate-700" : "text-slate-900"}>
                     {check.label}
-                    {!check.passed && check.action && <span className="block text-xs text-slate-500">{check.action}</span>}
+                    {!check.passed && check.action && (
+                      <span className="block text-xs text-slate-500">{check.action}</span>
+                    )}
                   </span>
                 </li>
               ))}
@@ -182,7 +204,7 @@ function VisibilityTab({
   listingId,
   onChanged,
 }: {
-  insights: any;
+  insights: ListingInsights;
   canConfirmAvailability: boolean;
   listingId: string;
   onChanged: () => void;
@@ -204,7 +226,14 @@ function VisibilityTab({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatTile label="Visibility level" value={<Pill tone={LEVEL_TONE[v.level] ?? "slate"} className="text-xs">{v.levelLabel}</Pill>} />
+        <StatTile
+          label="Visibility level"
+          value={
+            <Pill tone={LEVEL_TONE[v.level] ?? "slate"} className="text-xs">
+              {v.levelLabel}
+            </Pill>
+          }
+        />
         <StatTile label="Position band" value={<span className="text-xl">{v.band ?? "—"}</span>} />
         <StatTile
           label="Estimated position"
@@ -232,7 +261,7 @@ function VisibilityTab({
       ) : (
         <SectionCard title="Main reasons">
           <ul className="space-y-2">
-            {v.reasons.map((r: any) => (
+            {v.reasons.map((r) => (
               <li key={r.component} className="flex items-center gap-2 text-sm text-slate-800">
                 {r.impact === "positive" ? (
                   <TrendingUp size={16} className="text-emerald-500" />
@@ -268,8 +297,8 @@ function VisibilityTab({
           <p className="text-sm text-slate-500">No quality fixes outstanding.</p>
         ) : (
           <ul className="space-y-2">
-            {v.improvements.map((a: any, i: number) => (
-              <li key={i} className="flex items-center justify-between gap-3 text-sm p-3 bg-slate-50">
+            {v.improvements.map((a) => (
+              <li key={a.action} className="flex items-center justify-between gap-3 text-sm p-3 bg-slate-50">
                 <span>{a.action}</span>
                 <Pill tone="amber">+{Math.round(a.points * 10) / 10} quality</Pill>
               </li>
@@ -281,7 +310,7 @@ function VisibilityTab({
       {v.components.length > 0 && (
         <SectionCard title="Visibility components">
           <div className="space-y-3">
-            {v.components.map((c: any) => (
+            {v.components.map((c) => (
               <div key={c.key}>
                 <div className="flex justify-between text-sm mb-1">
                   <span className="text-slate-700">{c.label}</span>
@@ -303,41 +332,68 @@ function VisibilityTab({
 
 // ─── Performance ────────────────────────────────────────────────
 
-function PerformanceTab({ insights }: { insights: any }) {
+function PerformanceTab({ insights }: { insights: ListingInsights }) {
   const p = insights.performance;
   const last = p.last30Days ?? {};
   const all = p.allTime ?? {};
-  const max = Math.max(1, ...p.daily.map((d: any) => Math.max(d.views, d.enquiries)));
+  const max = Math.max(1, ...p.daily.map((d) => Math.max(d.views, d.enquiries)));
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <StatTile label="Impressions (30d)" value={fmtNumber(last.impressions)} />
-        <StatTile label="Views (30d)" value={fmtNumber(last.views)} hint={`Click-through ${fmtPercent(last.clickThroughRate)}`} />
+        <StatTile
+          label="Views (30d)"
+          value={fmtNumber(last.views)}
+          hint={`Click-through ${fmtPercent(last.clickThroughRate)}`}
+        />
         <StatTile label="Contact clicks (30d)" value={fmtNumber(last.contacts)} />
         <StatTile label="Enquiries (30d)" value={fmtNumber(last.enquiries)} />
         <StatTile label="Conversion (30d)" value={fmtPercent(last.conversionRate)} hint="Enquiries ÷ views" />
       </div>
       <SectionCard title="Last 30 days">
         <div className="flex items-end gap-1 h-40">
-          {p.daily.map((d: any) => (
-            <div key={d.date} className="flex-1 flex flex-col justify-end gap-0.5 group relative" title={`${d.date}: ${d.views} views, ${d.enquiries} enquiries`}>
+          {p.daily.map((d) => (
+            <div
+              key={d.date}
+              className="flex-1 flex flex-col justify-end gap-0.5 group relative"
+              title={`${d.date}: ${d.views} views, ${d.enquiries} enquiries`}
+            >
               <div className="bg-slate-800/80" style={{ height: `${(d.views / max) * 100}%` }} />
               {d.enquiries > 0 && <div className="bg-gold" style={{ height: `${(d.enquiries / max) * 100}%` }} />}
             </div>
           ))}
         </div>
         <div className="flex gap-4 mt-3 text-xs text-slate-500">
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 bg-slate-800/80" /> Views</span>
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 bg-gold" /> Enquiries</span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-3 h-3 bg-slate-800/80" /> Views
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-3 h-3 bg-gold" /> Enquiries
+          </span>
         </div>
       </SectionCard>
       <SectionCard title="All time">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
-          <div><p className="text-slate-500 text-xs">Impressions</p><p className="font-bold">{fmtNumber(all.impressions)}</p></div>
-          <div><p className="text-slate-500 text-xs">Views</p><p className="font-bold">{fmtNumber(all.views)}</p></div>
-          <div><p className="text-slate-500 text-xs">Contact clicks</p><p className="font-bold">{fmtNumber(all.contacts)}</p></div>
-          <div><p className="text-slate-500 text-xs">Enquiries</p><p className="font-bold">{fmtNumber(all.enquiries)}</p></div>
-          <div><p className="text-slate-500 text-xs">Conversion</p><p className="font-bold">{fmtPercent(all.conversionRate)}</p></div>
+          <div>
+            <p className="text-slate-500 text-xs">Impressions</p>
+            <p className="font-bold">{fmtNumber(all.impressions)}</p>
+          </div>
+          <div>
+            <p className="text-slate-500 text-xs">Views</p>
+            <p className="font-bold">{fmtNumber(all.views)}</p>
+          </div>
+          <div>
+            <p className="text-slate-500 text-xs">Contact clicks</p>
+            <p className="font-bold">{fmtNumber(all.contacts)}</p>
+          </div>
+          <div>
+            <p className="text-slate-500 text-xs">Enquiries</p>
+            <p className="font-bold">{fmtNumber(all.enquiries)}</p>
+          </div>
+          <div>
+            <p className="text-slate-500 text-xs">Conversion</p>
+            <p className="font-bold">{fmtPercent(all.conversionRate)}</p>
+          </div>
         </div>
       </SectionCard>
     </div>
@@ -346,7 +402,7 @@ function PerformanceTab({ insights }: { insights: any }) {
 
 // ─── Leads ──────────────────────────────────────────────────────
 
-function LeadsTab({ leads }: { leads: any[] }) {
+function LeadsTab({ leads }: { leads: InsightLead[] }) {
   if (leads.length === 0) return <EmptyState message="No enquiries for this listing yet." />;
   return (
     <div className="bg-white border border-gray-100 overflow-x-auto">
@@ -367,11 +423,15 @@ function LeadsTab({ leads }: { leads: any[] }) {
               <td className="px-4 py-3 font-medium">
                 {l.customerName} {l.isDuplicate && <Pill tone="amber">Duplicate</Pill>}
               </td>
-              <td className="px-4 py-3"><StatusPill status={l.stage} /></td>
+              <td className="px-4 py-3">
+                <StatusPill status={l.stage} />
+              </td>
               <td className="px-4 py-3">{l.assignedTo?.name ?? "Unassigned"}</td>
               <td className="px-4 py-3">
                 {l.firstRespondedAt
-                  ? fmtMinutes(Math.round((new Date(l.firstRespondedAt).getTime() - new Date(l.createdAt).getTime()) / 60000))
+                  ? fmtMinutes(
+                      Math.round((new Date(l.firstRespondedAt).getTime() - new Date(l.createdAt).getTime()) / 60000),
+                    )
                   : "Not answered"}
               </td>
             </tr>
@@ -397,7 +457,7 @@ function HistoryTab({
   listingId,
   onChanged,
 }: {
-  insights: any;
+  insights: ListingInsights;
   viewer: "staff" | "company";
   listingId: string;
   onChanged: () => void;
@@ -421,7 +481,7 @@ function HistoryTab({
     } else toast.error(res.error || "Failed to add note");
   };
 
-  const history: any[] = insights.history ?? [];
+  const history = insights.history ?? [];
   return (
     <div className="space-y-4">
       {viewer === "staff" && (
@@ -438,7 +498,9 @@ function HistoryTab({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={2}
-            placeholder={isInternal ? "Only platform staff can see this" : "The partner sees this and gets a notification"}
+            placeholder={
+              isInternal ? "Only platform staff can see this" : "The partner sees this and gets a notification"
+            }
             className="w-full border border-gray-200 p-3 text-sm focus:outline-none focus:border-luxury-gold"
           />
           <div className="flex justify-end mt-2">
@@ -449,8 +511,11 @@ function HistoryTab({
         </div>
       )}
       {history.length === 0 && <EmptyState message="No history recorded yet." />}
-      {history.map((h, i) => (
-        <div key={i} className={cn("p-4 border", HISTORY_STYLE[h.type] ?? HISTORY_STYLE.status)}>
+      {history.map((h) => (
+        <div
+          key={`${h.at}-${h.type}-${h.title}`}
+          className={cn("p-4 border", HISTORY_STYLE[h.type] ?? HISTORY_STYLE.status)}
+        >
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-medium text-luxury-black">{humanizeArrow(h.title)}</p>
             {h.type === "internal_note" && <Pill>Internal</Pill>}
@@ -466,5 +531,4 @@ function HistoryTab({
 }
 
 /** "PENDING_REVIEW → APPROVED" → "Pending Review → Approved". */
-const humanizeArrow = (title: string) =>
-  title.replace(/\b[A-Z][A-Z_]{2,}\b/g, (m) => humanize(m));
+const humanizeArrow = (title: string) => title.replace(/\b[A-Z][A-Z_]{2,}\b/g, (m) => humanize(m));

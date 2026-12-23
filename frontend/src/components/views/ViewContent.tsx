@@ -1,14 +1,13 @@
 "use client";
 
-import React from "react";
-import Navbar from "@/components/layout/Navbar";
+import Link from "next/link";
 import Footer from "@/components/layout/Footer";
+import Navbar from "@/components/layout/Navbar";
 import PageHero from "@/components/layout/PageHero";
 import SectionWrapper from "@/components/layout/SectionWrapper";
 import Newsletter from "@/components/newsletter/Newsletter";
-import { Locale } from "@/i18n/config";
-import { HomeDict, BlogDict } from "@/types/dictionary";
-import Link from "next/link";
+import type { Locale } from "@/i18n/config";
+import type { BlogDict, HomeDict } from "@/types/dictionary";
 
 interface ViewContentProps {
   t: {
@@ -38,7 +37,7 @@ export default function ViewContent({ t, locale }: ViewContentProps) {
         imageAlt="The View"
       />
 
-      <div className="container mx-auto px-6 max-w-[1440px] py-24 md:py-32">
+      <div className="page-container py-24 md:py-32">
         {/* Heading */}
         <div className={`mb-20 md:mb-24 ${isAr ? "text-right" : ""}`}>
           <h2 className="text-4xl font-canela text-slate-900 tracking-tight text-center md:text-left">
@@ -61,11 +60,7 @@ export default function ViewContent({ t, locale }: ViewContentProps) {
           {/* Featured Center Article */}
           {featuredArticle && (
             <div className="md:col-span-6 h-full">
-              <ArticleFeatured
-                article={featuredArticle}
-                locale={locale}
-                idx={2}
-              />
+              <ArticleFeatured article={featuredArticle} locale={locale} idx={2} />
             </div>
           )}
 
@@ -88,7 +83,7 @@ export default function ViewContent({ t, locale }: ViewContentProps) {
 }
 
 interface ArticleProps {
-  article: any;
+  article: BlogDict["articles"][number];
   locale: string;
   idx: number;
 }
@@ -97,16 +92,14 @@ function ArticleSmall({ article, locale, idx }: ArticleProps) {
   const isAr = locale === "ar";
   return (
     <Link
-      href={
-        article.id === 1
-          ? `/${locale}/the-view/dubai-property-market-report-2026`
-          : `/${locale}/the-view`
-      }
+      href={article.id === 1 ? `/${locale}/article/dubai-property-market-report-2026` : `/${locale}/the-view`}
       className="group cursor-pointer flex flex-col h-full animate-in fade-in slide-in-from-bottom-12 duration-1000"
       style={{ animationDelay: `${idx * 150}ms` }}
     >
       <div className="aspect-3/2 overflow-hidden mb-6 w-full bg-slate-100 relative shadow-md">
-        <img loading="lazy" decoding="async"
+        <img
+          loading="lazy"
+          decoding="async"
           src={article.image}
           alt={article.title}
           className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
@@ -127,7 +120,6 @@ function ArticleSmall({ article, locale, idx }: ArticleProps) {
 }
 
 function ArticleFeatured({ article, locale, idx }: ArticleProps) {
-  const isAr = locale === "ar";
   return (
     <Link
       href={`/${locale}/the-view`}
@@ -135,7 +127,9 @@ function ArticleFeatured({ article, locale, idx }: ArticleProps) {
       style={{ animationDelay: `${idx * 150}ms` }}
     >
       <div className="absolute inset-0 bg-slate-100">
-        <img loading="lazy" decoding="async"
+        <img
+          loading="lazy"
+          decoding="async"
           src={article.image}
           alt={article.title}
           className="w-full h-full object-cover transition-all duration-1000 ease-out group-hover:scale-110"
@@ -157,4 +151,3 @@ function ArticleFeatured({ article, locale, idx }: ArticleProps) {
     </Link>
   );
 }
-

@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation"; // Import useRouter
+import type React from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/formatPrice";
-import Button from "./Button";
-import { useRouter } from "next/navigation"; // Import useRouter
-import Image from "next/image";
 
 interface AssetCardProps {
   images: string[];
@@ -73,6 +73,7 @@ const AssetCard = ({
   const hasManyImages = images.length > 1;
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: the card holds its own photo buttons, which a link cannot
     <div
       role="link"
       tabIndex={0}
@@ -81,7 +82,7 @@ const AssetCard = ({
       onKeyDown={handleKeyDown}
       className={cn(
         "group flex flex-col overflow-hidden cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2",
-        className
+        className,
       )}
     >
       <div className="relative aspect-square overflow-hidden">
@@ -97,7 +98,7 @@ const AssetCard = ({
               priority={priority && index === 0}
               className={cn(
                 "object-cover ease-in-out transition-all duration-400 group-hover:scale-102",
-                index === currentImageIndex ? "opacity-100" : "opacity-0"
+                index === currentImageIndex ? "opacity-100" : "opacity-0",
               )}
             />
           ) : null,
@@ -106,7 +107,9 @@ const AssetCard = ({
         {/* Category badge: an image path, or an icon element. Nothing when not given. */}
         {typeof logo === "string" && logo ? (
           <div className="absolute top-4 left-4 z-10">
-            <img loading="lazy" decoding="async"
+            <img
+              loading="lazy"
+              decoding="async"
               src={logo}
               alt=""
               className="w-10 h-10 object-contain filter drop-shadow-md"
@@ -155,9 +158,7 @@ const AssetCard = ({
       <div className="flex flex-col grow pt-4 pb-4">
         {/* Exactly two lines tall (2 x 1.375 line height). Taller would show the
             top of a third line; short titles keep the height so cards line up. */}
-        <h3 className="font-sans font-semibold text-[#1A1A1A] leading-snug line-clamp-2 h-[2.75em]">
-          {title}
-        </h3>
+        <h3 className="font-sans font-semibold text-[#1A1A1A] leading-snug line-clamp-2 h-[2.75em]">{title}</h3>
 
         <div className="mt-3 h-px w-full bg-gold/70" aria-hidden="true" />
 

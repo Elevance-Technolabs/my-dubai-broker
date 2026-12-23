@@ -28,8 +28,12 @@ export const DEFAULT_DEVELOPERS = [
 const sortNames = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
 
 export const getDevelopers = async (): Promise<string[]> => {
-	const row = await prisma.platformSetting.findUnique({ where: { key: SETTING_KEY } });
-	const saved = Array.isArray(row?.value) ? (row.value as unknown[]).filter((v): v is string => typeof v === "string") : null;
+	const row = await prisma.platformSetting.findUnique({
+		where: { key: SETTING_KEY },
+	});
+	const saved = Array.isArray(row?.value)
+		? (row.value as unknown[]).filter((v): v is string => typeof v === "string")
+		: null;
 	return sortNames(saved ?? DEFAULT_DEVELOPERS);
 };
 
@@ -47,7 +51,8 @@ export const updateDevelopers = async (names: string[], reason: string, actorId:
 		cleaned.push(name);
 	}
 	if (!cleaned.length) throw new AppError("Keep at least one developer in the list.", 400);
-	if (cleaned.length > MAX_DEVELOPERS) throw new AppError(`The list can hold at most ${MAX_DEVELOPERS} developers.`, 400);
+	if (cleaned.length > MAX_DEVELOPERS)
+		throw new AppError(`The list can hold at most ${MAX_DEVELOPERS} developers.`, 400);
 
 	const previous = await getDevelopers();
 	const next = sortNames(cleaned);

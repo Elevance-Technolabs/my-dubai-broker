@@ -1,32 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { ExternalLink, FileText } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ExternalLink, FileText } from "lucide-react";
-import {
-  filtersFromUrl,
-  ActionButton,
-  CATEGORY_OPTIONS,
-  Drawer,
-  EmptyState,
-  FilterBar,
-  FilterSelect,
-  PageHeader,
-  Pagination,
-  Pill,
-  ReasonModal,
-  SearchField,
-  SectionCard,
-  Spinner,
-  StatTile,
-  fmtDate,
-  fmtGst,
-  fmtMoney,
-} from "@/components/admin/AdminUI";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import { FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
-import { DealService, DEAL_STATUS_LABELS, DEAL_TYPE_LABELS, type DealClaim, type DealStatus } from "@/services/deal.service";
+import { Pagination } from "@/components/admin/Navigation";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Pill } from "@/components/admin/Pill";
+import { Drawer } from "@/components/admin/Popups";
+import { ReasonModal } from "@/components/admin/ReasonModal";
+import { Spinner } from "@/components/admin/Spinner";
+import { CATEGORY_OPTIONS } from "@/data/filterOptions";
+import { filtersFromUrl } from "@/lib/utils/filtersFromUrl";
+import { fmtDate, fmtGst, fmtMoney } from "@/lib/utils/format";
+import { onRowKey } from "@/lib/utils/rowKey";
+import {
+  DEAL_STATUS_LABELS,
+  DEAL_TYPE_LABELS,
+  type DealClaim,
+  type DealQueue,
+  DealService,
+  type DealStatus,
+} from "@/services/deal.service";
 
 const STATUS_TONE: Record<DealStatus, "amber" | "red" | "green" | "slate"> = {
   SUBMITTED: "amber",
@@ -47,7 +47,7 @@ export default function AdminDealsView() {
   // A Reports link can open a status straight away (e.g. ?status=APPROVED).
   const [filters, setFilters] = useState(() => filtersFromUrl(searchParams, emptyFilters));
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ claims: DealClaim[]; summary: Partial<Record<DealStatus, number>>; pagination: any } | null>(null);
+  const [data, setData] = useState<DealQueue | null>(null);
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId] = useState<string | null>(searchParams.get("deal"));
 
@@ -91,15 +91,32 @@ export default function AdminDealsView() {
         ))}
       </div>
 
-      <FilterBar onReset={() => { setFilters({ ...emptyFilters, status: "" }); setPage(1); }}>
-        <SearchField value={filters.search} onChange={(v) => setFilter("search", v)} placeholder="Listing, reference, company or agent" />
+      <FilterBar
+        onReset={() => {
+          setFilters({ ...emptyFilters, status: "" });
+          setPage(1);
+        }}
+      >
+        <SearchField
+          value={filters.search}
+          onChange={(v) => setFilter("search", v)}
+          placeholder="Listing, reference, company or agent"
+        />
         <FilterSelect
           label="Status"
           value={filters.status}
           onChange={(v) => setFilter("status", v)}
-          options={(Object.keys(DEAL_STATUS_LABELS) as DealStatus[]).map((v) => ({ value: v, label: DEAL_STATUS_LABELS[v] }))}
+          options={(Object.keys(DEAL_STATUS_LABELS) as DealStatus[]).map((v) => ({
+            value: v,
+            label: DEAL_STATUS_LABELS[v],
+          }))}
         />
-        <FilterSelect label="Category" value={filters.category} onChange={(v) => setFilter("category", v)} options={CATEGORY_OPTIONS} />
+        <FilterSelect
+          label="Category"
+          value={filters.category}
+          onChange={(v) => setFilter("category", v)}
+          options={CATEGORY_OPTIONS}
+        />
       </FilterBar>
 
       {loading && !data ? (
@@ -112,7 +129,9 @@ export default function AdminDealsView() {
             <thead>
               <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
                 {["Reported", "Listing", "Company", "Agent", "Deal", "Value", "Status"].map((h) => (
-                  <th key={h} className="px-4 py-3 font-bold">{h}</th>
+                  <th key={h} className="px-4 py-3 font-bold">
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -122,7 +141,7 @@ export default function AdminDealsView() {
                   key={c.id}
                   tabIndex={0}
                   onClick={() => setOpenId(c.id)}
-                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpenId(c.id))}
+                  onKeyDown={(e) => onRowKey(e, () => setOpenId(c.id))}
                   aria-label={`Open deal on ${c.listing.title}`}
                   className="cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50"
                 >
@@ -146,7 +165,12 @@ export default function AdminDealsView() {
           </table>
         </div>
       )}
-      <Pagination page={page} totalPages={data?.pagination?.totalPages ?? 1} total={data?.pagination?.total} onChange={setPage} />
+      <Pagination
+        page={page}
+        totalPages={data?.pagination?.totalPages ?? 1}
+        total={data?.pagination?.total}
+        onChange={setPage}
+      />
 
       <DealDrawer id={openId} onClose={() => setOpenId(null)} onDecided={load} />
     </div>
@@ -168,6 +192,7 @@ function DealDrawer({ id, onClose, onDecided }: { id: string | null; onClose: ()
   const [openingFile, setOpeningFile] = useState<number | null>(null);
   const [leadOpen, setLeadOpen] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loads when another deal is opened
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
@@ -183,7 +208,6 @@ function DealDrawer({ id, onClose, onDecided }: { id: string | null; onClose: ()
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   /**
@@ -239,7 +263,13 @@ function DealDrawer({ id, onClose, onDecided }: { id: string | null; onClose: ()
       return false;
     }
     setClaim(res.data);
-    toast.success(decision === "APPROVED" ? "Deal verified" : decision === "REJECTED" ? "Deal rejected" : "More information requested");
+    toast.success(
+      decision === "APPROVED"
+        ? "Deal verified"
+        : decision === "REJECTED"
+          ? "Deal rejected"
+          : "More information requested",
+    );
     onDecided();
     return true;
   };
@@ -259,7 +289,7 @@ function DealDrawer({ id, onClose, onDecided }: { id: string | null; onClose: ()
               <ActionButton size="md" tone="danger" onClick={() => setDecision("REJECTED")}>
                 Reject
               </ActionButton>
-              {claim!.status === "SUBMITTED" && (
+              {claim?.status === "SUBMITTED" && (
                 <ActionButton size="md" onClick={() => setDecision("MORE_INFO_REQUIRED")}>
                   Ask for more evidence
                 </ActionButton>
@@ -294,26 +324,37 @@ function DealDrawer({ id, onClose, onDecided }: { id: string | null; onClose: ()
 
               <SectionCard title="My Dubai Broker enquiry">
                 <Row label="Enquiry">
-                  <button type="button" onClick={() => setLeadOpen(true)} className="underline underline-offset-2 hover:text-luxury-gold">
+                  <button
+                    type="button"
+                    onClick={() => setLeadOpen(true)}
+                    className="underline underline-offset-2 hover:text-luxury-gold"
+                  >
                     #{claim.lead.id.slice(-8).toUpperCase()} · {claim.lead.customerName}
                   </button>
                 </Row>
                 <Row label="Received">{fmtGst(claim.lead.createdAt)}</Row>
                 <Row label="Listing">
-                  <Link href={`/admin/listings?listing=${claim.listing.id}`} className="underline underline-offset-2 hover:text-luxury-gold">
+                  <Link
+                    href={`/admin/listings?listing=${claim.listing.id}`}
+                    className="underline underline-offset-2 hover:text-luxury-gold"
+                  >
                     {claim.listing.title}
                   </Link>
                   <span className="block text-xs text-gray-400">{claim.listing.publicRef}</span>
                 </Row>
                 <Row label="Company">
-                  <Link href={`/admin/companies/${claim.company.id}`} className="underline underline-offset-2 hover:text-luxury-gold">
+                  <Link
+                    href={`/admin/companies/${claim.company.id}`}
+                    className="underline underline-offset-2 hover:text-luxury-gold"
+                  >
                     {claim.company.name}
                   </Link>
                 </Row>
                 <Row label="Checks">
                   {claim.lead.isDuplicate ? (
                     <Pill tone="red">Repeat enquiry</Pill>
-                  ) : new Date(claim.transactionDate).getTime() >= new Date(claim.lead.createdAt).getTime() - 86400000 ? (
+                  ) : new Date(claim.transactionDate).getTime() >=
+                    new Date(claim.lead.createdAt).getTime() - 86400000 ? (
                     <Pill tone="green">Deal after the enquiry</Pill>
                   ) : (
                     <Pill tone="red">Deal before the enquiry</Pill>
@@ -341,7 +382,9 @@ function DealDrawer({ id, onClose, onDecided }: { id: string | null; onClose: ()
               <SectionCard title="Decision">
                 <Row label="By">{claim.reviewer.name}</Row>
                 <Row label="When">{fmtGst(claim.reviewedAt)}</Row>
-                {claim.decisionReason && <p className="mt-3 text-sm text-gray-600 whitespace-pre-wrap">{claim.decisionReason}</p>}
+                {claim.decisionReason && (
+                  <p className="mt-3 text-sm text-gray-600 whitespace-pre-wrap">{claim.decisionReason}</p>
+                )}
               </SectionCard>
             )}
           </div>
@@ -350,7 +393,13 @@ function DealDrawer({ id, onClose, onDecided }: { id: string | null; onClose: ()
 
       <ReasonModal
         open={!!decision}
-        title={decision === "APPROVED" ? "Verify this deal?" : decision === "REJECTED" ? "Reject this deal" : "Ask for more evidence"}
+        title={
+          decision === "APPROVED"
+            ? "Verify this deal?"
+            : decision === "REJECTED"
+              ? "Reject this deal"
+              : "Ask for more evidence"
+        }
         description={
           decision === "APPROVED"
             ? "It will count toward the company's and agent's verified MDB-generated transactions."
@@ -368,4 +417,3 @@ function DealDrawer({ id, onClose, onDecided }: { id: string | null; onClose: ()
     </>
   );
 }
-

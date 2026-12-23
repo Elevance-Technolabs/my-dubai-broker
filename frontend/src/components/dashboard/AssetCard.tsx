@@ -1,4 +1,3 @@
-import React from "react";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
@@ -47,7 +46,9 @@ const AssetCard = ({
       <div className="bg-white h-full transition-all duration-500 ease-out hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] border border-gray-100 transform-gpu cursor-pointer">
         <div className="relative aspect-4/3 overflow-hidden">
           <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors z-10 duration-500"></div>
-          <img loading="lazy" decoding="async"
+          <img
+            loading="lazy"
+            decoding="async"
             src={image}
             alt={title}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -67,9 +68,7 @@ const AssetCard = ({
         </div>
         <div className="p-8">
           <div className="mb-6">
-            <p className="text-[9px] text-luxury-gold uppercase tracking-widest mb-2">
-              {categoryLabel}
-            </p>
+            <p className="text-[9px] text-luxury-gold uppercase tracking-widest mb-2">{categoryLabel}</p>
             <h3 className="text-xl font-serif text-luxury-black truncate mb-2 group-hover:text-luxury-gold transition-colors duration-500">
               {title}
             </h3>
@@ -78,18 +77,20 @@ const AssetCard = ({
                 className={`text-[10px] font-medium mt-1 line-clamp-2 leading-tight ${approvalStatus === "REJECTED" ? "text-rose-500" : "text-amber-700"}`}
                 title={rejectionReason}
               >
-                <span className="font-bold">{approvalStatus === "REJECTED" ? "Reason:" : "Changes requested:"}</span> {rejectionReason}
+                <span className="font-bold">{approvalStatus === "REJECTED" ? "Reason:" : "Changes requested:"}</span>{" "}
+                {rejectionReason}
               </p>
             )}
           </div>
-          <p className="text-lg font-light text-gray-500 mb-6 border-b border-gray-50 pb-6">
-            {price}
-          </p>
+          <p className="text-lg font-light text-gray-500 mb-6 border-b border-gray-50 pb-6">{price}</p>
           <div className="flex justify-between items-center">
             <span className="text-[9px] uppercase text-gray-300 tracking-widest">
               {approvalStatus === "DELETED" ? "Deleted" : "Listed"} {date}
             </span>
-            <button className="text-[9px] uppercase tracking-widest text-luxury-black hover:text-luxury-gold transition-colors flex items-center">
+            <button
+              type="button"
+              className="text-[9px] uppercase tracking-widest text-luxury-black hover:text-luxury-gold transition-colors flex items-center"
+            >
               View Details <ChevronRight size={10} className="ml-1" />
             </button>
           </div>

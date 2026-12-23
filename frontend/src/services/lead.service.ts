@@ -1,4 +1,5 @@
-import { apiRequest, ApiResponse } from "@/core/api";
+import { type ApiResponse, apiRequest } from "@/core/api";
+import type { LeadDetail } from "@/types/api/lead";
 
 export interface CreateLeadPayload {
   listingId: string;
@@ -74,7 +75,7 @@ export const LeadService = {
     });
   },
 
-  getById: async (id: string) => apiRequest<any>(`/leads/${id}`),
+  getById: async (id: string) => apiRequest<LeadDetail>(`/leads/${id}`),
 
   scheduleFollowUp: async (id: string, scheduledAt: string, note?: string) =>
     apiRequest(`/leads/${id}/follow-ups`, { method: "POST", body: JSON.stringify({ scheduledAt, note }) }),

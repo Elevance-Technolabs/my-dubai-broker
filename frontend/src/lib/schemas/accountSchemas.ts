@@ -1,11 +1,5 @@
 import { z } from "zod";
-import {
-  emailField,
-  optionalPhoneField,
-  optionalText,
-  passwordField,
-  requiredText,
-} from "./common";
+import { emailField, optionalPhoneField, optionalText, passwordField, requiredText } from "./common";
 
 export const forgotPasswordSchema = z.object({
   email: emailField("Email"),
@@ -45,7 +39,6 @@ export const inviteSchema = z.object({
   email: emailField("Email"),
   role: z.enum(INVITE_ROLE_VALUES, { error: "Please select a role" }),
 });
-export type InviteData = z.infer<typeof inviteSchema>;
 
 // Backend updateProfileSchema: displayName >= 1, valid email, photo optional.
 export const profileSchema = z.object({
@@ -56,7 +49,3 @@ export const profileSchema = z.object({
   email: z.union([z.literal(""), emailField("Email")]).optional(),
   languages: z.string().optional(),
 });
-export type ProfileFormData = z.infer<typeof profileSchema>;
-
-export const reasonSchema = (label = "Reason") =>
-  z.object({ reason: requiredText(label, { min: 3, max: 500 }) });

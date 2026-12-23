@@ -62,14 +62,7 @@
         "columns": [
           {
             "title": "Top Marques",
-            "items": [
-              "Rolls-Royce",
-              "Bentley",
-              "Ferrari",
-              "Lamborghini",
-              "Porsche",
-              "Aston Martin"
-            ]
+            "items": ["Rolls-Royce", "Bentley", "Ferrari", "Lamborghini", "Porsche", "Aston Martin"]
           },
           {
             "title": "Car Styles",
@@ -83,12 +76,7 @@
           },
           {
             "title": "Collections",
-            "items": [
-              "UAE One-Offs",
-              "Low-Mileage Icons",
-              "Collector Grade",
-              "Factory Special Orders"
-            ]
+            "items": ["UAE One-Offs", "Low-Mileage Icons", "Collector Grade", "Factory Special Orders"]
           }
         ],
         "featured": {
@@ -100,28 +88,15 @@
         "columns": [
           {
             "title": "Categories",
-            "items": [
-              "Superyachts",
-              "Mega Yachts",
-              "Explorer Yachts",
-              "Motor Yachts"
-            ]
+            "items": ["Superyachts", "Mega Yachts", "Explorer Yachts", "Motor Yachts"]
           },
           {
             "title": "Use & Lifestyle",
-            "items": [
-              "Private Ownership",
-              "Charter-Ready",
-              "Long-Range Cruisers"
-            ]
+            "items": ["Private Ownership", "Charter-Ready", "Long-Range Cruisers"]
           },
           {
             "title": "Collections",
-            "items": [
-              "UAE-Based Yachts",
-              "New-Build Opportunities",
-              "Turnkey Charter Assets"
-            ]
+            "items": ["UAE-Based Yachts", "New-Build Opportunities", "Turnkey Charter Assets"]
           }
         ],
         "featured": {
@@ -133,27 +108,15 @@
         "columns": [
           {
             "title": "Aircraft Types",
-            "items": [
-              "Light Jets",
-              "Midsize Jets",
-              "Long-Range Jets"
-            ]
+            "items": ["Light Jets", "Midsize Jets", "Long-Range Jets"]
           },
           {
             "title": "Ownership",
-            "items": [
-              "Private Ownership",
-              "Fractional Opportunities",
-              "Charter-Ready Aircraft"
-            ]
+            "items": ["Private Ownership", "Fractional Opportunities", "Charter-Ready Aircraft"]
           },
           {
             "title": "Collections",
-            "items": [
-              "Low-Hours Aircraft",
-              "UAE-Registered Jets",
-              "Intercontinental Range"
-            ]
+            "items": ["Low-Hours Aircraft", "UAE-Registered Jets", "Intercontinental Range"]
           }
         ],
         "featured": {
@@ -165,20 +128,11 @@
         "columns": [
           {
             "title": "Categories",
-            "items": [
-              "Rare Watches",
-              "Automotive Memorabilia",
-              "Aviation Collectibles",
-              "Design Objects"
-            ]
+            "items": ["Rare Watches", "Automotive Memorabilia", "Aviation Collectibles", "Design Objects"]
           },
           {
             "title": "Collections",
-            "items": [
-              "Investment Grade",
-              "Limited Production",
-              "Provenance Verified"
-            ]
+            "items": ["Investment Grade", "Limited Production", "Provenance Verified"]
           }
         ],
         "featured": {
@@ -267,68 +221,33 @@
       },
       {
         "title": "PROPERTY TYPES",
-        "items": [
-          "Luxury Penthouses",
-          "Beachfront Villas",
-          "High-end Apartments",
-          "Commercial Space"
-        ]
+        "items": ["Luxury Penthouses", "Beachfront Villas", "High-end Apartments", "Commercial Space"]
       },
       {
         "title": "LIFESTYLE",
-        "items": [
-          "Golf Course Living",
-          "Waterfront Homes",
-          "Skyline Views",
-          "Gated Communities"
-        ]
+        "items": ["Golf Course Living", "Waterfront Homes", "Skyline Views", "Gated Communities"]
       },
       {
         "title": "NEW PROJECTS",
-        "items": [
-          "Emaar Beachfront",
-          "Dubai Hills Estate",
-          "Port De La Mer",
-          "District One"
-        ]
+        "items": ["Emaar Beachfront", "Dubai Hills Estate", "Port De La Mer", "District One"]
       }
     ],
     "cars": [
       {
         "title": "TOP BRANDS",
-        "items": [
-          "Bugatti",
-          "Ferrari",
-          "Lamborghini",
-          "Rolls-Royce"
-        ]
+        "items": ["Bugatti", "Ferrari", "Lamborghini", "Rolls-Royce"]
       },
       {
         "title": "BODY TYPES",
-        "items": [
-          "Coupe",
-          "Convertible",
-          "SUV",
-          "Sedan"
-        ]
+        "items": ["Coupe", "Convertible", "SUV", "Sedan"]
       },
       {
         "title": "SERVICES",
-        "items": [
-          "Buy",
-          "Sell",
-          "Consign",
-          "Detailing"
-        ]
+        "items": ["Buy", "Sell", "Consign", "Detailing"]
       },
       {
         "title": "SHOWROOMS",
-        "items": [
-          "Sheikh Zayed Road",
-          "Dubai Marina",
-          "Al Quoz",
-          "Downtown"
-        ]
+        "items": ["Sheikh Zayed Road", "Dubai Marina", "Al Quoz", "Downtown"]
       }
     ]
   },
@@ -425,74 +344,32 @@
       "about": {
         "title": "ABOUT",
         "links": [
-          [
-            "About My Dubai Broker",
-            "/about"
-          ],
-          [
-            "Trusted Journeys",
-            "/trusted-journeys"
-          ],
-          [
-            "How We Verify Listings",
-            "/select-category"
-          ],
-          [
-            "Buying Safely",
-            "/buying-standards"
-          ]
+          ["About My Dubai Broker", "/about"],
+          ["Trusted Journeys", "/trusted-journeys"],
+          ["How We Verify Listings", "/select-category"],
+          ["Buying Safely", "/buying-standards"]
         ]
       },
       "sellers": {
         "title": "FOR SELLERS & BRANDS",
         "links": [
-          [
-            "Sell With Us",
-            "/contact"
-          ],
-          [
-            "Advertising Solutions",
-            "/brand-visibility"
-          ],
-          [
-            "Business & Marketing Terms",
-            "/business-terms"
-          ]
+          ["Sell With Us", "/contact"],
+          ["Advertising Solutions", "/brand-visibility"],
+          ["Business & Marketing Terms", "/business-terms"]
         ]
       },
       "legal": {
         "title": "LEGAL TERMS",
         "links": [
-          [
-            "Terms of Use",
-            "/terms"
-          ],
-          [
-            "Privacy Policy",
-            "/privacy"
-          ],
-          [
-            "Verified Buying Standards",
-            "/buying-standards"
-          ],
-          [
-            "Listing Removal & Data Request",
-            "#"
-          ]
+          ["Terms of Use", "/terms"],
+          ["Privacy Policy", "/privacy"],
+          ["Verified Buying Standards", "/buying-standards"],
+          ["Listing Removal & Data Request", "/contact"]
         ]
       },
       "support": {
         "title": "SUPPORT",
-        "links": [
-          [
-            "Help & FAQ",
-            "/faq"
-          ],
-          [
-            "Contact Us",
-            "/contact"
-          ]
-        ]
+        "links": [["Help & FAQ", "/faq"], ["Contact Us", "/contact"]]
       }
     },
     "copyright": "© {{year}} My Dubai Broker. All rights reserved.",

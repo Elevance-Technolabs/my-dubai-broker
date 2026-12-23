@@ -1,26 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CompanyService } from "@/services/company.service";
+import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
 import { ACTIVITY_LABELS } from "@/components/admin/LeadDetailDrawer";
+import { Tabs } from "@/components/admin/Navigation";
+import { Pill, StatusPill } from "@/components/admin/Pill";
+import { Drawer } from "@/components/admin/Popups";
+import { Spinner } from "@/components/admin/Spinner";
 import { auditLabel } from "@/lib/auditLabels";
-import {
-  Drawer,
-  EmptyState,
-  Pill,
-  SectionCard,
-  Spinner,
-  StatTile,
-  StatusPill,
-  Tabs,
-  fmtDate,
-  fmtGst,
-  fmtMinutes,
-  fmtPercent,
-  humanize,
-} from "@/components/admin/AdminUI";
+import { fmtDate, fmtGst, fmtMinutes, fmtPercent, humanize } from "@/lib/utils/format";
+import { CompanyService } from "@/services/company.service";
+import type { TeamMemberProfile } from "@/types/api/company";
 
 type Tab = "overview" | "listings" | "leads" | "activity";
 
@@ -39,9 +31,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * respond, and everything they did (lead work and account activity).
  */
 export default function TeamMemberDrawer({ userId, onClose }: { userId: string | null; onClose: () => void }) {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<TeamMemberProfile | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loads when another person is opened
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -49,7 +42,7 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
     setTab("overview");
     CompanyService.getTeamMemberProfile(userId).then((res) => {
       if (cancelled) return;
-      if (res.success) setData(res.data);
+      if (res.success && res.data) setData(res.data);
       else {
         toast.error(res.error || "Could not open this profile");
         onClose();
@@ -58,7 +51,6 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   const u = data?.user;
@@ -79,7 +71,7 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
         ) : null
       }
     >
-      {!data ? (
+      {!data || !u ? (
         <Spinner />
       ) : (
         <div>
@@ -146,9 +138,12 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
             <SectionCard title="Listings">
               {data.listings.rows.length ? (
                 <ul className="divide-y divide-gray-50">
-                  {data.listings.rows.map((l: any) => (
+                  {data.listings.rows.map((l) => (
                     <li key={l.id}>
-                      <Link href={`/listings/${l.id}`} className="flex items-center gap-4 py-3 text-sm hover:text-luxury-gold">
+                      <Link
+                        href={`/listings/${l.id}`}
+                        className="flex items-center gap-4 py-3 text-sm hover:text-luxury-gold"
+                      >
                         <span className="flex-1 min-w-0">
                           <span className="block truncate text-luxury-black">{l.title}</span>
                           <span className="block text-xs text-gray-500">
@@ -180,7 +175,7 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
             <SectionCard title="Leads assigned">
               {data.leadRows?.length ? (
                 <ul className="divide-y divide-gray-50">
-                  {data.leadRows.map((l: any) => (
+                  {data.leadRows.map((l) => (
                     <li key={l.id}>
                       <Link
                         href={`/dashboard/leads?lead=${l.id}`}
@@ -208,7 +203,9 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
               ) : (
                 <EmptyState message="No leads assigned." />
               )}
-              {(data.leadRows?.length ?? 0) >= 30 && <p className="text-xs text-gray-500 mt-3">Showing the 30 most recent.</p>}
+              {(data.leadRows?.length ?? 0) >= 30 && (
+                <p className="text-xs text-gray-500 mt-3">Showing the 30 most recent.</p>
+              )}
             </SectionCard>
           )}
 
@@ -231,7 +228,9 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
                           e.title
                         )}
                       </p>
-                      {e.note && <p className="text-sm text-gray-600 mt-0.5 whitespace-pre-wrap break-words">{e.note}</p>}
+                      {e.note && (
+                        <p className="text-sm text-gray-600 mt-0.5 whitespace-pre-wrap break-words">{e.note}</p>
+                      )}
                       <p className="text-xs text-gray-500 mt-0.5">{fmtGst(e.at)}</p>
                     </li>
                   ))}
@@ -250,14 +249,14 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
 const CONTACTS = new Set(["CALL", "WHATSAPP", "EMAIL", "MEETING"]);
 
 /** Lead work (calls, notes, stage changes, follow-ups) and account events, newest first. */
-function timeline(data: any, name?: string) {
-  const leadWork = (data.leadWork ?? []).map((a: any) => {
+function timeline(data: TeamMemberProfile, name?: string) {
+  const leadWork = (data.leadWork ?? []).map((a) => {
     const what =
       a.type === "FOLLOW_UP_SCHEDULED" && a.metadata?.rescheduledFrom
         ? "Follow-up moved"
         : a.type === "STAGE_CHANGE" && a.metadata?.from
           ? `Stage ${humanize(a.metadata.from)} → ${humanize(a.metadata.to)}`
-          : ACTIVITY_LABELS[a.type] ?? humanize(a.type);
+          : (ACTIVITY_LABELS[a.type] ?? humanize(a.type));
     return {
       key: `lead-${a.id}`,
       at: a.createdAt as string,
@@ -267,7 +266,7 @@ function timeline(data: any, name?: string) {
       highlight: CONTACTS.has(a.type),
     };
   });
-  const account = (data.activity ?? []).map((a: any, i: number) => ({
+  const account = (data.activity ?? []).map((a, i) => ({
     key: `audit-${i}`,
     at: a.at as string,
     title: a.actor && a.actor !== name ? `${auditLabel(a.action)} · by ${a.actor}` : auditLabel(a.action),

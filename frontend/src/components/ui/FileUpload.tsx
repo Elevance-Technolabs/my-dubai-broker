@@ -1,12 +1,14 @@
 "use client";
 "use no memo";
 
-import React, { useState, useRef } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
-import { cn } from "@/lib/utils/cn";
-import { Upload, X, FileText, CheckCircle2 } from "lucide-react";
+import { CheckCircle2, FileText, Upload, X } from "lucide-react";
+import type React from "react";
+import { useState } from "react";
+import { useController, useFormContext } from "react-hook-form";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils/cn";
 import { ALLOWED_DOCUMENT_TYPES, validateImageFile } from "@/lib/utils/r2Upload";
+import { useFieldError } from "./formField";
 
 interface FileUploadProps {
   id: string;
@@ -27,16 +29,15 @@ const FileUpload: React.FC<FileUploadProps> = ({
   helperText,
   isMandatory,
 }) => {
-  const { register, setValue, control, formState: { errors } } = useFormContext();
+  const { setValue, control } = useFormContext();
   const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const files = useWatch({
-    control,
-    name: id,
-  });
+  // Controlled, not registered: a registered file input puts its own (always
+  // emptied) file list into the form as soon as it loses focus.
+  const { field } = useController({ control, name: id });
+  const files = field.value;
 
-  const fieldError = errors?.[id]?.message as string | undefined;
+  const fieldError = useFieldError(id);
 
   // Reject unsupported / oversized files up front with a toast naming the
   // file, rather than failing later during the upload.
@@ -106,8 +107,11 @@ const FileUpload: React.FC<FileUploadProps> = ({
     if (multiple && Array.isArray(files)) {
       return (
         <div className="mt-4 space-y-2">
-          {files.map((file: File, idx: number) => (
-            <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 animate-fade-in-up">
+          {files.map((file: File, idx) => (
+            <div
+              key={`${file.name}-${file.lastModified}`}
+              className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 animate-fade-in-up"
+            >
               <div className="flex items-center gap-3">
                 <FileText size={18} className="text-gold" />
                 <span className="text-xs font-medium text-slate-700 truncate max-w-[200px]">{file.name}</span>
@@ -144,59 +148,57 @@ const FileUpload: React.FC<FileUploadProps> = ({
     );
   };
 
-  const { ref: registerRef, ...registerFields } = register(id);
-
   return (
     <div className={cn("flex flex-col group", className)}>
-      <label className="text-xs font-bold text-slate-600 uppercase tracking-widest mb-2 ml-1">
+      <label htmlFor={id} className="text-xs font-bold text-slate-600 uppercase tracking-widest mb-2 ml-1">
         {label} {isMandatory && <span className="text-red-500">*</span>}
       </label>
 
-      <div
+      <label
+        htmlFor={id}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={() => fileInputRef.current?.click()}
         className={cn(
-          "border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center transition-all cursor-pointer group hover:bg-slate-50",
+          "relative focus-within:border-gold border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center transition-all cursor-pointer group hover:bg-slate-50",
           isDragging ? "border-gold bg-gold/5 scale-[1.02]" : "border-slate-200 bg-white",
           fieldError ? "border-red-300 bg-red-50" : "hover:border-gold/50",
-          files && !multiple ? "hidden" : "flex"
+          files && !multiple ? "hidden" : "flex",
         )}
       >
         <input
-          {...registerFields}
+          name={id}
           type="file"
           id={id}
           data-id={id}
-          className="hidden"
+          className="sr-only"
           accept={accept}
           multiple={multiple}
           onChange={handleFileChange}
-          ref={(e) => {
-            registerRef(e);
-            fileInputRef.current = e;
-          }}
+          onBlur={field.onBlur}
+          ref={field.ref}
         />
 
-        <div className={cn(
-          "w-12 h-12 rounded-full flex items-center justify-center mb-4 transition-all duration-300",
-          isDragging ? "bg-gold text-white" : "bg-slate-50 text-slate-400 group-hover:text-gold group-hover:bg-gold/10"
-        )}>
+        <div
+          className={cn(
+            "w-12 h-12 rounded-full flex items-center justify-center mb-4 transition-all duration-300",
+            isDragging
+              ? "bg-gold text-white"
+              : "bg-slate-50 text-slate-400 group-hover:text-gold group-hover:bg-gold/10",
+          )}
+        >
           <Upload size={24} strokeWidth={1.5} />
         </div>
 
         <span className="text-xs font-bold text-slate-900 mb-1">Drag & Drop or Click to Upload</span>
         <span className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">
-          {helperText || `Maximum size 5MB (${accept || 'All formats'})`}
+          {helperText || `Maximum size 5MB (${accept || "All formats"})`}
         </span>
-      </div>
+      </label>
 
       {renderFilePreview()}
 
-      {fieldError && (
-        <p className="text-xs text-red-500 mt-2 ml-1 animate-pulse">{fieldError}</p>
-      )}
+      {fieldError && <p className="text-xs text-red-500 mt-2 ml-1 animate-pulse">{fieldError}</p>}
     </div>
   );
 };

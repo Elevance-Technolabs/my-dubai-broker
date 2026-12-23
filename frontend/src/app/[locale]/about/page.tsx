@@ -1,24 +1,20 @@
-import React from "react";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
-import { getDictionary } from "@/i18n/getDictionary";
-import { Locale, LocaleParams } from "@/i18n/config";
-import SectionWrapper from "@/components/layout/SectionWrapper";
-import Newsletter from "@/components/newsletter/Newsletter";
-import PageHero from "@/components/layout/PageHero";
-import RedefiningSection from "@/components/about/RedefiningSection";
 import ConfidenceOpportunity from "@/components/about/ConfidenceOpportunity";
-import VerifiedCategories from "@/components/about/VerifiedCategories";
-import MarketplaceVerification from "@/components/about/MarketplaceVerification";
-import TrustTechnology from "@/components/about/TrustTechnology";
 import EmpoweringSection from "@/components/about/EmpoweringSection";
 import FutureCTA from "@/components/about/FutureCTA";
+import MarketplaceVerification from "@/components/about/MarketplaceVerification";
+import RedefiningSection from "@/components/about/RedefiningSection";
+import TrustTechnology from "@/components/about/TrustTechnology";
+import VerifiedCategories from "@/components/about/VerifiedCategories";
+import Footer from "@/components/layout/Footer";
+import Navbar from "@/components/layout/Navbar";
+import PageHero from "@/components/layout/PageHero";
+import type { Locale, LocaleParams } from "@/i18n/config";
+import { getDictionary } from "@/i18n/getDictionary";
+import { pageMetadata } from "@/lib/seo";
 
-export default async function AboutPage({
-  params,
-}: {
-  params: Promise<LocaleParams>;
-}) {
+export const generateMetadata = pageMetadata("/about");
+
+export default async function AboutPage({ params }: { params: Promise<LocaleParams> }) {
   const { locale } = await params;
   const t = await getDictionary(locale, ["home", "about"]);
 

@@ -1,30 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { toast } from "sonner";
 import { ExternalLink, FileText } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { actionLinkClass } from "@/components/admin/ActionButton";
+import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
+import { Tabs } from "@/components/admin/Navigation";
+import { BackLink } from "@/components/admin/PageHeader";
+import { Pill, StatusPill } from "@/components/admin/Pill";
+import { Spinner } from "@/components/admin/Spinner";
+import { auditChanges, auditLabel, auditSeverity } from "@/lib/auditLabels";
+import { fmtDate, fmtGst, fmtMinutes, fmtMoney, fmtPercent, humanize } from "@/lib/utils/format";
 import { AdminService } from "@/services/admin.service";
 import { DEAL_STATUS_LABELS, DEAL_TYPE_LABELS } from "@/services/deal.service";
-import { auditChanges, auditLabel, auditSeverity } from "@/lib/auditLabels";
-import {
-  BackLink,
-  actionLinkClass,
-  EmptyState,
-  Pill,
-  SectionCard,
-  Spinner,
-  StatTile,
-  StatusPill,
-  Tabs,
-  fmtDate,
-  fmtGst,
-  fmtMinutes,
-  fmtMoney,
-  fmtPercent,
-  humanize,
-} from "@/components/admin/AdminUI";
-import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
+import type { Company360 } from "@/types/api/admin";
 
 type Tab = "overview" | "documents" | "team" | "listings" | "leads" | "deals" | "timeline";
 const LISTING_TABS = [
@@ -48,7 +39,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 /** Company 360: one company's identity, documents, team, listings, enquiries, verified deals and history. */
 export default function AdminCompany360View({ id }: { id: string }) {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<Company360 | null>(null);
+  const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<Tab>("overview");
   const [listingTab, setListingTab] = useState<ListingTab>("live");
   const [openLeadId, setOpenLeadId] = useState<string | null>(null);
@@ -57,10 +49,10 @@ export default function AdminCompany360View({ id }: { id: string }) {
     let cancelled = false;
     AdminService.getCompany360(id).then((res) => {
       if (cancelled) return;
-      if (res.success) setData(res.data);
+      if (res.success && res.data) setData(res.data);
       else {
         toast.error(res.error || "Could not open this company");
-        setData(false);
+        setFailed(true);
       }
     });
     return () => {
@@ -68,11 +60,12 @@ export default function AdminCompany360View({ id }: { id: string }) {
     };
   }, [id]);
 
-  const c = data?.company;
-  const rows: any[] = useMemo(() => (data ? data.listings.rows.filter((l: any) => l.state === listingTab) : []), [data, listingTab]);
+  const rows = useMemo(
+    () => (data ? data.listings.rows.filter((l) => l.state === listingTab) : []),
+    [data, listingTab],
+  );
 
-  if (data === null) return <Spinner />;
-  if (data === false) {
+  if (failed) {
     return (
       <div className="animate-fade-in-up">
         <BackLink href="/admin/companies" label="Company approvals" />
@@ -80,9 +73,11 @@ export default function AdminCompany360View({ id }: { id: string }) {
       </div>
     );
   }
+  if (!data) return <Spinner />;
+  const c = data.company;
 
-  const verifiedSales = data.deals.totals.filter((t: any) => t.dealType === "SALE");
-  const verifiedRentals = data.deals.totals.filter((t: any) => t.dealType !== "SALE");
+  const verifiedSales = data.deals.totals.filter((t) => t.dealType === "SALE");
+  const verifiedRentals = data.deals.totals.filter((t) => t.dealType !== "SALE");
 
   return (
     <div className="animate-fade-in-up">
@@ -90,7 +85,6 @@ export default function AdminCompany360View({ id }: { id: string }) {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
         <div className="flex items-center gap-5 min-w-0">
           {c.companyLogoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={c.companyLogoUrl} alt="" className="w-16 h-16 object-contain border border-gray-100 bg-white" />
           ) : (
             <div className="w-16 h-16 bg-luxury-black text-luxury-gold flex items-center justify-center font-serif text-xl">
@@ -129,14 +123,27 @@ export default function AdminCompany360View({ id }: { id: string }) {
       {tab === "overview" && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatTile label="Live listings" value={data.listings.counts.live} tone="green" onClick={() => { setTab("listings"); setListingTab("live"); }} />
+            <StatTile
+              label="Live listings"
+              value={data.listings.counts.live}
+              tone="green"
+              onClick={() => {
+                setTab("listings");
+                setListingTab("live");
+              }}
+            />
             <StatTile label="Enquiries (90 days)" value={data.leads.total} onClick={() => setTab("leads")} />
             <StatTile
               label="Avg first response"
               value={<span className="text-2xl">{fmtMinutes(data.leads.avgFirstResponseMinutes)}</span>}
               hint={`Window ${fmtMinutes(data.leads.slaMinutes)} · answered in time ${fmtPercent(data.leads.responseRate)}`}
             />
-            <StatTile label="Overdue responses" value={data.leads.overdue} tone={data.leads.overdue ? "red" : "slate"} onClick={() => setTab("leads")} />
+            <StatTile
+              label="Overdue responses"
+              value={data.leads.overdue}
+              tone={data.leads.overdue ? "red" : "slate"}
+              onClick={() => setTab("leads")}
+            />
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <SectionCard title="Identity">
@@ -156,13 +163,16 @@ export default function AdminCompany360View({ id }: { id: string }) {
               </Row>
               <Row label="Reviewer">{c.assignedReviewer?.name ?? "Unassigned"}</Row>
               <Row label="Documents">
-                {c.documents.filter((d: any) => d.status === "VALID").length} of {c.documents.length} valid
+                {c.documents.filter((d) => d.status === "VALID").length} of {c.documents.length} valid
               </Row>
               {c.rejectionReason && <Row label="Last reason">{c.rejectionReason}</Row>}
               <Row label="Verified deals">
                 {verifiedSales.length || verifiedRentals.length
                   ? [...verifiedSales, ...verifiedRentals]
-                      .map((t: any) => `${t.count} ${DEAL_TYPE_LABELS[t.dealType as keyof typeof DEAL_TYPE_LABELS].toLowerCase()} · ${fmtMoney(t.value, t.currency)}`)
+                      .map(
+                        (t) =>
+                          `${t.count} ${DEAL_TYPE_LABELS[t.dealType as keyof typeof DEAL_TYPE_LABELS].toLowerCase()} · ${fmtMoney(t.value, t.currency)}`,
+                      )
                       .join(" / ")
                   : "None yet"}
               </Row>
@@ -171,10 +181,11 @@ export default function AdminCompany360View({ id }: { id: string }) {
           <SectionCard title="Review history">
             {c.statusHistory?.length ? (
               <ul className="divide-y divide-gray-50">
-                {c.statusHistory.slice(0, 10).map((h: any) => (
+                {c.statusHistory.slice(0, 10).map((h) => (
                   <li key={h.id} className="py-2 text-sm flex justify-between gap-4">
                     <span>
-                      {humanize(h.fromStatus) || "—"} → <span className="text-luxury-black">{humanize(h.toStatus)}</span>
+                      {humanize(h.fromStatus) || "—"} →{" "}
+                      <span className="text-luxury-black">{humanize(h.toStatus)}</span>
                       {h.reason && <span className="block text-xs text-gray-500">{h.reason}</span>}
                     </span>
                     <span className="text-xs text-gray-400 text-right shrink-0">
@@ -197,13 +208,15 @@ export default function AdminCompany360View({ id }: { id: string }) {
           <p className="text-xs text-gray-400 mb-3">Private files, visible to platform staff only.</p>
           {c.documents.length ? (
             <ul className="divide-y divide-gray-50">
-              {c.documents.map((d: any) => (
+              {c.documents.map((d) => (
                 <li key={d.id} className="py-3 flex flex-wrap items-center gap-4 text-sm">
                   <FileText size={16} className="text-gray-400" aria-hidden="true" />
                   <div className="flex-1 min-w-[200px]">
                     <p className="text-luxury-black">{humanize(d.documentType)}</p>
                     <p className="text-xs text-gray-500">
-                      {[d.documentNumber, d.issuingAuthority, d.expiryDate ? `expires ${fmtDate(d.expiryDate)}` : null].filter(Boolean).join(" · ") || "—"}
+                      {[d.documentNumber, d.issuingAuthority, d.expiryDate ? `expires ${fmtDate(d.expiryDate)}` : null]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
                     </p>
                   </div>
                   <StatusPill status={d.status} />
@@ -226,25 +239,38 @@ export default function AdminCompany360View({ id }: { id: string }) {
           <table className="w-full text-left text-sm min-w-[820px]">
             <thead>
               <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
-                {["Member", "Role", "Status", "Listings (live)", "Enquiries (open)", "Avg first response", ""].map((h) => (
-                  <th key={h} className="px-4 py-3 font-bold">{h}</th>
-                ))}
+                {["Member", "Role", "Status", "Listings (live)", "Enquiries (open)", "Avg first response", ""].map(
+                  (h) => (
+                    <th key={h} className="px-4 py-3 font-bold">
+                      {h}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {data.team.map((u: any) => (
+              {data.team.map((u) => (
                 <tr key={u.id}>
                   <td className="px-4 py-3">
                     <p className="text-luxury-black">{u.name}</p>
                     <p className="text-xs text-slate-500">{u.email}</p>
                   </td>
                   <td className="px-4 py-3">{humanize(u.role)}</td>
-                  <td className="px-4 py-3">{u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}</td>
-                  <td className="px-4 py-3">{u.listings.total} ({u.listings.live})</td>
-                  <td className="px-4 py-3">{u.leads.total} ({u.leads.open})</td>
+                  <td className="px-4 py-3">
+                    {u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}
+                  </td>
+                  <td className="px-4 py-3">
+                    {u.listings.total} ({u.listings.live})
+                  </td>
+                  <td className="px-4 py-3">
+                    {u.leads.total} ({u.leads.open})
+                  </td>
                   <td className="px-4 py-3">{fmtMinutes(u.leads.avgFirstResponseMinutes)}</td>
                   <td className="px-4 py-3 text-right">
-                    <Link href={`/admin/users/${u.id}`} className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold">
+                    <Link
+                      href={`/admin/users/${u.id}`}
+                      className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold"
+                    >
                       Profile
                     </Link>
                   </td>
@@ -274,7 +300,6 @@ export default function AdminCompany360View({ id }: { id: string }) {
                   className="flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm"
                 >
                   {l.photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={l.photo} alt="" loading="lazy" className="w-16 h-12 object-cover bg-gray-100" />
                   ) : (
                     <div className="w-16 h-12 bg-gray-100" />
@@ -287,7 +312,9 @@ export default function AdminCompany360View({ id }: { id: string }) {
                   </div>
                   {l.hasPendingChanges && <Pill tone="amber">Edits waiting</Pill>}
                   <StatusPill status={l.approvalStatus} />
-                  <span className="w-32 text-right whitespace-nowrap">{l.price != null ? fmtMoney(l.price, l.currency) : "—"}</span>
+                  <span className="w-32 text-right whitespace-nowrap">
+                    {l.price != null ? fmtMoney(l.price, l.currency) : "—"}
+                  </span>
                 </Link>
               ))}
             </div>
@@ -299,12 +326,27 @@ export default function AdminCompany360View({ id }: { id: string }) {
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatTile label="Open enquiries" value={data.leads.open} />
-            <StatTile label="Answered in time" value={fmtPercent(data.leads.responseRate)} hint={`Window ${fmtMinutes(data.leads.slaMinutes)}`} />
-            <StatTile label="Overdue responses" value={data.leads.overdue} tone={data.leads.overdue ? "red" : "slate"} />
-            <StatTile label="Overdue follow-ups" value={data.leads.followUpsOverdue} tone={data.leads.followUpsOverdue ? "amber" : "slate"} />
+            <StatTile
+              label="Answered in time"
+              value={fmtPercent(data.leads.responseRate)}
+              hint={`Window ${fmtMinutes(data.leads.slaMinutes)}`}
+            />
+            <StatTile
+              label="Overdue responses"
+              value={data.leads.overdue}
+              tone={data.leads.overdue ? "red" : "slate"}
+            />
+            <StatTile
+              label="Overdue follow-ups"
+              value={data.leads.followUpsOverdue}
+              tone={data.leads.followUpsOverdue ? "amber" : "slate"}
+            />
           </div>
           <div className="flex justify-end">
-            <Link href={`/admin/leads?companyId=${c.id}`} className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold">
+            <Link
+              href={`/admin/leads?companyId=${c.id}`}
+              className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold"
+            >
               All enquiries in Leads →
             </Link>
           </div>
@@ -312,7 +354,7 @@ export default function AdminCompany360View({ id }: { id: string }) {
             <EmptyState message="No enquiries yet." />
           ) : (
             <div className="bg-white border border-gray-100 divide-y divide-slate-50">
-              {data.leads.recent.map((l: any) => (
+              {data.leads.recent.map((l) => (
                 <button
                   key={l.id}
                   type="button"
@@ -339,12 +381,17 @@ export default function AdminCompany360View({ id }: { id: string }) {
           <EmptyState message="No closed deals reported yet." />
         ) : (
           <div className="bg-white border border-gray-100 divide-y divide-slate-50">
-            {data.deals.claims.map((d: any) => (
-              <Link key={d.id} href={`/admin/deals?deal=${d.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm">
+            {data.deals.claims.map((d) => (
+              <Link
+                key={d.id}
+                href={`/admin/deals?deal=${d.id}`}
+                className="flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm"
+              >
                 <div className="flex-1 min-w-0">
                   <p className="truncate text-luxury-black">{d.listing.title}</p>
                   <p className="text-xs text-slate-500">
-                    {DEAL_TYPE_LABELS[d.dealType as keyof typeof DEAL_TYPE_LABELS]} · {d.agent.name} · {fmtDate(d.createdAt)}
+                    {DEAL_TYPE_LABELS[d.dealType as keyof typeof DEAL_TYPE_LABELS]} · {d.agent.name} ·{" "}
+                    {fmtDate(d.createdAt)}
                   </p>
                 </div>
                 <span className="whitespace-nowrap">{fmtMoney(d.value, d.currency)}</span>
@@ -362,15 +409,19 @@ export default function AdminCompany360View({ id }: { id: string }) {
             <EmptyState message="No activity recorded yet." />
           ) : (
             <ol className="relative border-l border-gray-100 ml-2">
-              {data.timeline.map((e: any, i: number) => {
+              {data.timeline.map((e, i) => {
                 const changes = auditChanges(e.previousValue, e.newValue);
                 return (
-                  <li key={i} className="ml-5 pb-5 last:pb-0">
+                  <li key={`${e.at}-${e.action}-${i}`} className="ml-5 pb-5 last:pb-0">
                     <span
                       className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${auditSeverity(e.action) === "major" ? "bg-luxury-gold" : "bg-gray-300"}`}
                       aria-hidden="true"
                     />
-                    <p className="text-sm text-luxury-black">{e.kind === "status" ? e.action.replace("company.status", "Company status") : auditLabel(e.action)}</p>
+                    <p className="text-sm text-luxury-black">
+                      {e.kind === "status"
+                        ? e.action.replace("company.status", "Company status")
+                        : auditLabel(e.action)}
+                    </p>
                     {changes.length > 0 && (
                       <p className="text-xs text-gray-500 mt-0.5">
                         {changes.map((ch) => `${ch.label}: ${ch.from} → ${ch.to}`).join(" · ")}

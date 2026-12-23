@@ -1,38 +1,37 @@
 import BrandStrip from "@/components/category/BrandStrip";
-import PopularSearches from "@/components/category/PopularSearches";
 import CategoryListings from "@/components/category/CategoryListings";
-import { Listing } from "@/types/listing";
+import PopularSearches from "@/components/category/PopularSearches";
+import YachtingEssentials from "@/components/category/yacht/YachtingEssentials";
 import SectionWrapper from "@/components/layout/SectionWrapper";
-import YachtingEssentials from "../category/yatch/YachtingEssentials";
+import type { CategoryDict } from "@/types/dictionary";
+import type { Listing } from "@/types/listing";
 
 type Props = {
-    type: string;
-    dict: any;
-    listings: Listing[];
+  type: string;
+  t: CategoryDict;
+  listings: Listing[];
 };
 
-const YachtListingView = ({ type, dict, listings }: Props) => {
-    return (
-        <>
-            <SectionWrapper>
-                <BrandStrip type={type} isYachts />
-            </SectionWrapper>
+const YachtListingView = ({ type, t, listings }: Props) => {
+  return (
+    <>
+      <SectionWrapper>
+        <BrandStrip isYachts />
+      </SectionWrapper>
 
-            <SectionWrapper>
-                <PopularSearches category="yachts" dict={dict} />
-            </SectionWrapper>
+      <SectionWrapper>
+        <PopularSearches category="yachts" t={t} />
+      </SectionWrapper>
 
+      <SectionWrapper bg="bg-bg-light">
+        <CategoryListings listings={listings} type={type} />
+      </SectionWrapper>
 
-            <SectionWrapper bg="bg-bg-light">
-                <CategoryListings listings={listings} type={type} />
-            </SectionWrapper>
-
-
-            <SectionWrapper>
-                <YachtingEssentials dict={dict} />
-            </SectionWrapper>
-        </>
-    );
+      <SectionWrapper>
+        <YachtingEssentials t={t.exploreFurther} />
+      </SectionWrapper>
+    </>
+  );
 };
 
 export default YachtListingView;

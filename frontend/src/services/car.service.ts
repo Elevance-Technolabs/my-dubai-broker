@@ -1,7 +1,6 @@
-import { CarFormData } from "@/lib/schemas/carSchema";
+import type { CarFormData } from "@/lib/schemas/carSchema";
 import { toCommonPayload } from "@/lib/schemas/listingBase";
-import { apiRequest, ApiResponse } from "../core/api";
-import { UploadService } from "@/services/upload.service";
+import { createListingFormService } from "./listingForm.service";
 
 // Cars are CARS-category listings on the unified /listings API.
 // Sale -> sale price; rent per day -> daily rate; rent per month -> monthly rent.
@@ -43,31 +42,4 @@ const toListingPayload = (data: CarFormData) => ({
   },
 });
 
-export const carService = {
-  createCar: async (data: CarFormData): Promise<ApiResponse<any>> => {
-    return UploadService.sendWithPhotos(
-      "/listings",
-      "POST",
-      toListingPayload(data),
-    );
-  },
-  getCar: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest(`/listings/${id}`);
-  },
-  updateCar: async (
-    id: string,
-    data: CarFormData,
-  ): Promise<ApiResponse<any>> => {
-    return UploadService.sendWithPhotos(
-      `/listings/${id}`,
-      "PUT",
-      toListingPayload(data),
-    );
-  },
-  // Deleting keeps the listing on record as history (see listing.service).
-  deleteCar: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest(`/listings/${id}`, {
-      method: "DELETE",
-    });
-  },
-};
+export const carService = createListingFormService(toListingPayload);

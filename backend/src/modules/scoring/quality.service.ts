@@ -1,5 +1,6 @@
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { CompanyCategory, Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../prisma/client.js";
+import { DAY_MS } from "../../utils/time.js";
 
 /**
  * Listing Quality Score (plan Section 12).
@@ -10,8 +11,6 @@ import { prisma } from "../../prisma/client.js";
  * lists what is checked; a component's score is the share of its check
  * points earned, scaled to the component's `maxPoints`.
  */
-
-const DAY = 24 * 60 * 60 * 1000;
 
 export const COMPONENT_LABELS: Record<string, string> = {
 	required_details: "Required details",
@@ -31,7 +30,11 @@ type RuleCheck = {
 };
 
 type ScoringListing = Prisma.ListingGetPayload<{
-	include: { availability: true; company: { select: { status: true } }; permits: { select: { id: true } } };
+	include: {
+		availability: true;
+		company: { select: { status: true } };
+		permits: { select: { id: true } };
+	};
 }>;
 
 export type QualityCheckResult = {
@@ -43,18 +46,21 @@ export type QualityCheckResult = {
 
 export type QualityBreakdown = Record<
 	string,
-	{ label: string; score: number; maxPoints: number; checks: QualityCheckResult[] }
+	{
+		label: string;
+		score: number;
+		maxPoints: number;
+		checks: QualityCheckResult[];
+	}
 >;
 
 const hasPrice = (l: ScoringListing) =>
-	l.priceOnRequest ||
-	[l.salePrice, l.annualRent, l.monthlyRent, l.dailyRate, l.charterRate].some((p) => p != null);
+	l.priceOnRequest || [l.salePrice, l.annualRent, l.monthlyRent, l.dailyRate, l.charterRate].some((p) => p != null);
 
 // Words that suggest placeholder text rather than a real, specific title.
 const TEMPLATE_WORDS = /\b(test|lorem|ipsum|sample|dummy|untitled|asdf)\b/i;
 
-const availabilityDate = (l: ScoringListing) =>
-	l.availability?.confirmedAt ?? l.publishedAt ?? null;
+const availabilityDate = (l: ScoringListing) => l.availability?.confirmedAt ?? l.publishedAt ?? null;
 
 /** Returns whether a check passes, and the action that would fix it. */
 const evaluateCheck = (
@@ -72,7 +78,10 @@ const evaluateCheck = (
 					action: "Write a specific title of at least 20 characters (no placeholder text or all capitals)",
 				};
 			}
-			return { passed: l.title.trim().length >= 5, action: "Add a title of at least 5 characters" };
+			return {
+				passed: l.title.trim().length >= 5,
+				action: "Add a title of at least 5 characters",
+			};
 		case "description": {
 			const min = check.minLength ?? 20;
 			return {
@@ -87,7 +96,10 @@ const evaluateCheck = (
 		case "offeringType":
 			return { passed: !!l.offeringType, action: "Select an offering" };
 		case "price":
-			return { passed: hasPrice(l), action: "Add a price or mark it as price on request" };
+			return {
+				passed: hasPrice(l),
+				action: "Add a price or mark it as price on request",
+			};
 		case "photoUrls": {
 			const min = check.minCount ?? 1;
 			const missing = Math.max(0, min - l.photoUrls.length);
@@ -98,35 +110,59 @@ const evaluateCheck = (
 		}
 		case "coverImageUrl":
 			// The first photo is used as the cover when none is set separately.
-			return { passed: !!l.coverImageUrl || l.photoUrls.length > 0, action: "Add a cover image" };
+			return {
+				passed: !!l.coverImageUrl || l.photoUrls.length > 0,
+				action: "Add a cover image",
+			};
 		case "videoUrl":
 			return { passed: !!l.videoUrl, action: "Add a video" };
 		case "licenseNumber":
 			// Real Estate: an approved permit (listing_permits) takes the place of the number.
 			return l.category === "REAL_ESTATE"
-				? { passed: l.permits.length > 0, action: "Get the listing's permit approved" }
-				: { passed: !!l.licenseNumber?.trim(), action: "Add the permit, licence or registration number" };
+				? {
+						passed: l.permits.length > 0,
+						action: "Get the listing's permit approved",
+					}
+				: {
+						passed: !!l.licenseNumber?.trim(),
+						action: "Add the permit, licence or registration number",
+					};
 		case "company.status":
-			return { passed: l.company?.status === "APPROVED", action: "Company verification must be approved" };
+			return {
+				passed: l.company?.status === "APPROVED",
+				action: "Company verification must be approved",
+			};
 		case "city":
 			return { passed: !!l.city?.trim(), action: "Add the city" };
 		case "area":
-			return { passed: !!(l.area?.trim() || l.operatingBase?.trim()), action: "Add the area, community or operating base" };
+			return {
+				passed: !!(l.area?.trim() || l.operatingBase?.trim()),
+				action: "Add the area, community or operating base",
+			};
 		case "latitude":
-			return { passed: l.latitude != null && l.longitude != null, action: "Add the map location (coordinates)" };
+			return {
+				passed: l.latitude != null && l.longitude != null,
+				action: "Add the map location (coordinates)",
+			};
 		case "availability.confirmedAt": {
 			const confirmed = availabilityDate(l);
 			return {
-				passed: !!confirmed && now - confirmed.getTime() <= 30 * DAY,
+				passed: !!confirmed && now - confirmed.getTime() <= 30 * DAY_MS,
 				action: "Confirm the listing is still available",
 			};
 		}
 		case "updatedAt":
-			return { passed: now - l.updatedAt.getTime() <= 60 * DAY, action: "Review and update the listing details" };
+			return {
+				passed: now - l.updatedAt.getTime() <= 60 * DAY_MS,
+				action: "Review and update the listing details",
+			};
 		default: {
 			// Unknown field from a custom rule: pass when the field has a value.
 			const value = (l as Record<string, unknown>)[check.field];
-			return { passed: value != null && value !== "", action: `Complete: ${check.label}` };
+			return {
+				passed: value != null && value !== "",
+				action: `Complete: ${check.label}`,
+			};
 		}
 	}
 };
@@ -142,9 +178,12 @@ export const RATING_LABELS: Record<string, string> = {
 };
 
 /** Active rules: the highest version of each component, global or for this category. */
-export const getActiveQualityRules = async (category?: string) => {
+export const getActiveQualityRules = async (category?: CompanyCategory) => {
 	const rules = await prisma.qualityRule.findMany({
-		where: { isActive: true, OR: [{ category: null }, ...(category ? [{ category: category as any }] : [])] },
+		where: {
+			isActive: true,
+			OR: [{ category: null }, ...(category ? [{ category: category }] : [])],
+		},
 		orderBy: [{ version: "desc" }],
 	});
 	const byComponent = new Map<string, (typeof rules)[number]>();
@@ -175,7 +214,12 @@ export const computeQuality = async (listing: ScoringListing) => {
 			const { passed, action } = evaluateCheck(rule.component, check, listing, now);
 			const points = Math.round(check.points * scale * toHundred * 10) / 10;
 			if (passed) earned += check.points;
-			return { label: check.label, points, passed, ...(passed ? {} : { action }) };
+			return {
+				label: check.label,
+				points,
+				passed,
+				...(passed ? {} : { action }),
+			};
 		});
 		const componentScore = Math.round(earned * scale);
 		breakdown[rule.component] = {
@@ -190,7 +234,12 @@ export const computeQuality = async (listing: ScoringListing) => {
 	// Scale to 100 when components are switched off or re-weighted.
 	const finalScore = maxTotal > 0 ? Math.round((score / maxTotal) * 100) : 0;
 	const ruleVersion = rules.reduce((max, r) => Math.max(max, r.version), 1);
-	return { score: finalScore, rating: ratingFor(finalScore), breakdown, ruleVersion };
+	return {
+		score: finalScore,
+		rating: ratingFor(finalScore),
+		breakdown,
+		ruleVersion,
+	};
 };
 
 /** Recalculates and stores the quality snapshot for one listing. */
@@ -206,14 +255,16 @@ export const recalculateQuality = async (listingId: string) => {
 	if (!listing) return null;
 
 	const result = await computeQuality(listing);
-	const existing = await prisma.qualitySnapshot.findUnique({ where: { listingId } });
+	const existing = await prisma.qualitySnapshot.findUnique({
+		where: { listingId },
+	});
 	const data = {
 		score: result.score,
 		rating: result.rating,
 		breakdown: result.breakdown as Prisma.InputJsonValue,
 		ruleVersion: result.ruleVersion,
 		calculatedAt: new Date(),
-		previousScore: existing && existing.score !== result.score ? existing.score : existing?.previousScore ?? null,
+		previousScore: existing && existing.score !== result.score ? existing.score : (existing?.previousScore ?? null),
 	};
 	return prisma.qualitySnapshot.upsert({
 		where: { listingId },
@@ -228,6 +279,10 @@ export const qualityActions = (breakdown: QualityBreakdown) =>
 		.flatMap((component) =>
 			component.checks
 				.filter((c) => !c.passed && c.action)
-				.map((c) => ({ component: component.label, action: c.action as string, points: c.points })),
+				.map((c) => ({
+					component: component.label,
+					action: c.action as string,
+					points: c.points,
+				})),
 		)
 		.sort((a, b) => b.points - a.points);

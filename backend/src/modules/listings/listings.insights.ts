@@ -1,13 +1,12 @@
+import { isPlatformStaff } from "../../middleware/permissions.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
+import type { Requester } from "../../utils/request.js";
+import { DAY_MS, HOUR_MS } from "../../utils/time.js";
 import { getListingDailySeries, getListingMetrics } from "../scoring/metrics.service.js";
-import { COMPONENT_LABELS, RATING_LABELS, qualityActions, type QualityBreakdown } from "../scoring/quality.service.js";
+import { COMPONENT_LABELS, type QualityBreakdown, qualityActions, RATING_LABELS } from "../scoring/quality.service.js";
 import { refreshListingScores } from "../scoring/scoring.service.js";
-import {
-	VISIBILITY_COMPONENT_LABELS,
-	VISIBILITY_LABELS,
-	percentileBand,
-} from "../scoring/visibility.service.js";
+import { percentileBand, VISIBILITY_COMPONENT_LABELS, VISIBILITY_LABELS } from "../scoring/visibility.service.js";
 
 /**
  * Everything behind the listing detail tabs (plan Section 8): quality,
@@ -15,18 +14,9 @@ import {
  * company and to platform staff. Internal reviewer notes are staff-only.
  */
 
-interface Requester {
-	userId: string;
-	companyId?: string | null;
-	role?: string;
-}
-
-const DAY = 24 * 60 * 60 * 1000;
 /** Visibility depends on other listings' activity, so refresh it when older than this. */
-const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
+const STALE_AFTER_MS = 6 * HOUR_MS;
 const LEAD_MANAGER_ROLES = ["company_owner", "company_manager", "super_admin", "platform_reviewer"];
-
-const isStaff = (role?: string) => role === "super_admin" || role === "platform_reviewer";
 
 const loadForAccess = async (listingId: string, requester: Requester) => {
 	const listing = await prisma.listing.findUnique({
@@ -42,7 +32,7 @@ const loadForAccess = async (listingId: string, requester: Requester) => {
 		},
 	});
 	if (!listing) throw new AppError("Listing not found", 404);
-	if (!isStaff(requester.role) && requester.companyId !== listing.companyId) {
+	if (!isPlatformStaff(requester.role) && requester.companyId !== listing.companyId) {
 		throw new AppError("You do not have permission to view this listing", 403);
 	}
 	return listing;
@@ -85,7 +75,7 @@ export const getListingInsights = async (listingId: string, requester: Requester
 		Date.now() - access.rankSnapshot.calculatedAt.getTime() > STALE_AFTER_MS;
 	if (stale) await refreshListingScores(listingId, { waitForVisibility: true });
 
-	const staff = isStaff(requester.role);
+	const staff = isPlatformStaff(requester.role);
 	const canSeeAllLeads = LEAD_MANAGER_ROLES.includes(requester.role ?? "");
 	const canSeeOwnLeads = requester.role === "agent";
 
@@ -111,11 +101,16 @@ export const getListingInsights = async (listingId: string, requester: Requester
 
 	const [allTime, last30, series, leads, actors] = await Promise.all([
 		getListingMetrics([listingId]),
-		getListingMetrics([listingId], { from: new Date(Date.now() - 30 * DAY) }),
+		getListingMetrics([listingId], {
+			from: new Date(Date.now() - 30 * DAY_MS),
+		}),
 		getListingDailySeries(listingId, 30),
 		canSeeAllLeads || canSeeOwnLeads
 			? prisma.lead.findMany({
-					where: { listingId, ...(canSeeAllLeads ? {} : { assignedToId: requester.userId }) },
+					where: {
+						listingId,
+						...(canSeeAllLeads ? {} : { assignedToId: requester.userId }),
+					},
 					orderBy: { createdAt: "desc" },
 					take: 100,
 					select: {
@@ -130,7 +125,9 @@ export const getListingInsights = async (listingId: string, requester: Requester
 				})
 			: Promise.resolve(null),
 		prisma.user.findMany({
-			where: { id: { in: [...new Set(listing.statusHistory.map((h) => h.actorId))] } },
+			where: {
+				id: { in: [...new Set(listing.statusHistory.map((h) => h.actorId))] },
+			},
 			select: { id: true, name: true },
 		}),
 	]);
@@ -147,14 +144,14 @@ export const getListingInsights = async (listingId: string, requester: Requester
 			actor: actorName.get(h.actorId) ?? "—",
 			title:
 				h.fromStatus === "availability"
-					? h.reason ?? "Availability updated"
+					? (h.reason ?? "Availability updated")
 					: h.fromStatus === "changes"
-						? CHANGE_TITLES[h.toStatus] ?? "Changes"
-					: h.toStatus === "DELETED"
-						? "Listing deleted"
-						: h.fromStatus
-							? `${historyLabel(h.fromStatus)} → ${historyLabel(h.toStatus)}`
-							: `Created as ${historyLabel(h.toStatus)}`,
+						? (CHANGE_TITLES[h.toStatus] ?? "Changes")
+						: h.toStatus === "DELETED"
+							? "Listing deleted"
+							: h.fromStatus
+								? `${historyLabel(h.fromStatus)} → ${historyLabel(h.toStatus)}`
+								: `Created as ${historyLabel(h.toStatus)}`,
 			detail: h.fromStatus === "availability" ? null : h.reason,
 		})),
 		...listing.reviewNotes.map((n) => ({
@@ -169,7 +166,9 @@ export const getListingInsights = async (listingId: string, requester: Requester
 			at: r.createdAt,
 			actor: r.reviewer.name,
 			title: `Review decision: ${r.decision}`,
-			detail: [r.partnerReason, staff && r.internalNote ? `Internal: ${r.internalNote}` : null].filter(Boolean).join(" — ") || null,
+			detail:
+				[r.partnerReason, staff && r.internalNote ? `Internal: ${r.internalNote}` : null].filter(Boolean).join(" — ") ||
+				null,
 		})),
 	].sort((a, b) => b.at.getTime() - a.at.getTime());
 
@@ -205,8 +204,10 @@ export const getListingInsights = async (listingId: string, requester: Requester
 					totalCompeting: rank.totalCompeting,
 					eligible: rank.eligibilityPassed,
 					eligibilityReasons: (rank.eligibilityReasons as string[] | null) ?? [],
-					reasons: (rank.reasons as any[]) ?? [],
-					components: Object.entries((rank.breakdown ?? {}) as Record<string, any>).map(([key, c]) => ({
+					reasons: (rank.reasons as unknown[] | null) ?? [],
+					components: Object.entries(
+						(rank.breakdown ?? {}) as Record<string, { label?: string; value: number; weight: number }>,
+					).map(([key, c]) => ({
 						key,
 						label: c.label ?? VISIBILITY_COMPONENT_LABELS[key] ?? key,
 						value: c.value,
@@ -229,7 +230,7 @@ export const getListingInsights = async (listingId: string, requester: Requester
 
 export const confirmAvailability = async (listingId: string, requester: Requester, isAvailable = true) => {
 	const listing = await loadForAccess(listingId, requester);
-	if (isStaff(requester.role)) {
+	if (isPlatformStaff(requester.role)) {
 		throw new AppError("Availability is confirmed by the listing's company", 403);
 	}
 	if (listing.publicationStatus === "DELETED") {
@@ -238,8 +239,17 @@ export const confirmAvailability = async (listingId: string, requester: Requeste
 	const now = new Date();
 	const availability = await prisma.availability.upsert({
 		where: { listingId },
-		update: { isAvailable, confirmedAt: now, nextConfirmDue: new Date(now.getTime() + 30 * DAY) },
-		create: { listingId, isAvailable, confirmedAt: now, nextConfirmDue: new Date(now.getTime() + 30 * DAY) },
+		update: {
+			isAvailable,
+			confirmedAt: now,
+			nextConfirmDue: new Date(now.getTime() + 30 * DAY_MS),
+		},
+		create: {
+			listingId,
+			isAvailable,
+			confirmedAt: now,
+			nextConfirmDue: new Date(now.getTime() + 30 * DAY_MS),
+		},
 	});
 	await prisma.statusHistory.create({
 		data: {

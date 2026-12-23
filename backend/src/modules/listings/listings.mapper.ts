@@ -1,4 +1,5 @@
 import type {
+	Availability,
 	CarListing,
 	CollectibleListing,
 	Company,
@@ -9,47 +10,12 @@ import type {
 	RealEstateListing,
 	User,
 	YachtListing,
-	Availability,
 } from "../../../generated/prisma/client.js";
 import { toPublicUrl } from "../../lib/r2.js";
-
-// ─── Category display labels (never show raw enum to the UI) ─
-
-const CATEGORY_LABELS: Record<string, string> = {
-	REAL_ESTATE: "Real Estate",
-	CARS: "Cars",
-	YACHTS: "Yachts",
-	PRIVATE_AVIATION: "Private Aviation",
-	COLLECTIBLES: "Collectibles",
-};
-
-const OFFERING_LABELS: Record<string, string> = {
-	SALE: "For Sale",
-	LONG_TERM_RENT: "Long-Term Rent",
-	SHORT_TERM_RENT: "Short-Term Rent",
-	OFF_PLAN: "Off-Plan",
-	CHARTER: "Charter",
-	PRICE_ON_REQUEST: "Price on Request",
-};
-
-const APPROVAL_LABELS: Record<string, string> = {
-	DRAFT: "Draft",
-	SUBMITTED: "Pending review",
-	PENDING_REVIEW: "In review",
-	CHANGES_REQUIRED: "Changes Required",
-	APPROVED: "Approved",
-	REJECTED: "Rejected",
-};
-
-const PUBLICATION_LABELS: Record<string, string> = {
-	UNPUBLISHED: "Unpublished",
-	SCHEDULED: "Scheduled",
-	LIVE: "Live",
-	PAUSED: "Paused",
-	EXPIRED: "Expired",
-	DELETED: "Deleted",
-	SOLD_OUT: "Sold out",
-};
+import { detailsOf } from "./listings.auditDiff.js";
+import { APPROVAL_LABELS, CATEGORY_LABELS, OFFERING_LABELS, PUBLICATION_LABELS } from "./listings.labels.js";
+import { PRICE_FIELDS } from "./listings.shared.js";
+import type { PendingChanges } from "./listings.types.js";
 
 // ─── Pending changes (edits to an approved listing awaiting review) ──
 
@@ -99,16 +65,16 @@ const showValue = (v: unknown): string => {
 };
 
 /** What a pending edit would change, field by field (old → new). */
-const pendingSummary = (listing: PrismaListing, details: Record<string, any>) => {
-	const pending = (listing as any).pendingChanges as { data?: Record<string, any>; photoKeys?: string[] } | null;
-	if (!pending || !(listing as any).pendingChangesAt) return null;
+const pendingSummary = (listing: PrismaListing, details: Record<string, unknown>) => {
+	const pending = listing.pendingChanges as PendingChanges | null;
+	if (!pending || !listing.pendingChangesAt) return null;
 	const changes: { field: string; label: string; from: string; to: string }[] = [];
+	const current: Record<string, unknown> = listing;
 	const { details: newDetails, ...fields } = pending.data ?? {};
-	const PRICE_KEYS = ["salePrice", "annualRent", "monthlyRent", "dailyRate", "charterRate"];
 	const money = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : Number(v).toLocaleString("en-US"));
 	for (const [key, value] of Object.entries(fields)) {
-		const isPrice = PRICE_KEYS.includes(key);
-		const from = isPrice ? money((listing as any)[key]) : showValue((listing as any)[key]);
+		const isPrice = (PRICE_FIELDS as readonly string[]).includes(key);
+		const from = isPrice ? money(current[key]) : showValue(current[key]);
 		const to = isPrice ? money(value) : showValue(value);
 		if (from !== to) changes.push({ field: key, label: labelFor(key), from, to });
 	}
@@ -119,7 +85,7 @@ const pendingSummary = (listing: PrismaListing, details: Record<string, any>) =>
 	}
 	if (pending.photoKeys) {
 		const before = listing.photoUrls ?? [];
-		const same = before.length === pending.photoKeys.length && before.every((k, i) => k === pending.photoKeys![i]);
+		const same = before.length === pending.photoKeys.length && before.join() === pending.photoKeys.join();
 		if (!same) {
 			changes.push({
 				field: "photos",
@@ -129,7 +95,7 @@ const pendingSummary = (listing: PrismaListing, details: Record<string, any>) =>
 			});
 		}
 	}
-	return { at: (listing as any).pendingChangesAt as Date, changes };
+	return { at: listing.pendingChangesAt, changes };
 };
 
 // ─── Types ───────────────────────────────────────────────────
@@ -145,6 +111,7 @@ type PrismaListing = Listing & {
 	creator?: Partial<User> | null;
 	qualitySnapshot?: QualitySnapshot | null;
 	rankSnapshot?: RankSnapshot | null;
+	deletedBy?: { id: string; name: string } | null;
 };
 
 // ─── Mapper ──────────────────────────────────────────────────
@@ -158,29 +125,12 @@ export const mapToListing = (listing: PrismaListing, { forPublic = false }: { fo
 	const hideExact = forPublic && listing.hideExactLocation;
 	const approx = (n: number | null) => (n == null ? n : hideExact ? Math.round(n * 100) / 100 : n);
 	// Build category-specific details
-	let details: Record<string, any> = {};
-
-	if (listing.realEstateListing) {
-		const { id, listingId, ...rest } = listing.realEstateListing;
-		details = rest;
-	} else if (listing.carListing) {
-		const { id, listingId, ...rest } = listing.carListing;
-		details = rest;
-	} else if (listing.yachtListing) {
-		const { id, listingId, ...rest } = listing.yachtListing;
-		details = rest;
-	} else if (listing.privateAviationListing) {
-		const { id, listingId, ...rest } = listing.privateAviationListing;
-		details = rest;
-	} else if (listing.collectibleListing) {
-		const { id, listingId, ...rest } = listing.collectibleListing;
-		details = rest;
-	}
+	const details = detailsOf(listing);
 
 	// Build pricing block — only include relevant fields for the offering type
 	const pricing = {
 		offeringType: listing.offeringType,
-		offeringLabel: OFFERING_LABELS[listing.offeringType] ?? listing.offeringType,
+		offeringLabel: OFFERING_LABELS[listing.offeringType],
 		currency: listing.currency,
 		priceOnRequest: listing.priceOnRequest,
 		negotiable: listing.negotiable,
@@ -203,14 +153,14 @@ export const mapToListing = (listing: PrismaListing, { forPublic = false }: { fo
 
 		// Classification (always user-friendly labels)
 		category: listing.category,
-		categoryLabel: CATEGORY_LABELS[listing.category] ?? listing.category,
+		categoryLabel: CATEGORY_LABELS[listing.category],
 		assetType: listing.assetType,
 
 		// Status (dual-track)
 		approvalStatus: listing.approvalStatus,
-		approvalLabel: APPROVAL_LABELS[listing.approvalStatus] ?? listing.approvalStatus,
+		approvalLabel: APPROVAL_LABELS[listing.approvalStatus],
 		publicationStatus: listing.publicationStatus,
-		publicationLabel: PUBLICATION_LABELS[listing.publicationStatus] ?? listing.publicationStatus,
+		publicationLabel: PUBLICATION_LABELS[listing.publicationStatus],
 		isFlagged: listing.isFlagged,
 		adminRejectionReason: listing.adminRejectionReason,
 
@@ -287,7 +237,7 @@ export const mapToListing = (listing: PrismaListing, { forPublic = false }: { fo
 					id: listing.creator.id,
 					name: listing.creator.name,
 					email: listing.creator.email,
-					image: (listing.creator as any).image,
+					image: listing.creator.image,
 				}
 			: undefined,
 
@@ -303,9 +253,7 @@ export const mapToListing = (listing: PrismaListing, { forPublic = false }: { fo
 		},
 
 		// Set once the company deletes the listing (kept as history).
-		deleted: listing.deletedAt
-			? { at: listing.deletedAt, byName: (listing as any).deletedBy?.name ?? null }
-			: null,
+		deleted: listing.deletedAt ? { at: listing.deletedAt, byName: listing.deletedBy?.name ?? null } : null,
 
 		// Edits to this approved listing that are waiting for review (the
 		// version above is still the live one).
@@ -315,40 +263,3 @@ export const mapToListing = (listing: PrismaListing, { forPublic = false }: { fo
 		details,
 	};
 };
-
-// Lightweight version for list views (no details, no full media)
-export const mapToListingCard = (listing: PrismaListing) => {
-	const full = mapToListing(listing);
-	return {
-		id: full.id,
-		publicRef: full.publicRef,
-		title: full.title,
-		slug: full.slug,
-		category: full.category,
-		categoryLabel: full.categoryLabel,
-		assetType: full.assetType,
-		approvalStatus: full.approvalStatus,
-		approvalLabel: full.approvalLabel,
-		publicationStatus: full.publicationStatus,
-		publicationLabel: full.publicationLabel,
-		pricing: full.pricing,
-		location: { city: full.location.city, area: full.location.area },
-		coverImage: full.media.photos[0] ?? full.media.coverImageUrl ?? null,
-		quality: full.quality,
-		visibility: full.visibility,
-		timestamps: {
-			createdAt: full.timestamps.createdAt,
-			updatedAt: full.timestamps.updatedAt,
-		},
-		agent: full.agent,
-		company: full.company,
-	};
-};
-
-export const mapListingPhotos = <T extends { photoUrls: string[] } | null>(
-	listing: T,
-): T =>
-	(listing && {
-		...listing,
-		photoUrls: listing.photoUrls.map(toPublicUrl),
-	}) as T;

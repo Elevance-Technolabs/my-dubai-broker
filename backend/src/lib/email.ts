@@ -1,3 +1,4 @@
+import { logger } from "../lib/logger.js";
 import { env } from "./env.js";
 
 /**
@@ -36,8 +37,12 @@ export const emailConfigured = () => !!env.RESEND_API_KEY;
 
 export const sendEmail = async (message: EmailMessage): Promise<SendResult> => {
 	if (!env.RESEND_API_KEY) {
-		console.warn(`[email] RESEND_API_KEY is not set, so this email was not sent: "${message.subject}" to ${message.to}`);
-		return { delivered: false, permanent: true, error: "Email is not configured" };
+		logger.warn(`[email] RESEND_API_KEY is not set, so this email was not sent: "${message.subject}" to ${message.to}`);
+		return {
+			delivered: false,
+			permanent: true,
+			error: "Email is not configured",
+		};
 	}
 
 	let lastError = "Unknown error";
@@ -60,7 +65,11 @@ export const sendEmail = async (message: EmailMessage): Promise<SendResult> => {
 				}),
 				signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 			});
-			const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
+			const body = (await res.json().catch(() => ({}))) as {
+				id?: string;
+				message?: string;
+				name?: string;
+			};
 			if (res.ok && body.id) return { delivered: true, id: body.id };
 
 			lastError = `${res.status} ${body.name ?? ""} ${body.message ?? ""}`.trim();
@@ -75,18 +84,25 @@ export const sendEmail = async (message: EmailMessage): Promise<SendResult> => {
 		if (attempt < MAX_ATTEMPTS) await wait(retryAfterMs);
 	}
 
-	console.error(`[email] Could not send "${message.subject}" to ${message.to}: ${lastError}`);
+	logger.error(`[email] Could not send "${message.subject}" to ${message.to}: ${lastError}`);
 	const permanent = !/^(429|5\d\d)\b/.test(lastError) && !/abort|timeout|fetch failed|network/i.test(lastError);
 	return { delivered: false, permanent, error: lastError };
 };
 
 // ─── Templates ───────────────────────────────────────────────
 
-const escapeHtml = (value: string) =>
-	value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const HTML_ENTITIES: Record<string, string> = {
+	"&": "&amp;",
+	"<": "&lt;",
+	">": "&gt;",
+	'"': "&quot;",
+	"'": "&#39;",
+};
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => HTML_ENTITIES[c] ?? c);
 
 /** A link into the website (actionUrl paths start with "/"). */
-export const siteUrl = (path = "/") => `${env.FRONTEND_URL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+export const siteUrl = (path = "/") =>
+	`${env.FRONTEND_URL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
 
 type Layout = {
 	/** Shown under the subject line in the inbox list. */
@@ -167,7 +183,8 @@ export const emailTemplates = {
 			heading: "Reset your password",
 			paragraphs: ["We received a request to reset the password for your My Dubai Broker account."],
 			button: { label: "Choose a new password", url: params.url },
-			footnote: "The link expires in 1 hour. If you did not ask for this, you can ignore this email and your password stays the same.",
+			footnote:
+				"The link expires in 1 hour. If you did not ask for this, you can ignore this email and your password stays the same.",
 		}),
 	}),
 

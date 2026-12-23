@@ -70,7 +70,9 @@ const encode = async (canvas: Canvas, type: string, quality: number): Promise<Bl
 };
 
 /** Decodes the file, turned upright according to its EXIF orientation. */
-const decode = async (file: File): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> => {
+const decode = async (
+  file: File,
+): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> => {
   if (typeof createImageBitmap === "function") {
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -150,7 +152,7 @@ const hasTransparency = (canvas: Canvas) => {
   if (!ctx) return false;
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 3; i < data.length; i += 4) {
-    if (data[i]! < 255) return true;
+    if (data[i] < 255) return true;
   }
   return false;
 };
@@ -193,7 +195,12 @@ export const optimizeImage = async (file: File, preset: ImagePreset = "photo"): 
         blob = await encode(canvas, "image/png", 1);
       } else if (mayHaveAlpha) {
         // Put it on white first: JPEG would turn see-through areas black.
-        const flat = resize({ source: canvas, width: targetWidth, height: targetHeight }, targetWidth, targetHeight, false);
+        const flat = resize(
+          { source: canvas, width: targetWidth, height: targetHeight },
+          targetWidth,
+          targetHeight,
+          false,
+        );
         try {
           blob = await encode(flat, "image/jpeg", quality);
         } finally {

@@ -1,22 +1,19 @@
 "use client";
 
-import { useSession } from "@/lib/auth-client";
 import { usePathname, useRouter } from "next/navigation";
-import React, { useEffect } from "react";
-import { COMPANY_ROLES, PLATFORM_STAFF_ROLES, UserRole } from "@/types/enums";
+import type React from "react";
+import { useEffect } from "react";
+import { useCurrentUser } from "@/lib/useCurrentUser";
+import { COMPANY_ROLES, PLATFORM_STAFF_ROLES, type UserRole } from "@/types/enums";
 
 interface AuthGuardProps {
   children: React.ReactNode;
-  allowedRoles: string[];
+  allowedRoles: UserRole[];
   redirectTo?: string;
 }
 
-export default function AuthGuard({
-  children,
-  allowedRoles,
-  redirectTo,
-}: AuthGuardProps) {
-  const { data: session, isPending } = useSession() as any;
+export default function AuthGuard({ children, allowedRoles, redirectTo }: AuthGuardProps) {
+  const { role, isPending } = useCurrentUser();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -28,12 +25,10 @@ export default function AuthGuard({
   useEffect(() => {
     if (isPending) return;
 
-    if (!session || !session.user) {
+    if (!role) {
       router.replace(loginPath);
       return;
     }
-
-    const role = session.user.role as UserRole;
     if (!allowedRoles.includes(role)) {
       // Signed in, but this page isn't for their role: send them to their
       // own home rather than to a login page they don't need.
@@ -44,7 +39,7 @@ export default function AuthGuard({
           : loginPath;
       router.replace(home);
     }
-  }, [session, isPending, router, allowedRoles, loginPath, localePrefix]);
+  }, [role, isPending, router, allowedRoles, loginPath, localePrefix]);
 
   if (isPending) {
     return (
@@ -55,7 +50,7 @@ export default function AuthGuard({
   }
 
   // If not pending and session exists with allowed role, render children
-  if (session && session.user && allowedRoles.includes(session.user.role)) {
+  if (role && allowedRoles.includes(role)) {
     return <>{children}</>;
   }
 

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import Button from "@/components/ui/Button";
-import { FrontendAuthService } from "@/services/auth.service";
 import { cn } from "@/lib/utils/cn";
+import { FrontendAuthService } from "@/services/auth.service";
 
 /** How long to wait before another code can be requested. */
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -94,8 +95,8 @@ export default function EmailCodeVerification({
   return (
     <form onSubmit={verify} className="space-y-6" noValidate>
       <p className="text-sm text-slate-500 font-sans font-light leading-relaxed">
-        We sent a 6-digit code to <span className="font-medium text-slate-900 break-all">{email}</span>. Enter it below to
-        confirm your email address. The code is valid for 10 minutes.
+        We sent a 6-digit code to <span className="font-medium text-slate-900 break-all">{email}</span>. Enter it below
+        to confirm your email address. The code is valid for 10 minutes.
       </p>
 
       <div>

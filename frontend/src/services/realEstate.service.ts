@@ -1,8 +1,8 @@
-import { PROPERTY_TYPES, RealEstateFormData } from "@/lib/schemas/realEstateSchema";
 import { toCommonPayload } from "@/lib/schemas/listingBase";
-import { apiRequest, ApiResponse } from "../core/api";
-import { UploadService } from "@/services/upload.service";
+import { PROPERTY_TYPES, type RealEstateFormData } from "@/lib/schemas/realEstateSchema";
 import { uploadPermit } from "@/services/permit.service";
+import { createListingFormService, type ListingFormService } from "./listingForm.service";
+import { UploadService } from "./upload.service";
 
 const EMIRATES = ["Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
 
@@ -53,44 +53,19 @@ const toListingPayload = (data: RealEstateFormData) => {
   };
 };
 
-export const realEstateService = {
-  createRealEstate: async (
-    data: RealEstateFormData,
-  ): Promise<ApiResponse<any>> => {
-    // The permit PDF is uploaded first; the listing is created with it.
-    let permit;
+export const realEstateService: ListingFormService<RealEstateFormData> = {
+  ...createListingFormService(toListingPayload),
+  // The permit PDF is uploaded first; the listing is created with it.
+  create: async (data) => {
     try {
-      permit = await uploadPermit({
+      const permit = await uploadPermit({
         number: data.permitNumber ?? "",
         document: data.permitDocument as File,
         expiresOn: data.permitExpiresOn ?? "",
       });
+      return await UploadService.sendWithPhotos("/listings", "POST", { ...toListingPayload(data), permit });
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : "Permit upload failed" };
     }
-    return UploadService.sendWithPhotos(
-      "/listings",
-      "POST",
-      { ...toListingPayload(data), permit },
-    );
-  },
-  getRealEstate: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest(`/listings/${id}`);
-  },
-  updateRealEstate: async (
-    id: string,
-    data: RealEstateFormData,
-  ): Promise<ApiResponse<any>> => {
-    return UploadService.sendWithPhotos(
-      `/listings/${id}`,
-      "PUT",
-      toListingPayload(data),
-    );
-  },
-  // Deleting keeps the listing on record as history (see listing.service).
-  deleteRealEstate: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest(`/listings/${id}`, {
-      method: "DELETE",
-    });
   },
 };

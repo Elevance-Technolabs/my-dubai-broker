@@ -4,47 +4,38 @@ import { requireCapability } from "../../middleware/permissions.js";
 import { rateLimit } from "../../middleware/rateLimit.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
+import { HOUR_MS } from "../../utils/time.js";
 import {
-	createLeadHandler,
-	getMyLeadsHandler,
-	getCompanyLeadsHandler,
-	getLeadByIdHandler,
-	updateLeadStageHandler,
-	scheduleFollowUpHandler,
-	updateFollowUpHandler,
 	addLeadActivityHandler,
 	assignLeadHandler,
+	createLeadHandler,
+	getCompanyLeadsHandler,
+	getLeadByIdHandler,
+	getMyLeadsHandler,
+	scheduleFollowUpHandler,
+	updateFollowUpHandler,
+	updateLeadStageHandler,
 } from "./leads.controller.js";
 import {
-	createLeadSchema,
-	updateLeadStageSchema,
 	addLeadActivitySchema,
 	assignLeadSchema,
+	createLeadSchema,
 	scheduleFollowUpSchema,
 	updateFollowUpSchema,
+	updateLeadStageSchema,
 } from "./leads.validation.js";
 
 const router: Router = Router();
 
 // ─── Public capture — no auth, this is what listing enquiry forms call ──
 
-router.post(
-	"/",
-	rateLimit(20, 60 * 60 * 1000),
-	validate({ body: createLeadSchema }),
-	asyncHandler(createLeadHandler),
-);
+router.post("/", rateLimit(20, HOUR_MS), validate({ body: createLeadSchema }), asyncHandler(createLeadHandler));
 
 // ─── Company-scoped ─────────────────────────────────────────────
 
 router.get("/my-leads", requireAuth, requireCapability("leads.view_own"), asyncHandler(getMyLeadsHandler));
 
-router.get(
-	"/",
-	requireAuth,
-	requireCapability("leads.view_all_company"),
-	asyncHandler(getCompanyLeadsHandler),
-);
+router.get("/", requireAuth, requireCapability("leads.view_all_company"), asyncHandler(getCompanyLeadsHandler));
 
 router.get("/:id", requireAuth, asyncHandler(getLeadByIdHandler));
 

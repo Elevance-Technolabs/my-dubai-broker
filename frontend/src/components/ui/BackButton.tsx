@@ -14,16 +14,14 @@ const BackButton = ({ label = "Back", className }: BackButtonProps) => {
 
   return (
     <button
+      type="button"
       onClick={() => router.back()}
       className={cn(
         "flex items-center text-[10px] uppercase tracking-widest text-gray-400 hover:text-luxury-black transition-colors group",
         className,
       )}
     >
-      <ArrowLeft
-        size={14}
-        className="mr-2 group-hover:-translate-x-1 transition-transform"
-      />
+      <ArrowLeft size={14} className="mr-2 group-hover:-translate-x-1 transition-transform" />
       {label}
     </button>
   );

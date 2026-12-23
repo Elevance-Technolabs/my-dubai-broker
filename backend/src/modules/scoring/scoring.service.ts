@@ -1,3 +1,5 @@
+import type { CompanyCategory, OfferingType } from "../../../generated/prisma/client.js";
+import { logFailure, logger } from "../../lib/logger.js";
 import { prisma } from "../../prisma/client.js";
 import { recalculateQuality } from "./quality.service.js";
 import { recalculateVisibilityGroup } from "./visibility.service.js";
@@ -10,7 +12,7 @@ import { recalculateVisibilityGroup } from "./visibility.service.js";
  */
 const groupRuns = new Map<string, { running: Promise<void>; rerun: boolean }>();
 
-const scheduleVisibility = (category: string, offeringType: string): Promise<void> => {
+const scheduleVisibility = (category: CompanyCategory, offeringType: OfferingType): Promise<void> => {
 	const key = `${category}|${offeringType}`;
 	const current = groupRuns.get(key);
 	if (current) {
@@ -54,18 +56,20 @@ export const refreshListingScores = async (
 		});
 		if (!listing) return;
 		await recalculateQuality(listingId);
-		const visibility = scheduleVisibility(listing.category, listing.offeringType).catch((error) =>
-			console.error(`Visibility recalculation failed for listing ${listingId}:`, error),
+		const visibility = scheduleVisibility(listing.category, listing.offeringType).catch(
+			logFailure(`Visibility recalculation failed for listing ${listingId}`),
 		);
 		if (waitForVisibility) await visibility;
 	} catch (error) {
-		console.error(`Score recalculation failed for listing ${listingId}:`, error);
+		logger.error({ err: error }, `Score recalculation failed for listing ${listingId}`);
 	}
 };
 
 /** Recalculates every listing — used after a scoring rule change. */
 export const recalculateAllScores = async () => {
-	const listings = await prisma.listing.findMany({ select: { id: true, category: true, offeringType: true } });
+	const listings = await prisma.listing.findMany({
+		select: { id: true, category: true, offeringType: true },
+	});
 	for (const l of listings) await recalculateQuality(l.id);
 	const groups = new Map(listings.map((l) => [`${l.category}|${l.offeringType}`, l]));
 	for (const l of groups.values()) await scheduleVisibility(l.category, l.offeringType);

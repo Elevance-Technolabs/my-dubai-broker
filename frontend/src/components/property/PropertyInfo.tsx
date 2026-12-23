@@ -1,8 +1,9 @@
-import { Bed, Bath, Move, MapPin, Check, Car, Gauge, Ruler, Users } from "lucide-react";
-import PropertyAgent from "./PropertyAgent";
+import { Bath, Bed, Car, Check, Gauge, MapPin, Move, Ruler, Users } from "lucide-react";
+import { fmtNumber } from "@/lib/utils/format";
 import { formatPrice } from "@/lib/utils/formatPrice";
-import { Listing } from "@/types/listing";
 import { isDirectVideoFile, toVideoEmbed } from "@/lib/utils/videoEmbed";
+import type { Listing } from "@/types/listing";
+import PropertyAgent from "./PropertyAgent";
 
 const videoSource = (link?: string | null): { kind: "embed" | "file"; src: string } | null => {
   if (!link) return null;
@@ -26,7 +27,7 @@ const getKeyStats = (listing: Listing) => {
     case "CAR":
       return [
         { icon: Car, label: `${listing.brand} ${listing.model}` },
-        { icon: Gauge, label: `${listing.mileage.toLocaleString()} km` },
+        { icon: Gauge, label: `${fmtNumber(listing.mileage)} km` },
         { icon: Ruler, label: listing.transmission },
       ];
     case "YACHT":
@@ -59,10 +60,10 @@ const getFeatures = (listing: Listing): string[] => {
     case "CAR":
       return listing.options || [];
     case "YACHT":
-      return [...(listing.navigation || []), ...((listing as any).amenities || [])];
+      return [...(listing.navigation || []), ...(listing.amenities || [])];
     default:
       // Jets and helicopters: cabin features.
-      return (listing as any).amenities || [];
+      return listing.amenities || [];
   }
 };
 
@@ -79,14 +80,12 @@ const PropertyInfo = ({ listing }: PropertyInfoProps) => {
           <div className="bg-[#F0F0F0] text-black text-[10px] tracking-widest uppercase px-3 py-1 w-fit mb-4">
             {listing.type.replace("_", " ")}
           </div>
-          <h1 className="text-4xl font-canela text-slate-900 leading-tight mb-6">
-            {listing.title}
-          </h1>
+          <h1 className="text-4xl font-canela text-slate-900 leading-tight mb-6">{listing.title}</h1>
           <div className="flex flex-col lg:flex-row justify-between lg:items-center items-baseline w-full">
             <div>
               <div className="flex flex-wrap gap-6 text-[#555555] font-satoshi text-sm items-center">
-                {stats.map(({ icon: Icon, label }, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
+                {stats.map(({ icon: Icon, label }) => (
+                  <div key={String(label)} className="flex items-center gap-2">
                     <Icon className="w-5 h-5" /> {label}
                   </div>
                 ))}
@@ -117,8 +116,8 @@ const PropertyInfo = ({ listing }: PropertyInfoProps) => {
           {listing.description
             .split("\n")
             .filter((paragraph) => paragraph.trim())
-            .map((paragraph, idx) => (
-              <p key={idx}>{paragraph}</p>
+            .map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
             ))}
         </div>
       </div>
@@ -131,6 +130,7 @@ const PropertyInfo = ({ listing }: PropertyInfoProps) => {
           </h2>
           <div className="relative aspect-video rounded-lg overflow-hidden shadow-xl bg-black">
             {video.kind === "file" ? (
+              // biome-ignore lint/a11y/useMediaCaption: sellers' own videos come without captions
               <video src={video.src} controls playsInline preload="metadata" className="w-full h-full" />
             ) : (
               <iframe
@@ -155,10 +155,7 @@ const PropertyInfo = ({ listing }: PropertyInfoProps) => {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-4 gap-x-8">
             {features.map((item) => (
-              <div
-                key={item}
-                className="flex items-center gap-2 text-slate-600 font-satoshi font-light text-sm"
-              >
+              <div key={item} className="flex items-center gap-2 text-slate-600 font-satoshi font-light text-sm">
                 <Check className="w-4 h-4 text-gold" /> {item}
               </div>
             ))}
@@ -170,13 +167,13 @@ const PropertyInfo = ({ listing }: PropertyInfoProps) => {
       {listing.location?.lat && listing.location?.lng && (
         <div className="mb-12">
           <h2 className="text-3xl font-canela text-slate-900 mb-6">
-            <span className="font-bold border-b-2 md:pb-2 border-b-gold">Discover</span>{" "}
-            the Location
+            <span className="font-bold border-b-2 md:pb-2 border-b-gold">Discover</span> the Location
           </h2>
           <p className="text-slate-500 text-sm my-8">{listing.location.name}</p>
 
           <div className="relative w-full h-[400px] bg-slate-100 rounded-lg overflow-hidden border border-slate-200">
             <iframe
+              title="Map of the location"
               src={`https://www.google.com/maps?q=${listing.location.lat},${listing.location.lng}&output=embed`}
               width="100%"
               height="100%"

@@ -1,18 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import Button from "@/components/ui/Button";
+import { Tabs } from "@/components/admin/Navigation";
+import { Spinner } from "@/components/admin/Spinner";
 import AssetCard from "@/components/dashboard/AssetCard";
-import { Spinner, Tabs } from "@/components/admin/AdminUI";
+import Button from "@/components/ui/Button";
+import { useCurrentUser } from "@/lib/useCurrentUser";
+import { fmtDate } from "@/lib/utils/format";
+import { fmtListingPrice } from "@/lib/utils/listingPrice";
 import { listingService } from "@/services/listing.service";
-import { useSession } from "@/lib/auth-client";
-import { COMPANY_MANAGEMENT_ROLES, LISTING_CREATE_ROLES, UserRole } from "@/types/enums";
+import { COMPANY_MANAGEMENT_ROLES, LISTING_CREATE_ROLES } from "@/types/enums";
+import type { ListingRecord } from "@/types/listingRecord";
 
 /** One status per listing, combining review and website state. */
-type StatusKey = "DRAFT" | "PENDING" | "CHANGES_REQUIRED" | "LIVE" | "UNPUBLISHED" | "SOLD_OUT" | "REJECTED" | "DELETED";
+type StatusKey =
+  | "DRAFT"
+  | "PENDING"
+  | "CHANGES_REQUIRED"
+  | "LIVE"
+  | "UNPUBLISHED"
+  | "SOLD_OUT"
+  | "REJECTED"
+  | "DELETED";
 
 const STATUS_LABEL: Record<StatusKey, string> = {
   DRAFT: "Draft",
@@ -25,7 +37,7 @@ const STATUS_LABEL: Record<StatusKey, string> = {
   DELETED: "Deleted",
 };
 
-const statusOf = (l: any): StatusKey => {
+const statusOf = (l: ListingRecord): StatusKey => {
   if (l.publicationStatus === "DELETED") return "DELETED";
   if (l.approvalStatus === "SUBMITTED" || l.approvalStatus === "PENDING_REVIEW") return "PENDING";
   if (l.approvalStatus === "APPROVED") {
@@ -39,28 +51,30 @@ const statusOf = (l: any): StatusKey => {
 };
 
 type Tab = "ALL" | StatusKey;
-const TABS: Tab[] = ["ALL", "DRAFT", "PENDING", "CHANGES_REQUIRED", "LIVE", "UNPUBLISHED", "SOLD_OUT", "REJECTED", "DELETED"];
+const TABS: Tab[] = [
+  "ALL",
+  "DRAFT",
+  "PENDING",
+  "CHANGES_REQUIRED",
+  "LIVE",
+  "UNPUBLISHED",
+  "SOLD_OUT",
+  "REJECTED",
+  "DELETED",
+];
 
-const formatPrice = (p?: any) => {
-  const amount = p?.salePrice ?? p?.annualRent ?? p?.monthlyRent ?? p?.dailyRate ?? p?.charterRate;
-  if (!p || p.priceOnRequest || amount == null) return "Price on Request";
-  return `${p.currency} ${Number(amount).toLocaleString()}`;
-};
-
-const PLACEHOLDER =
-  "https://images.unsplash.com/photo-1613490493576-7fde63acd811?q=80&w=1920&auto=format&fit=crop";
+const PLACEHOLDER = "https://images.unsplash.com/photo-1613490493576-7fde63acd811?q=80&w=1920&auto=format&fit=crop";
 
 /**
  * Every listing the user can work on — drafts, under review, live,
  * unpublished, sold out, rejected and deleted — with a Create button.
  */
 export default function ListingsPage() {
-  const { data: session } = useSession();
-  const userRole = (session?.user as any)?.role as UserRole | undefined;
+  const { role: userRole } = useCurrentUser();
   const canManageCompany = !!userRole && COMPANY_MANAGEMENT_ROLES.includes(userRole);
   const canCreate = !!userRole && LISTING_CREATE_ROLES.includes(userRole);
 
-  const [listings, setListings] = useState<any[]>([]);
+  const [listings, setListings] = useState<ListingRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("ALL");
   const [search, setSearch] = useState("");
@@ -77,7 +91,7 @@ export default function ListingsPage() {
         : await listingService.getMyListings({ limit: 100 });
       if (cancelled) return;
       if (res.success && res.data) {
-        setListings(Array.isArray(res.data) ? res.data : ((res.data as any).listings ?? []));
+        setListings(res.data.listings);
       } else {
         toast.error(res.error || "Failed to load listings");
       }
@@ -103,7 +117,11 @@ export default function ListingsPage() {
     const k = statusOf(l);
     if (tab === "ALL" ? k === "DELETED" : k !== tab) return false;
     if (!q) return true;
-    return [l.title, l.publicRef, l.location?.city, l.location?.area].some((v) => String(v ?? "").toLowerCase().includes(q));
+    return [l.title, l.publicRef, l.location?.city, l.location?.area].some((v) =>
+      String(v ?? "")
+        .toLowerCase()
+        .includes(q),
+    );
   });
 
   return (
@@ -178,12 +196,12 @@ export default function ListingsPage() {
                 id={l.id}
                 categoryLabel={l.categoryLabel}
                 title={l.title}
-                price={formatPrice(l.pricing)}
+                price={fmtListingPrice(l.pricing)}
                 image={l.media?.photos?.[0] || PLACEHOLDER}
                 approvalStatus={k}
                 statusLabel={STATUS_LABEL[k]}
                 secondaryLabel={l.pendingChanges && k !== "DELETED" ? "Changes pending" : null}
-                date={when ? new Date(when).toLocaleDateString() : "N/A"}
+                date={fmtDate(when)}
                 rejectionReason={l.adminRejectionReason}
               />
             );

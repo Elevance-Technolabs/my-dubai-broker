@@ -1,80 +1,62 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.middleware.js";
-import {
-	requireCapability,
-	requireAssignedToReviewer,
-	requirePlatformStaff,
-	requireCompanyMembership,
-} from "../../middleware/permissions.js";
+import { requireAssignedToReviewer, requireCapability, requirePlatformStaff } from "../../middleware/permissions.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { sendSuccess } from "../../utils/response.js";
-import { getDevelopers } from "./developers.js";
 import {
-	createListingHandler,
-	updateListingHandler,
-	getCompanyListingsHandler,
-	getMyListingsHandler,
-	getListingByIdHandler,
-	submitListingHandler,
-	pauseListingHandler,
-	deleteListingHandler,
-	unpublishListingHandler,
-	soldOutListingHandler,
-	republishListingHandler,
-	approvePendingChangesHandler,
-	rejectPendingChangesHandler,
-	getAdminListingsHandler,
-	updateApprovalStatusHandler,
-	getPublicListingsHandler,
-	getPublicListingByIdHandler,
-	exportAdminListingsHandler,
-	setListingReviewerHandler,
 	addListingNoteHandler,
-	getListingInsightsHandler,
-	confirmAvailabilityHandler,
-	getListingPermitsHandler,
-	submitPermitHandler,
+	approvePendingChangesHandler,
 	approvePermitHandler,
+	confirmAvailabilityHandler,
+	createListingHandler,
+	deleteListingHandler,
+	exportAdminListingsHandler,
+	getAdminListingsHandler,
+	getCompanyListingsHandler,
+	getDevelopersHandler,
+	getListingByIdHandler,
+	getListingInsightsHandler,
+	getListingPermitsHandler,
+	getMyListingsHandler,
+	getPublicListingByIdHandler,
+	getPublicListingsHandler,
+	pauseListingHandler,
+	rejectPendingChangesHandler,
 	rejectPermitHandler,
-	// Aliases
-	getListingsHandler,
-	getSellerListingsHandler,
-	updateListingStatusHandler,
+	republishListingHandler,
+	setListingReviewerHandler,
+	soldOutListingHandler,
+	submitListingHandler,
+	submitPermitHandler,
+	unpublishListingHandler,
+	updateApprovalStatusHandler,
+	updateListingHandler,
 } from "./listings.controller.js";
 import {
-	createListingSchema,
-	updateListingSchema,
-	updateApprovalStatusSchema,
-	getListingsQuerySchema,
-	getPublicListingsQuerySchema,
-	setReviewerSchema,
 	addReviewNoteSchema,
 	confirmAvailabilitySchema,
+	createListingSchema,
+	getListingsQuerySchema,
+	getPublicListingsQuerySchema,
 	permitSchema,
 	rejectPermitSchema,
+	setReviewerSchema,
+	updateApprovalStatusSchema,
+	updateListingSchema,
 } from "./listings.validation.js";
 
 const router: Router = Router();
 
 // ─── Public (no auth required) ───────────────────────────────
 
-router.get(
-	"/public",
-	validate({ query: getPublicListingsQuerySchema }),
-	asyncHandler(getPublicListingsHandler),
-);
+router.get("/public", validate({ query: getPublicListingsQuerySchema }), asyncHandler(getPublicListingsHandler));
 
 router.get("/public/:id", asyncHandler(getPublicListingByIdHandler));
 
 // ─── Agent / Company member routes ───────────────────────────
 
 // Real Estate Developer dropdown (the list is maintained by the Super Admin).
-router.get(
-	"/developers",
-	requireAuth,
-	asyncHandler(async (_req, res) => sendSuccess(res, await getDevelopers())),
-);
+router.get("/developers", requireAuth, asyncHandler(getDevelopersHandler));
 
 router.post(
 	"/",
@@ -84,19 +66,10 @@ router.post(
 	asyncHandler(createListingHandler),
 );
 
-router.get(
-	"/my-listings",
-	requireAuth,
-	asyncHandler(getMyListingsHandler),
-);
+router.get("/my-listings", requireAuth, asyncHandler(getMyListingsHandler));
 
 // Company-scoped listing list (owners and managers see all; agents see their own)
-router.get(
-	"/",
-	requireAuth,
-	validate({ query: getListingsQuerySchema }),
-	asyncHandler(getListingsHandler),
-);
+router.get("/", requireAuth, validate({ query: getListingsQuerySchema }), asyncHandler(getCompanyListingsHandler));
 
 // Edit an existing listing's fields (core + category-specific details)
 router.put(
@@ -116,12 +89,7 @@ router.post(
 );
 
 // Pause a live listing
-router.post(
-	"/:id/pause",
-	requireAuth,
-	requireCapability("listings.pause"),
-	asyncHandler(pauseListingHandler),
-);
+router.post("/:id/pause", requireAuth, requireCapability("listings.pause"), asyncHandler(pauseListingHandler));
 
 // Company: take a live listing off the website, mark it sold out, or ask to
 // publish it again (that goes to review before it is live).
@@ -130,12 +98,7 @@ router.post("/:id/sold-out", requireAuth, requireCapability("listings.pause"), a
 router.post("/:id/republish", requireAuth, requireCapability("listings.pause"), asyncHandler(republishListingHandler));
 
 // Delete a listing (kept as history; see deleteListing)
-router.delete(
-	"/:id",
-	requireAuth,
-	requireCapability("listings.delete"),
-	asyncHandler(deleteListingHandler),
-);
+router.delete("/:id", requireAuth, requireCapability("listings.delete"), asyncHandler(deleteListingHandler));
 
 // ─── Admin routes ────────────────────────────────────────────
 
@@ -225,7 +188,7 @@ router.patch(
 	requirePlatformStaff,
 	requireAssignedToReviewer("listing"),
 	validate({ body: updateApprovalStatusSchema }),
-	asyncHandler(updateListingStatusHandler),
+	asyncHandler(updateApprovalStatusHandler),
 );
 
 // ─── Detail (any authenticated user can view a listing) ──────

@@ -1,28 +1,24 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, FileText, X } from "lucide-react";
+import type React from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  ActionButton,
-  FieldError,
-  FieldLabel,
-  Modal,
-  Pill,
-  ReasonModal,
-  SectionCard,
-  actionLinkClass,
-  fmtDate,
-  inputClass,
-} from "@/components/admin/AdminUI";
+import { ActionButton, actionLinkClass } from "@/components/admin/ActionButton";
+import { SectionCard } from "@/components/admin/Cards";
+import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
+import { Pill } from "@/components/admin/Pill";
+import { Modal } from "@/components/admin/Popups";
+import { ReasonModal } from "@/components/admin/ReasonModal";
 import { cn } from "@/lib/utils/cn";
+import { fmtDate } from "@/lib/utils/format";
 import {
   earliestPermitEnd,
   formatPermitDate,
-  permitFileProblem,
-  permitService,
   type ListingPermits,
   type Permit,
+  permitFileProblem,
+  permitService,
 } from "@/services/permit.service";
 
 /** The permit PDF picker, in the listing form's style. */
@@ -191,7 +187,10 @@ export function ListingPermitPanel({
       title="Permit"
       actions={
         canUpload && (
-          <ActionButton tone={current?.expired || (current && current.daysLeft <= 7) ? "gold" : "outline"} onClick={() => setUploadOpen(true)}>
+          <ActionButton
+            tone={current?.expired || (current && current.daysLeft <= 7) ? "gold" : "outline"}
+            onClick={() => setUploadOpen(true)}
+          >
             Upload new permit
           </ActionButton>
         )
@@ -359,7 +358,9 @@ function UploadPermitModal({
     >
       <div className="space-y-5">
         <div>
-          <FieldLabel required htmlFor="renewal-permit-number">Permit number</FieldLabel>
+          <FieldLabel required htmlFor="renewal-permit-number">
+            Permit number
+          </FieldLabel>
           <input
             id="renewal-permit-number"
             value={number}
@@ -370,11 +371,20 @@ function UploadPermitModal({
           <FieldError message={errors.number} />
         </div>
         <div>
-          <FieldLabel required htmlFor="renewal-permit-document">Permit document</FieldLabel>
-          <PermitDocumentField id="renewal-permit-document" value={document} onChange={setDocument} error={errors.document} />
+          <FieldLabel required htmlFor="renewal-permit-document">
+            Permit document
+          </FieldLabel>
+          <PermitDocumentField
+            id="renewal-permit-document"
+            value={document}
+            onChange={setDocument}
+            error={errors.document}
+          />
         </div>
         <div>
-          <FieldLabel required htmlFor="renewal-permit-expires">Permit end date</FieldLabel>
+          <FieldLabel required htmlFor="renewal-permit-expires">
+            Permit end date
+          </FieldLabel>
           <input
             id="renewal-permit-expires"
             type="date"

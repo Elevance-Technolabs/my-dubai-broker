@@ -108,18 +108,25 @@ const show = (v: unknown): string => {
   if (typeof v === "object") return JSON.stringify(v);
   if (typeof v === "boolean") return v ? "Yes" : "No";
   // Status codes (SOLD_OUT, CHANGES_REQUIRED) read as words.
-  if (typeof v === "string" && /^[A-Z][A-Z_]+$/.test(v)) return v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, " ");
+  if (typeof v === "string" && /^[A-Z][A-Z_]+$/.test(v))
+    return v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, " ");
   return String(v);
 };
 
-/** Before → after rows for an audit event (fields present in either side). */
+type RuleRow = { component?: string; maxPoints?: number; weight?: number; isActive?: boolean } | null;
+
 /** Rule lists ([{component, maxPoints|weight, isActive}]) become one value per component. */
 const asRecord = (v: unknown): Record<string, unknown> => {
   if (Array.isArray(v)) {
     const out: Record<string, unknown> = {};
-    for (const r of v as Record<string, any>[]) {
+    for (const r of v as RuleRow[]) {
       if (!r || typeof r !== "object" || !r.component) continue;
-      const amount = r.maxPoints != null ? `${r.maxPoints} pts` : r.weight != null ? `${Math.round(Number(r.weight) * 10) / 10}%` : "";
+      const amount =
+        r.maxPoints != null
+          ? `${r.maxPoints} pts`
+          : r.weight != null
+            ? `${Math.round(Number(r.weight) * 10) / 10}%`
+            : "";
       out[r.component] = `${amount}${r.isActive === false ? " (off)" : ""}`.trim();
     }
     return out;
@@ -127,9 +134,15 @@ const asRecord = (v: unknown): Record<string, unknown> => {
   return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
 };
 
+/** Before → after rows for an audit event (fields present in either side). */
 export const auditChanges = (previous: unknown, next: unknown) => {
   const a = asRecord(previous);
   const b = asRecord(next);
   const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
-  return keys.map((k) => ({ key: k, label: fieldLabel(k), from: k in a ? show(a[k]) : "—", to: k in b ? show(b[k]) : "—" }));
+  return keys.map((k) => ({
+    key: k,
+    label: fieldLabel(k),
+    from: k in a ? show(a[k]) : "—",
+    to: k in b ? show(b[k]) : "—",
+  }));
 };

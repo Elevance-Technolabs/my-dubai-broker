@@ -1,30 +1,16 @@
-import { cn } from "@/lib/utils/cn";
 import Image from "next/image";
-import React from "react";
+import { cn } from "@/lib/utils/cn";
 
 interface CollectionCardProps {
   image: string;
   title: string;
   subtitle: string;
-  onClick?: () => void;
   className?: string; // For height, margin, etc.
 }
 
-const CollectionCard = ({
-  image,
-  title,
-  subtitle,
-  onClick,
-  className,
-}: CollectionCardProps) => {
+const CollectionCard = ({ image, title, subtitle, className }: CollectionCardProps) => {
   return (
-    <div
-      onClick={onClick}
-      className={cn(
-        "group relative overflow-hidden cursor-pointer h-[420px]",
-        className,
-      )}
-    >
+    <div className={cn("group relative overflow-hidden cursor-pointer h-[420px]", className)}>
       <Image
         src={image}
         alt={title}
@@ -39,12 +25,8 @@ const CollectionCard = ({
 
       {/* Content */}
       <div className="absolute bottom-0 left-0 p-8 w-full flex flex-col items-start">
-        <h3 className="text-2xl font-serif text-white mb-2 leading-tight drop-shadow-md">
-          {title}
-        </h3>
-        <p className="text-white/70 pt-1 font-sans text-[10px] uppercase tracking-[0.2em]">
-          {subtitle}
-        </p>
+        <h3 className="text-2xl font-serif text-white mb-2 leading-tight drop-shadow-md">{title}</h3>
+        <p className="text-white/70 pt-1 font-sans text-[10px] uppercase tracking-[0.2em]">{subtitle}</p>
         <div className="w-8 h-px bg-gold my-3 group-hover:w-16 transition-all duration-300"></div>
       </div>
     </div>

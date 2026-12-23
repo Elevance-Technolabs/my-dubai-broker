@@ -1,18 +1,19 @@
 "use client";
 "use no memo";
 
+import { ArrowLeft, ArrowRight, ImagePlus, Star, X as XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
-import { ArrowLeft, ArrowRight, ImagePlus, Star, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils/cn";
+import { useFieldError } from "@/components/ui/formField";
 import {
   LISTING_PHOTO_TYPES,
-  MAX_LISTING_PHOTOS,
-  MAX_LISTING_PHOTO_BYTES,
-  MIN_LISTING_PHOTOS,
   type ListingPhoto,
+  MAX_LISTING_PHOTO_BYTES,
+  MAX_LISTING_PHOTOS,
+  MIN_LISTING_PHOTOS,
 } from "@/lib/schemas/listingBase";
+import { cn } from "@/lib/utils/cn";
 
 const ACCEPT = LISTING_PHOTO_TYPES.join(",");
 let nextId = 0;
@@ -27,7 +28,7 @@ const newId = () => `new-${Date.now().toString(36)}-${nextId++}`;
 export default function ListingPhotosField({ name = "photos" }: { name?: string }) {
   const { watch, setValue, getValues, formState } = useFormContext();
   const photos: ListingPhoto[] = watch(name) ?? [];
-  const error = (formState.errors as any)?.[name]?.message as string | undefined;
+  const error = useFieldError(name);
 
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -97,7 +98,7 @@ export default function ListingPhotosField({ name = "photos" }: { name?: string 
     if (from === to || from < 0 || to < 0 || from >= photos.length || to >= photos.length) return;
     const next = [...photos];
     const [item] = next.splice(from, 1);
-    next.splice(to, 0, item!);
+    next.splice(to, 0, item);
     update(next);
   };
 
@@ -110,7 +111,7 @@ export default function ListingPhotosField({ name = "photos" }: { name?: string 
   };
 
   /** A new cover photo: it goes first, the old cover becomes the next photo. */
-  const replaceCover = (files: FileList | null) => addFiles(files ? [files[0]!].filter(Boolean) : null, 0);
+  const replaceCover = (files: FileList | null) => addFiles(files ? Array.from(files).slice(0, 1) : null, 0);
 
   // ── Drag and drop: reordering photos, or dropping new files in ──
   const isFileDrag = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
@@ -150,6 +151,7 @@ export default function ListingPhotosField({ name = "photos" }: { name?: string 
       </div>
 
       {/* Cover */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping a file here is an extra; the button below does the same */}
       <div
         className={cn(
           "relative w-full aspect-4/3 border bg-white transition-colors",
@@ -161,8 +163,7 @@ export default function ListingPhotosField({ name = "photos" }: { name?: string 
       >
         {cover ? (
           <div className="group relative h-full w-full p-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cover.preview} alt="Cover photo" className="h-full w-full object-cover" draggable={false} />
+            <img src={cover.preview} alt="Listing cover" className="h-full w-full object-cover" draggable={false} />
             <span className="absolute left-4 top-4 bg-luxury-black/80 px-2 py-1 text-[9px] font-semibold uppercase tracking-widest text-white">
               Cover
             </span>
@@ -210,6 +211,7 @@ export default function ListingPhotosField({ name = "photos" }: { name?: string 
           {gallery.map((photo, i) => {
             const index = i + 1;
             return (
+              // biome-ignore lint/a11y/noStaticElementInteractions: dragging is an extra; each photo has move buttons
               <div
                 key={photo.id}
                 draggable
@@ -223,12 +225,18 @@ export default function ListingPhotosField({ name = "photos" }: { name?: string 
                 onDrop={(e) => onDrop(e, index)}
                 className={cn(
                   "group relative aspect-square cursor-grab border bg-white p-1 active:cursor-grabbing",
-                  dropAt === index && dragFrom !== index ? "border-luxury-gold ring-2 ring-luxury-gold/30" : "border-gray-200",
+                  dropAt === index && dragFrom !== index
+                    ? "border-luxury-gold ring-2 ring-luxury-gold/30"
+                    : "border-gray-200",
                   dragFrom === index ? "opacity-40" : "",
                 )}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.preview} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" draggable={false} />
+                <img
+                  src={photo.preview}
+                  alt={`Listing ${index + 1}`}
+                  className="h-full w-full object-cover"
+                  draggable={false}
+                />
                 <span className="absolute left-2 top-2 bg-white/90 px-1.5 text-[9px] font-semibold text-luxury-black">
                   {index + 1}
                 </span>
@@ -302,8 +310,8 @@ export default function ListingPhotosField({ name = "photos" }: { name?: string 
       )}
 
       <p className="text-[10px] leading-relaxed text-gray-400">
-        At least {MIN_LISTING_PHOTOS} photos, up to {MAX_LISTING_PHOTOS}. Drag photos to change their order, or use
-        the arrows. Use ★ to make a photo the cover. JPG, PNG or WebP, up to 25 MB each.
+        At least {MIN_LISTING_PHOTOS} photos, up to {MAX_LISTING_PHOTOS}. Drag photos to change their order, or use the
+        arrows. Use ★ to make a photo the cover. JPG, PNG or WebP, up to 25 MB each.
       </p>
       {error && <p className="text-sm text-red-500">{error}</p>}
     </div>

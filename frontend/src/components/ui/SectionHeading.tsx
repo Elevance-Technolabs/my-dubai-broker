@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 
 interface SectionHeadingProps {
   title: ReactNode;
@@ -17,28 +17,17 @@ const SectionHeading = ({
   bottomSubtitle,
   noDivider = false,
 }: SectionHeadingProps) => (
-  <div
-    className={`mb-8 flex flex-col ${align === "center" ? "items-center text-center" : "items-start text-start"
-      }`}
-  >
+  <div className={`mb-8 flex flex-col ${align === "center" ? "items-center text-center" : "items-start text-start"}`}>
     {subtitle && (
-      <span className="text-gold font-sans uppercase tracking-widest text-xs font-semibold mb-2 block">
-        {subtitle}
-      </span>
+      <span className="text-gold font-sans uppercase tracking-widest text-xs font-semibold mb-2 block">{subtitle}</span>
     )}
 
-    <h2
-      className={`text-3xl font-serif font-light ${light ? "text-white" : "text-slate-900"}`}
-    >
-      {title}
-    </h2>
+    <h2 className={`text-3xl font-serif font-light ${light ? "text-white" : "text-slate-900"}`}>{title}</h2>
 
     {!noDivider && <div className="h-0.5 w-16 bg-gold mt-6"></div>}
 
     {bottomSubtitle && (
-      <span className="text-[#555555] mt-3 font-sans text-md italic mb-2 block">
-        {bottomSubtitle}
-      </span>
+      <span className="text-[#555555] mt-3 font-sans text-md italic mb-2 block">{bottomSubtitle}</span>
     )}
   </div>
 );

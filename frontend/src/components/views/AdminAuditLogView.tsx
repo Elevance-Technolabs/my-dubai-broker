@@ -1,31 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AdminService } from "@/services/admin.service";
+import { EmptyState, SectionCard } from "@/components/admin/Cards";
+import { ExportButton } from "@/components/admin/ExportButton";
+import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
+import { Pagination } from "@/components/admin/Navigation";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Pill } from "@/components/admin/Pill";
+import { Drawer } from "@/components/admin/Popups";
+import { Spinner } from "@/components/admin/Spinner";
+import { CATEGORY_OPTIONS } from "@/data/filterOptions";
 import { auditChanges, auditLabel } from "@/lib/auditLabels";
 import { cn } from "@/lib/utils/cn";
-import {
-  CATEGORY_OPTIONS,
-  DateField,
-  Drawer,
-  EmptyState,
-  ExportButton,
-  FilterBar,
-  FilterSelect,
-  PageHeader,
-  Pagination,
-  Pill,
-  SearchField,
-  SectionCard,
-  Spinner,
-  downloadCsv,
-  filtersFromUrl,
-  fmtGst,
-  humanize,
-} from "@/components/admin/AdminUI";
+import { today } from "@/lib/utils/dates";
+import { downloadCsv } from "@/lib/utils/downloadCsv";
+import { filtersFromUrl } from "@/lib/utils/filtersFromUrl";
+import { fmtGst, humanize } from "@/lib/utils/format";
+import { onRowKey } from "@/lib/utils/rowKey";
+import { AdminService } from "@/services/admin.service";
+import type { AuditLog } from "@/types/api/admin";
 
 type AuditEntry = {
   id: string;
@@ -55,10 +51,12 @@ const emptyFilters = {
   to: "",
 };
 
-const RECORD_TYPES = ["listing", "company", "user", "document", "deal", "lead", "invitation", "configuration"].map((v) => ({
-  value: v,
-  label: humanize(v),
-}));
+const RECORD_TYPES = ["listing", "company", "user", "document", "deal", "lead", "invitation", "configuration"].map(
+  (v) => ({
+    value: v,
+    label: humanize(v),
+  }),
+);
 
 /** Where a record opens in the admin area. */
 const recordHref = (e: Pick<AuditEntry, "entityType" | "entityId" | "companyId">) => {
@@ -88,7 +86,7 @@ export default function AdminAuditLogView() {
   const searchParams = useSearchParams();
   const [filters, setFilters] = useState(() => filtersFromUrl(searchParams, emptyFilters));
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<AuditLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [companies, setCompanies] = useState<{ value: string; label: string }[]>([]);
   const [open, setOpen] = useState<AuditEntry | null>(null);
@@ -101,7 +99,7 @@ export default function AdminAuditLogView() {
   const load = useCallback(async () => {
     setLoading(true);
     const res = await AdminService.getAuditLog({ ...filters, page, limit: 50 });
-    if (res.success) setData(res.data);
+    if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load the audit log");
     setLoading(false);
   }, [filters, page]);
@@ -114,7 +112,7 @@ export default function AdminAuditLogView() {
 
   useEffect(() => {
     AdminService.getCompanies({ limit: 100, sort: "name" }).then(
-      (r) => r.success && setCompanies((r.data?.companies ?? []).map((c: any) => ({ value: c.id, label: c.name }))),
+      (r) => r.success && setCompanies((r.data?.companies ?? []).map((c) => ({ value: c.id, label: c.name }))),
     );
   }, []);
 
@@ -128,14 +126,21 @@ export default function AdminAuditLogView() {
         title="Audit Log"
         subtitle="Every recorded change: who made it, when (UAE time), why, and what it was before and after."
         actions={
-          <ExportButton
-            onClick={() => downloadCsv("/admin/audit-log/export", filters, `audit-log-${new Date().toISOString().slice(0, 10)}.csv`)}
-          />
+          <ExportButton onClick={() => downloadCsv("/admin/audit-log/export", filters, `audit-log-${today()}.csv`)} />
         }
       />
 
-      <FilterBar onReset={() => { setFilters(emptyFilters); setPage(1); }}>
-        <SearchField value={filters.action} onChange={(v) => setFilter("action", v)} placeholder="Event, e.g. approved or price" />
+      <FilterBar
+        onReset={() => {
+          setFilters(emptyFilters);
+          setPage(1);
+        }}
+      >
+        <SearchField
+          value={filters.action}
+          onChange={(v) => setFilter("action", v)}
+          placeholder="Event, e.g. approved or price"
+        />
         <FilterSelect
           label="Type"
           value={filters.severity}
@@ -145,9 +150,24 @@ export default function AdminAuditLogView() {
             { value: "minor", label: "Minor changes" },
           ]}
         />
-        <FilterSelect label="Record" value={filters.entityType} onChange={(v) => setFilter("entityType", v)} options={RECORD_TYPES} />
-        <FilterSelect label="Company" value={filters.companyId} onChange={(v) => setFilter("companyId", v)} options={companies} />
-        <FilterSelect label="Category" value={filters.category} onChange={(v) => setFilter("category", v)} options={CATEGORY_OPTIONS} />
+        <FilterSelect
+          label="Record"
+          value={filters.entityType}
+          onChange={(v) => setFilter("entityType", v)}
+          options={RECORD_TYPES}
+        />
+        <FilterSelect
+          label="Company"
+          value={filters.companyId}
+          onChange={(v) => setFilter("companyId", v)}
+          options={companies}
+        />
+        <FilterSelect
+          label="Category"
+          value={filters.category}
+          onChange={(v) => setFilter("category", v)}
+          options={CATEGORY_OPTIONS}
+        />
         <FilterSelect
           label="Person"
           value={filters.actorId}
@@ -161,7 +181,11 @@ export default function AdminAuditLogView() {
       {filters.entityId && (
         <div className="flex items-center gap-3 mb-4 text-sm text-gray-500">
           Showing one record only.
-          <button onClick={() => setFilter("entityId", "")} className="text-[10px] uppercase tracking-widest text-luxury-gold hover:underline cursor-pointer">
+          <button
+            type="button"
+            onClick={() => setFilter("entityId", "")}
+            className="text-[10px] uppercase tracking-widest text-luxury-gold hover:underline cursor-pointer"
+          >
             Show all records
           </button>
         </div>
@@ -177,7 +201,9 @@ export default function AdminAuditLogView() {
             <thead>
               <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
                 {["When (GST)", "Event", "Record", "Company", "By", "Reason"].map((h) => (
-                  <th key={h} className="px-4 py-3 font-bold">{h}</th>
+                  <th key={h} className="px-4 py-3 font-bold">
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -186,7 +212,7 @@ export default function AdminAuditLogView() {
                 <tr
                   key={e.id}
                   onClick={() => setOpen(e)}
-                  onKeyDown={(k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), setOpen(e))}
+                  onKeyDown={(k) => onRowKey(k, () => setOpen(e))}
                   tabIndex={0}
                   aria-label={`Open ${auditLabel(e.action)}`}
                   className="cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50"
@@ -199,7 +225,9 @@ export default function AdminAuditLogView() {
                     </Pill>
                   </td>
                   <td className="px-4 py-3">
-                    <p className="truncate max-w-[260px]">{e.recordLabel ?? `${humanize(e.entityType)} ${e.entityId.slice(-8).toUpperCase()}`}</p>
+                    <p className="truncate max-w-[260px]">
+                      {e.recordLabel ?? `${humanize(e.entityType)} ${e.entityId.slice(-8).toUpperCase()}`}
+                    </p>
                     <p className="text-xs text-slate-400">{humanize(e.entityType)}</p>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{e.companyName ?? "—"}</td>
@@ -214,10 +242,30 @@ export default function AdminAuditLogView() {
           </table>
         </div>
       )}
-      <Pagination page={page} totalPages={data?.pagination?.totalPages ?? 1} total={data?.pagination?.total} onChange={setPage} />
+      <Pagination
+        page={page}
+        totalPages={data?.pagination?.totalPages ?? 1}
+        total={data?.pagination?.total}
+        onChange={setPage}
+      />
 
-      <Drawer open={!!open} onClose={() => setOpen(null)} title={open ? auditLabel(open.action) : ""} subtitle={open ? fmtGst(open.createdAt) : null} width="max-w-2xl">
-        {open && <AuditDetails entry={open} actorName={actorName} onRecord={(id) => { setOpen(null); setFilter("entityId", id); }} />}
+      <Drawer
+        open={!!open}
+        onClose={() => setOpen(null)}
+        title={open ? auditLabel(open.action) : ""}
+        subtitle={open ? fmtGst(open.createdAt) : null}
+        width="max-w-2xl"
+      >
+        {open && (
+          <AuditDetails
+            entry={open}
+            actorName={actorName}
+            onRecord={(id) => {
+              setOpen(null);
+              setFilter("entityId", id);
+            }}
+          />
+        )}
       </Drawer>
     </div>
   );
@@ -241,9 +289,15 @@ function AuditDetails({
   actorName: Map<string, string>;
   onRecord: (entityId: string) => void;
 }) {
-  const next = entry.newValue && typeof entry.newValue === "object" ? { ...(entry.newValue as Record<string, unknown>) } : entry.newValue;
+  const next =
+    entry.newValue && typeof entry.newValue === "object"
+      ? { ...(entry.newValue as Record<string, unknown>) }
+      : entry.newValue;
   // The person who asked for a change, when someone else approved it.
-  const requestedById = next && typeof next === "object" ? ((next as Record<string, unknown>).requestedById as string | undefined) : undefined;
+  const requestedById =
+    next && typeof next === "object"
+      ? ((next as Record<string, unknown>).requestedById as string | undefined)
+      : undefined;
   if (next && typeof next === "object") delete (next as Record<string, unknown>).requestedById;
   const changes = auditChanges(entry.previousValue, next);
   const href = recordHref(entry);
@@ -258,13 +312,16 @@ function AuditDetails({
               {entry.recordLabel ?? humanize(entry.entityType)}
             </Link>
           ) : (
-            entry.recordLabel ?? humanize(entry.entityType)
+            (entry.recordLabel ?? humanize(entry.entityType))
           )}
         </Row>
         <Row label="Record ID">{entry.entityId}</Row>
         {entry.companyName && (
           <Row label="Company">
-            <Link href={`/admin/companies/${entry.companyId ?? entry.entityId}`} className="underline underline-offset-2 hover:text-luxury-gold">
+            <Link
+              href={`/admin/companies/${entry.companyId ?? entry.entityId}`}
+              className="underline underline-offset-2 hover:text-luxury-gold"
+            >
               {entry.companyName}
             </Link>
           </Row>
@@ -303,6 +360,7 @@ function AuditDetails({
       </SectionCard>
 
       <button
+        type="button"
         onClick={() => onRecord(entry.entityId)}
         className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold cursor-pointer"
       >

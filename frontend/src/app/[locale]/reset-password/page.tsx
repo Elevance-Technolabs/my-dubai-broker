@@ -1,17 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Input from "@/components/ui/Input";
-import {
-  resetPasswordSchema,
-  type ResetPasswordData,
-} from "@/lib/schemas/accountSchemas";
-import { summarizeFieldErrors } from "@/lib/utils/formErrors";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import { type ResetPasswordData, resetPasswordSchema } from "@/lib/schemas/accountSchemas";
+import { summarizeFieldErrors } from "@/lib/utils/formErrors";
 import { FrontendAuthService } from "@/services/auth.service";
 
 export default function ResetPasswordPage() {
@@ -36,10 +33,7 @@ export default function ResetPasswordPage() {
     }
     setIsSubmitting(true);
     try {
-      const response = await FrontendAuthService.resetPassword(
-        data.password,
-        token,
-      );
+      const response = await FrontendAuthService.resetPassword(data.password, token);
       if (response.success) {
         toast.success("Password reset. Please sign in.");
         router.push(loginPath);
@@ -63,8 +57,7 @@ export default function ResetPasswordPage() {
         <div>
           <h1 className="text-2xl font-serif text-luxury-black mb-3">Invalid Link</h1>
           <p className="text-sm text-gray-500">
-            This password reset link is invalid or has expired. Request a new one from
-            the login page.
+            This password reset link is invalid or has expired. Request a new one from the login page.
           </p>
         </div>
       </div>
@@ -76,11 +69,7 @@ export default function ResetPasswordPage() {
       <div className="max-w-md w-full">
         <h1 className="text-3xl font-serif text-luxury-black mb-3">Choose a new password</h1>
         <FormProvider {...methods}>
-          <form
-            onSubmit={methods.handleSubmit(onSubmit, onInvalid)}
-            className="space-y-5 mt-8"
-            noValidate
-          >
+          <form onSubmit={methods.handleSubmit(onSubmit, onInvalid)} className="space-y-5 mt-8" noValidate>
             <Input
               id="password"
               type="password"

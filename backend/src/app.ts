@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { env } from "./lib/env.js";
 import { globalErrorHandler } from "./middleware/error.middleware.js";
 import router from "./routes.js";
+import { sendSuccess } from "./utils/response.js";
 
 const app: Express = express();
 
@@ -24,6 +25,9 @@ app.use(
 		exposedHeaders: ["set-auth-token"],
 	}),
 );
+
+// The host pings this to see that the server is up; it says nothing about the data.
+app.get("/", (_req, res) => sendSuccess(res, { status: "ok" }));
 
 app.use("/api", router);
 

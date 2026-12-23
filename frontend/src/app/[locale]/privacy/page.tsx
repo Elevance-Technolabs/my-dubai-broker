@@ -1,15 +1,13 @@
-import React from "react";
+import PrivacyPage from "@/components/legal/PrivacyPage";
+import type { LocaleParams } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
-import { Locale, LocaleParams } from "@/i18n/config";
-import PrivacyContent from "@/components/privacy/PrivacyContent";
+import { pageMetadata } from "@/lib/seo";
 
-export default async function PrivacyPage({
-  params,
-}: {
-  params: Promise<LocaleParams>;
-}) {
+export const generateMetadata = pageMetadata("/privacy");
+
+export default async function Page({ params }: { params: Promise<LocaleParams> }) {
   const { locale } = await params;
   const t = await getDictionary(locale, ["home", "privacy"]);
 
-  return <PrivacyContent t={t} locale={locale as Locale} />;
+  return <PrivacyPage home={t.home} locale={locale} text={t.privacy} />;
 }

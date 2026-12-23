@@ -1,97 +1,66 @@
-import { apiRequest, ApiResponse } from "@/core/api";
-import { Listing } from "@/types/listing";
+import { type ApiResponse, apiRequest } from "@/core/api";
 import { adaptListing } from "@/lib/utils/adaptListing";
+import type { ListingInsights } from "@/types/api/listing";
+import type { Pagination } from "@/types/api/shared";
+import type { Listing } from "@/types/listing";
+import type { ListingRecord } from "@/types/listingRecord";
 
-interface ListingsResult {
-  listings: Listing[];
-  pagination: {
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-  };
+interface ListingsResult<T> {
+  listings: T[];
+  pagination: Pagination;
 }
 
-interface GetPublicListingsParams {
-  [key: string]: string | number | boolean | undefined;
-  page?: number;
-  limit?: number;
-  categoryType?: string;
-  excludeId?: string;
-}
+type PageParams = { page?: number; limit?: number };
+type PublicListingParams = PageParams & { categoryType?: string; excludeId?: string };
+
+/** POST /listings/:id/<action>: the company's actions on its own listing. */
+const listingAction = (id: string, action: string, body?: Record<string, unknown>) =>
+  apiRequest<ListingRecord>(`/listings/${id}/${action}`, { method: "POST", body: body && JSON.stringify(body) });
 
 export const listingService = {
-  getListings: async (params?: { page?: number; limit?: number }): Promise<ApiResponse<Listing[]>> => {
-    return apiRequest<Listing[]>("/listings", params ? { params: params as Record<string, any> } : undefined);
-  },
+  /** Every listing of the company. */
+  getListings: (params?: PageParams) => apiRequest<ListingsResult<ListingRecord>>("/listings", { params }),
+
+  /** The listings the signed-in user created. */
+  getMyListings: (params?: PageParams) =>
+    apiRequest<ListingsResult<ListingRecord>>("/listings/my-listings", { params }),
 
   /** Property developers for the Real Estate Developer dropdown (maintained by the Super Admin). */
-  getDevelopers: async (): Promise<ApiResponse<string[]>> => apiRequest<string[]>("/listings/developers"),
-
-  getMyListings: async (params?: { page?: number; limit?: number }): Promise<ApiResponse<Listing[]>> => {
-    return apiRequest<Listing[]>("/listings/my-listings", params ? { params: params as Record<string, any> } : undefined);
-  },
+  getDevelopers: () => apiRequest<string[]>("/listings/developers"),
 
   /** withPending: as it will look once pending changes are approved (edit form). */
-  getListingById: async (id: string, options?: { withPending?: boolean }): Promise<ApiResponse<Listing>> => {
-    return apiRequest<Listing>(`/listings/${id}${options?.withPending ? "?pending=true" : ""}`);
-  },
+  getListingById: (id: string, options?: { withPending?: boolean }) =>
+    apiRequest<ListingRecord>(`/listings/${id}`, { params: options?.withPending ? { pending: true } : undefined }),
 
   /** Takes a live listing off the website. */
-  unpublishListing: async (id: string, reason?: string): Promise<ApiResponse<any>> =>
-    apiRequest<any>(`/listings/${id}/unpublish`, { method: "POST", body: JSON.stringify({ reason }) }),
+  unpublishListing: (id: string, reason?: string) => listingAction(id, "unpublish", { reason }),
 
   /** Marks the listing as sold out; it leaves the website. */
-  markSoldOut: async (id: string, reason?: string): Promise<ApiResponse<any>> =>
-    apiRequest<any>(`/listings/${id}/sold-out`, { method: "POST", body: JSON.stringify({ reason }) }),
+  markSoldOut: (id: string, reason?: string) => listingAction(id, "sold-out", { reason }),
 
   /** Asks to publish an unpublished / sold-out listing again; it goes to review first. */
-  requestRepublish: async (id: string): Promise<ApiResponse<any>> =>
-    apiRequest<any>(`/listings/${id}/republish`, { method: "POST" }),
+  requestRepublish: (id: string) => listingAction(id, "republish"),
 
-  submitListing: async (id: string): Promise<ApiResponse<Listing>> => {
-    return apiRequest<Listing>(`/listings/${id}/submit`, { method: "POST" });
-  },
+  submitListing: (id: string) => listingAction(id, "submit"),
+
+  confirmAvailability: (id: string, isAvailable = true) => listingAction(id, "availability", { isAvailable }),
+
+  pauseListing: (id: string) => listingAction(id, "pause"),
 
   /** Quality, visibility, performance, leads and history for the detail tabs. */
-  getInsights: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest<any>(`/listings/${id}/insights`);
-  },
-
-  confirmAvailability: async (id: string, isAvailable = true): Promise<ApiResponse<any>> => {
-    return apiRequest<any>(`/listings/${id}/availability`, {
-      method: "POST",
-      body: JSON.stringify({ isAvailable }),
-    });
-  },
-
-  pauseListing: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest<any>(`/listings/${id}/pause`, { method: "POST" });
-  },
+  getInsights: (id: string) => apiRequest<ListingInsights>(`/listings/${id}/insights`),
 
   /** Deletes the listing for the company; it stays on record as history. */
-  deleteListing: async (id: string, reason?: string): Promise<ApiResponse<any>> => {
-    return apiRequest<any>(`/listings/${id}`, {
-      method: "DELETE",
-      body: JSON.stringify({ reason }),
-    });
-  },
+  deleteListing: (id: string, reason?: string) =>
+    apiRequest(`/listings/${id}`, { method: "DELETE", body: JSON.stringify({ reason }) }),
 
-  getPublicListings: async (
-    params?: GetPublicListingsParams,
-  ): Promise<ApiResponse<ListingsResult>> => {
-    const res = await apiRequest<ListingsResult>("/listings/public", { params });
-    if (res.success && res.data) {
-      return {
-        ...res,
-        data: { ...res.data, listings: res.data.listings.map(adaptListing) },
-      };
-    }
-    return res;
+  getPublicListings: async (params?: PublicListingParams): Promise<ApiResponse<ListingsResult<Listing>>> => {
+    const res = await apiRequest<ListingsResult<ListingRecord>>("/listings/public", { params });
+    return { ...res, data: res.data && { ...res.data, listings: res.data.listings.map(adaptListing) } };
   },
 
   getPublicListingById: async (id: string): Promise<ApiResponse<Listing>> => {
-    const res = await apiRequest<any>(`/listings/public/${id}`);
-    return res.success && res.data ? { ...res, data: adaptListing(res.data) } : res;
+    const res = await apiRequest<ListingRecord>(`/listings/public/${id}`);
+    return { ...res, data: res.data && adaptListing(res.data) };
   },
 };

@@ -22,16 +22,21 @@ const optionalDate = z
 export const updateDocumentSchema = z
 	.object({
 		documentNumber: z.string().trim().max(100, "Document number must be at most 100 characters").nullable().optional(),
-		issuingAuthority: z.string().trim().max(150, "Issuing authority must be at most 150 characters").nullable().optional(),
+		issuingAuthority: z
+			.string()
+			.trim()
+			.max(150, "Issuing authority must be at most 150 characters")
+			.nullable()
+			.optional(),
 		issueDate: optionalDate,
 		expiryDate: optionalDate,
 		status: z.enum(["MISSING", "UPLOADED", "UNDER_REVIEW", "VALID", "EXPIRING", "EXPIRED"]).optional(),
 		reviewNote: z.string().trim().max(1000, "Review note must be at most 1000 characters").nullable().optional(),
 	})
-	.refine(
-		(d) => !d.issueDate || !d.expiryDate || new Date(d.expiryDate) > new Date(d.issueDate),
-		{ message: "Expiry date must be after the issue date", path: ["expiryDate"] },
-	);
+	.refine((d) => !d.issueDate || !d.expiryDate || new Date(d.expiryDate) > new Date(d.issueDate), {
+		message: "Expiry date must be after the issue date",
+		path: ["expiryDate"],
+	});
 
 export const updateRoleSchema = z.object({
 	role: z.enum(
@@ -54,10 +59,10 @@ export const inviteUserSchema = z
 		email: z.string({ error: "Email is required" }).trim().email("Enter a valid email address"),
 		role: z.enum([...COMPANY_INVITE_ROLES, ...STAFF_INVITE_ROLES], "Please choose a valid role"),
 	})
-	.refine(
-		(d) => (STAFF_INVITE_ROLES as readonly string[]).includes(d.role) || !!d.companyId,
-		{ message: "Company is required", path: ["companyId"] },
-	);
+	.refine((d) => (STAFF_INVITE_ROLES as readonly string[]).includes(d.role) || !!d.companyId, {
+		message: "Company is required",
+		path: ["companyId"],
+	});
 
 const reason = z
 	.string({ error: "Reason is required" })
@@ -71,7 +76,13 @@ const wholeNumber = (min: number, max: number) =>
 export const developersConfigSchema = z.object({
 	reason,
 	developers: z
-		.array(z.string().trim().min(1, "Developer names cannot be empty").max(100, "Developer names must be at most 100 characters"))
+		.array(
+			z
+				.string()
+				.trim()
+				.min(1, "Developer names cannot be empty")
+				.max(100, "Developer names must be at most 100 characters"),
+		)
 		.min(1, "Keep at least one developer in the list")
 		.max(300, "The list can hold at most 300 developers"),
 });
@@ -89,7 +100,11 @@ export const qualityConfigSchema = z.object({
 		.array(
 			z.object({
 				component: z.string().min(1),
-				maxPoints: z.number().int("Points must be a whole number").min(0, "Points cannot be negative").max(100, "Points must be at most 100"),
+				maxPoints: z
+					.number()
+					.int("Points must be a whole number")
+					.min(0, "Points cannot be negative")
+					.max(100, "Points must be at most 100"),
 				isActive: z.boolean(),
 			}),
 		)

@@ -1,20 +1,18 @@
+import type { LeadStage } from "../../../generated/prisma/client.js";
 import { Prisma } from "../../../generated/prisma/client.js";
+import { notify, resolveNotifications } from "../../lib/notify.js";
+import { isPlatformStaff, userHasCapability } from "../../middleware/permissions.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
-import { notify, resolveNotifications } from "../../lib/notify.js";
-import { userHasCapability } from "../../middleware/permissions.js";
-
-interface Requester {
-	userId: string;
-	companyId?: string | null;
-	role?: string;
-}
-
-const isPlatformStaff = (role?: string) =>
-	role === "super_admin" || role === "platform_reviewer";
+import { type Page, pageInfo, skipOf } from "../../utils/pagination.js";
+import type { Requester } from "../../utils/request.js";
+import { activeCompanyOwnerIds } from "../users/users.repository.js";
+import { CLOSED_STAGES } from "./leads.constants.js";
 
 const leadIncludes = {
-	listing: { select: { id: true, title: true, publicRef: true, category: true } },
+	listing: {
+		select: { id: true, title: true, publicRef: true, category: true },
+	},
 	assignedTo: { select: { id: true, name: true, email: true } },
 } satisfies Prisma.LeadInclude;
 
@@ -43,7 +41,13 @@ export interface CreateLeadInput {
 export const createLead = async (data: CreateLeadInput) => {
 	const listing = await prisma.listing.findUnique({
 		where: { id: data.listingId },
-		select: { id: true, companyId: true, creatorId: true, title: true, publicationStatus: true },
+		select: {
+			id: true,
+			companyId: true,
+			creatorId: true,
+			title: true,
+			publicationStatus: true,
+		},
 	});
 	if (!listing) throw new AppError("Listing not found", 404);
 	if (listing.publicationStatus === "DELETED") throw new AppError("This listing is no longer available.", 410);
@@ -59,7 +63,11 @@ export const createLead = async (data: CreateLeadInput) => {
 
 	const existing = contactFilters.length
 		? await prisma.lead.findFirst({
-				where: { listingId: listing.id, isDuplicate: false, OR: contactFilters },
+				where: {
+					listingId: listing.id,
+					isDuplicate: false,
+					OR: contactFilters,
+				},
 				orderBy: { createdAt: "desc" },
 			})
 		: null;
@@ -107,12 +115,9 @@ export const createLead = async (data: CreateLeadInput) => {
 	}
 
 	// The company owner and the assigned agent hear about every new enquiry.
-	const owners = await prisma.user.findMany({
-		where: { companyId: listing.companyId, role: "company_owner", banned: { not: true } },
-		select: { id: true },
-	});
+	const owners = await activeCompanyOwnerIds(listing.companyId);
 	await notify({
-		userIds: [lead.assignedToId, ...owners.map((o) => o.id)],
+		userIds: [lead.assignedToId, ...owners],
 		type: "lead_received",
 		title: "New enquiry",
 		body: `${data.customerName} enquired about "${listing.title}"`,
@@ -126,16 +131,10 @@ export const createLead = async (data: CreateLeadInput) => {
 
 // ─── READ ────────────────────────────────────────────────────
 
-export const getMyLeads = async (
-	userId: string,
-	page = 1,
-	limit = 20,
-	filters: { stage?: string } = {},
-) => {
-	const skip = (page - 1) * limit;
+export const getMyLeads = async (userId: string, page: Page, filters: { stage?: LeadStage } = {}) => {
 	const where: Prisma.LeadWhereInput = {
 		assignedToId: userId,
-		...(filters.stage ? { stage: filters.stage as any } : {}),
+		...(filters.stage ? { stage: filters.stage } : {}),
 	};
 
 	const [leads, total] = await Promise.all([
@@ -143,25 +142,23 @@ export const getMyLeads = async (
 			where,
 			include: leadIncludes,
 			orderBy: { createdAt: "desc" },
-			skip,
-			take: limit,
+			skip: skipOf(page),
+			take: page.limit,
 		}),
 		prisma.lead.count({ where }),
 	]);
 
-	return { leads, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+	return { leads, pagination: pageInfo(total, page) };
 };
 
 export const getCompanyLeads = async (
 	companyId: string,
-	page = 1,
-	limit = 20,
-	filters: { stage?: string; assignedToId?: string } = {},
+	page: Page,
+	filters: { stage?: LeadStage; assignedToId?: string } = {},
 ) => {
-	const skip = (page - 1) * limit;
 	const where: Prisma.LeadWhereInput = {
 		companyId,
-		...(filters.stage ? { stage: filters.stage as any } : {}),
+		...(filters.stage ? { stage: filters.stage } : {}),
 		...(filters.assignedToId ? { assignedToId: filters.assignedToId } : {}),
 	};
 
@@ -170,18 +167,18 @@ export const getCompanyLeads = async (
 			where,
 			include: leadIncludes,
 			orderBy: { createdAt: "desc" },
-			skip,
-			take: limit,
+			skip: skipOf(page),
+			take: page.limit,
 		}),
 		prisma.lead.count({ where }),
 	]);
 
-	return { leads, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+	return { leads, pagination: pageInfo(total, page) };
 };
 
 /** Whether a company member may see every lead in the company (owner/manager), or only their own (agent). */
 const seesAllCompanyLeads = (requester: Requester) =>
-	requester.role ? userHasCapability(requester.userId, requester.role as any, "leads.view_all_company") : Promise.resolve(false);
+	userHasCapability(requester.userId, requester.role, "leads.view_all_company");
 
 /**
  * Who may open a lead:
@@ -252,7 +249,16 @@ export const getLeadById = async (id: string, requester: Requester) => {
 				orderBy: { scheduledAt: "asc" },
 				include: { createdBy: { select: { id: true, name: true } } },
 			},
-			dealClaims: { select: { id: true, status: true, dealType: true, value: true, currency: true, createdAt: true } },
+			dealClaims: {
+				select: {
+					id: true,
+					status: true,
+					dealType: true,
+					value: true,
+					currency: true,
+					createdAt: true,
+				},
+			},
 		},
 	});
 };
@@ -263,8 +269,6 @@ export const getLeadById = async (id: string, requester: Requester) => {
 export const CONTACT_TYPES = ["CALL", "WHATSAPP", "EMAIL", "MEETING"] as const;
 export type ContactType = (typeof CONTACT_TYPES)[number];
 const isContact = (type: string): type is ContactType => (CONTACT_TYPES as readonly string[]).includes(type);
-
-const CLOSED_STAGES = new Set(["WON", "LOST"]);
 
 /** Records a contact with the customer: who, how and when. The first one is the lead's first response. */
 const recordContact = async (
@@ -302,7 +306,7 @@ const recordContact = async (
  */
 export const updateLeadStage = async (
 	id: string,
-	stage: string,
+	stage: LeadStage,
 	requester: Requester,
 	note?: string,
 	contact?: { type: ContactType; note?: string },
@@ -328,9 +332,9 @@ export const updateLeadStage = async (
 		const row = await tx.lead.update({
 			where: { id },
 			data: {
-				stage: stage as any,
+				stage,
 				lastActivityAt: new Date(),
-				...(CLOSED_STAGES.has(stage)
+				...(CLOSED_STAGES.includes(stage)
 					? { outcome: stage.toLowerCase(), outcomeNote: note?.trim() || null }
 					: { outcome: null, outcomeNote: null }),
 			},
@@ -351,8 +355,13 @@ export const updateLeadStage = async (
 	});
 
 	if (contact) await resolveNotifications([`lead:${id}:response`, `lead:${id}:new`]);
-	if (CLOSED_STAGES.has(stage)) {
-		await resolveNotifications([`lead:${id}:response`, `lead:${id}:followup`, `lead:${id}:unassigned`, `lead:${id}:new`]);
+	if (CLOSED_STAGES.includes(stage)) {
+		await resolveNotifications([
+			`lead:${id}:response`,
+			`lead:${id}:followup`,
+			`lead:${id}:unassigned`,
+			`lead:${id}:new`,
+		]);
 	}
 	return updated;
 };
@@ -364,9 +373,17 @@ export const addLeadActivity = async (id: string, requester: Requester, type: st
 
 	const activity = await prisma.$transaction(async (tx) => {
 		if (isContact(type)) return recordContact(tx, lead, requester.userId, type, note);
-		await tx.lead.update({ where: { id }, data: { lastActivityAt: new Date() } });
+		await tx.lead.update({
+			where: { id },
+			data: { lastActivityAt: new Date() },
+		});
 		return tx.leadActivity.create({
-			data: { leadId: id, actorId: requester.userId, type: "NOTE", note: note!.trim() },
+			data: {
+				leadId: id,
+				actorId: requester.userId,
+				type: "NOTE",
+				note: note?.trim(),
+			},
 		});
 	});
 
@@ -430,15 +447,24 @@ const refreshNextFollowUp = async (tx: Prisma.TransactionClient, leadId: string)
 		orderBy: { scheduledAt: "asc" },
 		select: { scheduledAt: true },
 	});
-	await tx.lead.update({ where: { id: leadId }, data: { nextFollowUpAt: next?.scheduledAt ?? null } });
+	await tx.lead.update({
+		where: { id: leadId },
+		data: { nextFollowUpAt: next?.scheduledAt ?? null },
+	});
 };
 
 export const scheduleFollowUp = async (id: string, requester: Requester, scheduledAt: Date, note?: string) => {
 	const lead = await loadLeadFor(id, requester, { write: true });
-	if (CLOSED_STAGES.has(lead.stage)) throw new AppError("This lead is closed; reopen it to plan a follow-up.", 400);
+	if (CLOSED_STAGES.includes(lead.stage))
+		throw new AppError("This lead is closed; reopen it to plan a follow-up.", 400);
 	return prisma.$transaction(async (tx) => {
 		const followUp = await tx.followUp.create({
-			data: { leadId: id, createdById: requester.userId, scheduledAt, note: note?.trim() || null },
+			data: {
+				leadId: id,
+				createdById: requester.userId,
+				scheduledAt,
+				note: note?.trim() || null,
+			},
 		});
 		await tx.leadActivity.create({
 			data: {
@@ -446,10 +472,16 @@ export const scheduleFollowUp = async (id: string, requester: Requester, schedul
 				actorId: requester.userId,
 				type: "FOLLOW_UP_SCHEDULED",
 				note: note?.trim() || null,
-				metadata: { followUpId: followUp.id, scheduledAt: scheduledAt.toISOString() },
+				metadata: {
+					followUpId: followUp.id,
+					scheduledAt: scheduledAt.toISOString(),
+				},
 			},
 		});
-		await tx.lead.update({ where: { id }, data: { lastActivityAt: new Date() } });
+		await tx.lead.update({
+			where: { id },
+			data: { lastActivityAt: new Date() },
+		});
 		await refreshNextFollowUp(tx, id);
 		return followUp;
 	});
@@ -459,14 +491,21 @@ export const updateFollowUp = async (
 	id: string,
 	followUpId: string,
 	requester: Requester,
-	change: { action: "complete" | "reschedule" | "cancel"; scheduledAt?: Date; note?: string },
+	change: {
+		action: "complete" | "reschedule" | "cancel";
+		scheduledAt?: Date;
+		note?: string;
+	},
 ) => {
 	const lead = await loadLeadFor(id, requester, { write: true });
-	const followUp = await prisma.followUp.findFirst({ where: { id: followUpId, leadId: id } });
+	const followUp = await prisma.followUp.findFirst({
+		where: { id: followUpId, leadId: id },
+	});
 	if (!followUp) throw new AppError("Follow-up not found", 404);
 	if (followUp.completedAt || followUp.cancelled) throw new AppError("This follow-up is already closed.", 400);
-	if (change.action === "reschedule" && !change.scheduledAt) throw new AppError("Choose the new date and time.", 400);
-	if (change.action === "reschedule" && CLOSED_STAGES.has(lead.stage)) {
+	const newDate = change.action === "reschedule" ? change.scheduledAt : undefined;
+	if (change.action === "reschedule" && !newDate) throw new AppError("Choose the new date and time.", 400);
+	if (change.action === "reschedule" && CLOSED_STAGES.includes(lead.stage)) {
 		throw new AppError("This lead is closed; reopen it to move a follow-up.", 400);
 	}
 
@@ -479,7 +518,7 @@ export const updateFollowUp = async (
 					? { completedAt: new Date() }
 					: change.action === "cancel"
 						? { cancelled: true }
-						: { scheduledAt: change.scheduledAt! },
+						: { scheduledAt: newDate },
 		});
 		if (change.action !== "cancel") {
 			await tx.leadActivity.create({
@@ -490,14 +529,20 @@ export const updateFollowUp = async (
 					note: change.note?.trim() || null,
 					metadata: {
 						followUpId,
-						...(change.action === "reschedule"
-							? { scheduledAt: change.scheduledAt!.toISOString(), rescheduledFrom: followUp.scheduledAt.toISOString() }
+						...(newDate
+							? {
+									scheduledAt: newDate.toISOString(),
+									rescheduledFrom: followUp.scheduledAt.toISOString(),
+								}
 							: {}),
 					},
 				},
 			});
 		}
-		await tx.lead.update({ where: { id }, data: { lastActivityAt: new Date() } });
+		await tx.lead.update({
+			where: { id },
+			data: { lastActivityAt: new Date() },
+		});
 		await refreshNextFollowUp(tx, id);
 		return row;
 	});

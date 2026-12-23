@@ -1,6 +1,9 @@
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { CompanyCategory, OfferingType, Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../prisma/client.js";
+import { DAY_MS } from "../../utils/time.js";
+import { activePrice } from "../listings/listings.shared.js";
 import { getCompanyResponseStats, getListingMetrics } from "./metrics.service.js";
+import type { QualityBreakdown } from "./quality.service.js";
 
 /**
  * Organic search visibility (plan Sections 13–14).
@@ -11,7 +14,6 @@ import { getCompanyResponseStats, getListingMetrics } from "./metrics.service.js
  * which the Super Admin can change or switch off without a deploy.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 /** Price and engagement comparisons are skipped below this many listings. */
 const MIN_SAMPLE = 5;
 const ENGAGEMENT_WINDOW_DAYS = 30;
@@ -25,9 +27,12 @@ export const VISIBILITY_COMPONENT_LABELS: Record<string, string> = {
 	price_context: "Price context",
 };
 
-export const getActiveRankRules = async (category?: string) => {
+export const getActiveRankRules = async (category?: CompanyCategory) => {
 	const rules = await prisma.rankRule.findMany({
-		where: { isActive: true, OR: [{ category: null }, ...(category ? [{ category: category as any }] : [])] },
+		where: {
+			isActive: true,
+			OR: [{ category: null }, ...(category ? [{ category: category }] : [])],
+		},
 		orderBy: [{ version: "desc" }],
 	});
 	const byComponent = new Map<string, (typeof rules)[number]>();
@@ -39,13 +44,12 @@ export const getActiveRankRules = async (category?: string) => {
 };
 
 type GroupListing = Prisma.ListingGetPayload<{
-	include: { availability: true; qualitySnapshot: true; company: { select: { status: true } } };
+	include: {
+		availability: true;
+		qualitySnapshot: true;
+		company: { select: { status: true } };
+	};
 }>;
-
-const priceOf = (l: GroupListing) => {
-	const p = l.salePrice ?? l.annualRent ?? l.monthlyRent ?? l.dailyRate ?? l.charterRate;
-	return p != null ? Number(p) : null;
-};
 
 const confirmedAt = (l: GroupListing) => l.availability?.confirmedAt ?? l.publishedAt ?? l.updatedAt;
 
@@ -54,7 +58,7 @@ const eligibilityReasons = (l: GroupListing) => {
 	if (l.company?.status !== "APPROVED") reasons.push("Company verification is not approved");
 	if (l.approvalStatus !== "APPROVED") reasons.push("Listing is not approved yet");
 	if (l.publicationStatus !== "LIVE") reasons.push("Listing is not live");
-	const required = (l.qualitySnapshot?.breakdown as any)?.required_details;
+	const required = (l.qualitySnapshot?.breakdown as QualityBreakdown | null | undefined)?.required_details;
 	if (required && required.score < required.maxPoints) reasons.push("Required fields are incomplete");
 	if (l.availability && !l.availability.isAvailable) reasons.push("Listing is marked as not available");
 	return reasons;
@@ -74,11 +78,11 @@ const describe = (component: string, value: number, l: GroupListing, extra: { da
 				? `Availability confirmed ${extra.days} day${extra.days === 1 ? "" : "s"} ago`
 				: `Availability not confirmed for ${extra.days} days`;
 		case "response_performance":
-			return good
-				? "Your company answers enquiries quickly"
-				: "Response time is slower than your response window";
+			return good ? "Your company answers enquiries quickly" : "Response time is slower than your response window";
 		case "engagement":
-			return good ? "More views and enquiries than similar listings" : "Fewer views and enquiries than similar listings";
+			return good
+				? "More views and enquiries than similar listings"
+				: "Fewer views and enquiries than similar listings";
 		case "price_context":
 			return good ? "Price is in line with similar listings" : "Price is far from similar listings";
 		default:
@@ -90,16 +94,20 @@ const describe = (component: string, value: number, l: GroupListing, extra: { da
  * Recalculates visibility for every listing in one search context
  * (category + offering) and stores a RankSnapshot for each.
  */
-export const recalculateVisibilityGroup = async (category: string, offeringType: string) => {
+export const recalculateVisibilityGroup = async (category: CompanyCategory, offeringType: OfferingType) => {
 	const rules = await getActiveRankRules(category);
 	const listings = await prisma.listing.findMany({
-		where: { category: category as any, offeringType: offeringType as any },
-		include: { availability: true, qualitySnapshot: true, company: { select: { status: true } } },
+		where: { category, offeringType },
+		include: {
+			availability: true,
+			qualitySnapshot: true,
+			company: { select: { status: true } },
+		},
 	});
 	if (listings.length === 0) return;
 
 	const eligible = listings.filter((l) => eligibilityReasons(l).length === 0);
-	const since = new Date(Date.now() - ENGAGEMENT_WINDOW_DAYS * DAY);
+	const since = new Date(Date.now() - ENGAGEMENT_WINDOW_DAYS * DAY_MS);
 	const metrics = await getListingMetrics(
 		eligible.map((l) => l.id),
 		{ from: since },
@@ -116,13 +124,16 @@ export const recalculateVisibilityGroup = async (category: string, offeringType:
 		}),
 	);
 	const maxEngagement = Math.max(0, ...engagementRaw.values());
-	const prices = eligible.map(priceOf).filter((p): p is number => p != null).sort((a, b) => a - b);
+	const prices = eligible
+		.map(activePrice)
+		.filter((p): p is number => p != null)
+		.sort((a, b) => a - b);
 	const median = prices.length ? prices[Math.floor(prices.length / 2)] : null;
 
 	const scored = eligible.map((l) => {
-		const days = Math.floor((Date.now() - confirmedAt(l).getTime()) / DAY);
+		const days = Math.floor((Date.now() - confirmedAt(l).getTime()) / DAY_MS);
 		const stats = response.get(l.companyId);
-		const price = priceOf(l);
+		const price = activePrice(l);
 		const values: Record<string, number> = {
 			relevance: 1,
 			quality: (l.qualitySnapshot?.score ?? 0) / 100,
@@ -131,9 +142,7 @@ export const recalculateVisibilityGroup = async (category: string, offeringType:
 			engagement:
 				eligible.length >= MIN_SAMPLE && maxEngagement > 0 ? (engagementRaw.get(l.id) ?? 0) / maxEngagement : 0.5,
 			price_context:
-				prices.length >= MIN_SAMPLE && median && price != null
-					? Math.max(0, 1 - Math.abs(price / median - 1))
-					: 0.5,
+				prices.length >= MIN_SAMPLE && median && price != null ? Math.max(0, 1 - Math.abs(price / median - 1)) : 0.5,
 		};
 		const totalWeight = rules.reduce((s, r) => s + r.weight, 0) || 1;
 		const breakdown: Record<string, { label: string; value: number; weight: number }> = {};

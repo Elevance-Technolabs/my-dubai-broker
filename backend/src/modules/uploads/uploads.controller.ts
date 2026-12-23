@@ -20,13 +20,7 @@ export const deleteUploadHandler = async (req: Request, res: Response) => {
 	sendSuccess(res, null, "Upload deleted");
 };
 
-export const presignPublicUploadHandler = async (
-	req: Request,
-	res: Response,
-) => {
-	const result = await uploadsService.createPresignedUpload(
-		{ userId: null },
-		req.body,
-	);
+export const presignPublicUploadHandler = async (req: Request, res: Response) => {
+	const result = await uploadsService.createPresignedUpload({ userId: null }, req.body);
 	sendSuccess(res, result, "Upload URL created", 201);
 };

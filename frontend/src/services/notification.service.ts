@@ -30,16 +30,18 @@ export interface SidebarBadges {
   dealsPending?: number;
 }
 
+export type NotificationPage = {
+  notifications: AppNotification[];
+  unreadCount: number;
+  counts?: { unread: number; action: number; overdue: number };
+  pagination: { total: number; page: number; limit: number; totalPages: number };
+};
+
 export const NotificationService = {
   badges: async () => apiRequest<SidebarBadges>("/notifications/badges"),
 
   list: async (params?: { page?: number; limit?: number; filter?: NotificationFilter }) =>
-    apiRequest<{
-      notifications: AppNotification[];
-      unreadCount: number;
-      counts?: { unread: number; action: number; overdue: number };
-      pagination: { total: number; page: number; limit: number; totalPages: number };
-    }>("/notifications", { params }),
+    apiRequest<NotificationPage>("/notifications", { params }),
 
   markRead: async (id: string) => apiRequest(`/notifications/${id}/read`, { method: "PATCH" }),
 

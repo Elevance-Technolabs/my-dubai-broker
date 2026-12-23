@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import type React from "react";
 import AuthGuard from "@/components/auth/AuthGuard";
 import { COMPANY_ROLES } from "@/types/enums";
 

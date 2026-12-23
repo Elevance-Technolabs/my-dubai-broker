@@ -1,20 +1,17 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import Navbar from "@/components/layout/Navbar";
+import { Home as HomeIcon, Search } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import Footer from "@/components/layout/Footer";
+import Navbar from "@/components/layout/Navbar";
 import SectionWrapper from "@/components/layout/SectionWrapper";
 import Newsletter from "@/components/newsletter/Newsletter";
 import { TrackImpressions } from "@/components/tracking/TrackListing";
-import { Locale } from "@/i18n/config";
-import { HomeDict, SearchDict } from "@/types/dictionary";
-import {
-  Search,
-  Home as HomeIcon,
-} from "lucide-react";
-import Link from "next/link";
+import type { Locale } from "@/i18n/config";
 import { listingService } from "@/services/listing.service";
-import { Listing } from "@/types/listing";
+import type { HomeDict, SearchDict } from "@/types/dictionary";
+import type { Listing } from "@/types/listing";
 
 interface SearchContentProps {
   t: {
@@ -24,20 +21,14 @@ interface SearchContentProps {
   locale: Locale;
 }
 
-const PropertyCard = ({
-  item,
-  isAr,
-  t,
-}: {
-  item: Listing;
-  isAr: boolean;
-  t: SearchDict;
-}) => {
+const PropertyCard = ({ item, isAr, t }: { item: Listing; isAr: boolean; t: SearchDict }) => {
   return (
     <Link href={`/details/${item.id}`} className="group block cursor-pointer">
       {/* Image Container */}
       <div className="relative aspect-4/3 overflow-hidden mb-6">
-        <img loading="lazy" decoding="async"
+        <img
+          loading="lazy"
+          decoding="async"
           src={item.media.photos[0] || "/images/placeholder.jpg"}
           alt={item.title}
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -47,7 +38,6 @@ const PropertyCard = ({
         <div className="absolute top-4 left-4 w-10 h-10 bg-slate-900/80 rounded-full flex items-center justify-center backdrop-blur-sm">
           <HomeIcon className="w-5 h-5 text-gold" strokeWidth={1.5} />
         </div>
-
       </div>
 
       {/* Content */}
@@ -57,10 +47,7 @@ const PropertyCard = ({
         </h3>
 
         <p className="text-slate-400 text-[11px] font-sans mb-6">
-          {t.by}{" "}
-          <span className="text-slate-500">
-            {item.company?.name || item.location?.name || ""}
-          </span>
+          {t.by} <span className="text-slate-500">{item.company?.name || item.location?.name || ""}</span>
         </p>
 
         <div className="flex items-center justify-between border-t border-gray-100 pt-6">
@@ -111,9 +98,7 @@ export default function SearchContent({ t, locale }: SearchContentProps) {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return listings;
     return listings.filter((l) =>
-      [l.title, l.location?.name, l.company?.name].some((v) =>
-        v?.toLowerCase().includes(q),
-      ),
+      [l.title, l.location?.name, l.company?.name].some((v) => v?.toLowerCase().includes(q)),
     );
   }, [listings, searchQuery]);
 
@@ -130,7 +115,7 @@ export default function SearchContent({ t, locale }: SearchContentProps) {
       />
 
       <div className="pt-40 pb-20">
-        <div className="container mx-auto px-6">
+        <div className="page-container">
           {/* Search Bar */}
           <div className="max-w-3xl mx-auto mb-12">
             <div className="relative">
@@ -142,6 +127,7 @@ export default function SearchContent({ t, locale }: SearchContentProps) {
                 className="w-full bg-white border border-slate-200 rounded-full py-5 px-8 pr-16 text-slate-900 font-sans focus:outline-none focus:border-gold shadow-xs transition-all"
               />
               <button
+                type="button"
                 className={`absolute ${isAr ? "left-6" : "right-6"} top-1/2 -translate-y-1/2 text-gold`}
               >
                 <Search className="w-6 h-6" />
@@ -152,37 +138,29 @@ export default function SearchContent({ t, locale }: SearchContentProps) {
           {/* Results Info */}
           <div className="text-center mb-24">
             <p className="text-slate-400 font-sans text-sm tracking-wide">
-              {t.search.resultsInfo
-                .replace("{count}", filtered.length.toString())
-                .replace("{query}", searchQuery)}
+              {t.search.resultsInfo.replace("{count}", filtered.length.toString()).replace("{query}", searchQuery)}
             </p>
           </div>
 
           {/* Grid */}
           {isLoading ? (
-            <p className="text-center text-slate-400 font-sans text-sm">
-              Loading...
-            </p>
+            <p className="text-center text-slate-400 font-sans text-sm">Loading...</p>
           ) : error ? (
-            <p className="text-center text-slate-400 font-sans text-sm">
-              {error}
-            </p>
+            <p className="text-center text-slate-400 font-sans text-sm">{error}</p>
           ) : filtered.length === 0 ? (
-            <p className="text-center text-slate-400 font-sans text-sm">
-              No listings found.
-            </p>
+            <p className="text-center text-slate-400 font-sans text-sm">No listings found.</p>
           ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
-            {filtered.map((item, idx) => (
-              <div
-                key={item.id}
-                className="animate-in fade-in slide-in-from-bottom-8 duration-1000"
-                style={{ animationDelay: `${idx * 150}ms` }}
-              >
-                <PropertyCard item={item} isAr={isAr} t={t.search} />
-              </div>
-            ))}
-          </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
+              {filtered.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="animate-in fade-in slide-in-from-bottom-8 duration-1000"
+                  style={{ animationDelay: `${idx * 150}ms` }}
+                >
+                  <PropertyCard item={item} isAr={isAr} t={t.search} />
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>

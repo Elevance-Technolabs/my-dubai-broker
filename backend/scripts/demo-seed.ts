@@ -12,10 +12,10 @@ import { createRequire } from "node:module";
 import { Prisma } from "../generated/prisma/client.js";
 import { hashPassword } from "../src/lib/password.js";
 import { createPresignedPutUrl } from "../src/lib/r2.js";
-import { prisma } from "../src/prisma/client.js";
 import { permitEndsAt } from "../src/modules/listings/listings.permits.js";
 import { recalculateQuality } from "../src/modules/scoring/quality.service.js";
 import { recalculateVisibilityGroup } from "../src/modules/scoring/visibility.service.js";
+import { prisma } from "../src/prisma/client.js";
 
 const args = process.argv.slice(2);
 const backupPath = args[args.indexOf("--backup") + 1];
@@ -33,9 +33,9 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 
 // ─── Files in R2: a sample document and a logo per company ───
 
-const sharp = createRequire(import.meta.url)(
-	"../../frontend/node_modules/.pnpm/sharp@0.34.5/node_modules/sharp",
-);
+// The image tool that comes with the website's Next.js.
+const fromFrontend = createRequire(new URL("../../frontend/package.json", import.meta.url));
+const sharp = createRequire(fromFrontend.resolve("next"))("sharp");
 
 const put = async (key: string, body: Buffer, contentType: string) => {
 	const url = await createPresignedPutUrl(key, contentType, body.length);
@@ -101,11 +101,19 @@ type Demo = {
 	};
 	documents: Doc[];
 	ownerBio: string;
-	listing: Record<string, any>;
-	details: Record<string, any>;
+	listing: Omit<
+		Prisma.ListingUncheckedCreateInput,
+		"slug" | "publicRef" | "category" | "companyId" | "creatorId" | "salePrice" | "charterRate"
+	> & { salePrice?: number; charterRate?: number };
+	/** The fields of the category's own table. */
+	details: Pick<
+		Prisma.ListingUncheckedCreateInput,
+		"realEstateListing" | "carListing" | "yachtListing" | "privateAviationListing"
+	>;
 	/** Real Estate: the listing's permit (it has no licence number). */
 	permit?: { number: string };
-	photos: string[];
+	/** The first photo is the cover. */
+	photos: [string, ...string[]];
 };
 
 const DEMOS: Demo[] = [
@@ -126,8 +134,18 @@ const DEMOS: Demo[] = [
 			languages: ["English", "Arabic", "Russian"],
 		},
 		documents: [
-			{ type: "trade_license", title: "Trade Licence", number: "1084472", authority: "Dubai Department of Economy and Tourism" },
-			{ type: "rera_license", title: "RERA Office Registration", number: "ORN 28451", authority: "Real Estate Regulatory Agency (RERA)" },
+			{
+				type: "trade_license",
+				title: "Trade Licence",
+				number: "1084472",
+				authority: "Dubai Department of Economy and Tourism",
+			},
+			{
+				type: "rera_license",
+				title: "RERA Office Registration",
+				number: "ORN 28451",
+				authority: "Real Estate Regulatory Agency (RERA)",
+			},
 		],
 		ownerBio:
 			"Founder of Azure Crest Realty with 14 years in Dubai prime residential. Khalid has advised on more than AED 2 billion of villa and penthouse transactions on Palm Jumeirah and Emirates Hills.",
@@ -150,28 +168,33 @@ const DEMOS: Demo[] = [
 		},
 		permit: { number: "7148302915" },
 		details: {
-			propertyType: "Villa",
-			emirate: "Dubai",
-			community: "Palm Jumeirah",
-			building: "Signature Villas, Frond G",
-			bedrooms: 6,
-			bathrooms: 7,
-			builtUpArea: 10_500,
-			plotArea: 14_000,
-			floor: 0,
-			totalFloors: 2,
-			parking: 4,
-			furnished: true,
-			completionStatus: "ready",
-			developer: "Nakheel",
-			paymentPlan: "Cash or mortgage. 10% deposit on signing the MOU, balance on transfer at the Dubai Land Department.",
-			serviceCharge: 52_500,
-			views: ["Sea", "Dubai Marina skyline", "Burj Al Arab"],
-			outdoor: ["Private beach", "Infinity pool", "Landscaped garden", "Shaded majlis", "Outdoor kitchen"],
-			indoor: ["Home cinema", "Gym", "Elevator", "Walk-in closets", "Maid's room", "Driver's room"],
-			communityFeatures: ["24/7 security", "Gated frond", "Close to Nakheel Mall", "Marina access"],
-			amenities: ["Smart home system", "Central A/C", "Water filtration", "Backup generator"],
-			propertyTags: ["Beachfront", "Fully upgraded", "Vacant on transfer"],
+			realEstateListing: {
+				create: {
+					propertyType: "Villa",
+					emirate: "Dubai",
+					community: "Palm Jumeirah",
+					building: "Signature Villas, Frond G",
+					bedrooms: 6,
+					bathrooms: 7,
+					builtUpArea: 10_500,
+					plotArea: 14_000,
+					floor: 0,
+					totalFloors: 2,
+					parking: 4,
+					furnished: true,
+					completionStatus: "ready",
+					developer: "Nakheel",
+					paymentPlan:
+						"Cash or mortgage. 10% deposit on signing the MOU, balance on transfer at the Dubai Land Department.",
+					serviceCharge: 52_500,
+					views: ["Sea", "Dubai Marina skyline", "Burj Al Arab"],
+					outdoor: ["Private beach", "Infinity pool", "Landscaped garden", "Shaded majlis", "Outdoor kitchen"],
+					indoor: ["Home cinema", "Gym", "Elevator", "Walk-in closets", "Maid's room", "Driver's room"],
+					communityFeatures: ["24/7 security", "Gated frond", "Close to Nakheel Mall", "Marina access"],
+					amenities: ["Smart home system", "Central A/C", "Water filtration", "Backup generator"],
+					propertyTags: ["Beachfront", "Fully upgraded", "Vacant on transfer"],
+				},
+			},
 		},
 		photos: [
 			"1613490493576-7fde63acd811",
@@ -197,9 +220,24 @@ const DEMOS: Demo[] = [
 			languages: ["English", "Arabic", "Hindi"],
 		},
 		documents: [
-			{ type: "car_trade_license", title: "Trade Licence - Motor Vehicle Trading", number: "1129305", authority: "Dubai Department of Economy and Tourism" },
-			{ type: "car_dealer_license", title: "Used Car Dealer Licence", number: "RTA-UCD-55184", authority: "Roads and Transport Authority (RTA)" },
-			{ type: "showroom_registration", title: "Showroom Registration", number: "SR-2021-0417", authority: "Dubai Municipality" },
+			{
+				type: "car_trade_license",
+				title: "Trade Licence - Motor Vehicle Trading",
+				number: "1129305",
+				authority: "Dubai Department of Economy and Tourism",
+			},
+			{
+				type: "car_dealer_license",
+				title: "Used Car Dealer Licence",
+				number: "RTA-UCD-55184",
+				authority: "Roads and Transport Authority (RTA)",
+			},
+			{
+				type: "showroom_registration",
+				title: "Showroom Registration",
+				number: "SR-2021-0417",
+				authority: "Dubai Municipality",
+			},
 		],
 		ownerBio:
 			"Rashid has sold luxury and collector cars in Dubai since 2010 and founded Velocity Prestige Motors in 2016. He specialises in Rolls-Royce, Bentley and Ferrari.",
@@ -222,37 +260,41 @@ const DEMOS: Demo[] = [
 			internalReferenceCode: "VPM-RR-2407",
 		},
 		details: {
-			make: "Rolls-Royce",
-			model: "Cullinan",
-			variant: "Black Badge",
-			year: 2024,
-			mileage: 6_200,
-			condition: "Like New",
-			bodyType: "SUV",
-			transmission: "Automatic",
-			fuelType: "Petrol",
-			engineSize: "6.75L twin-turbo V12",
-			horsepower: 592,
-			exteriorColor: "Black Diamond",
-			interiorColor: "Black and Mandarin leather",
-			doors: 4,
-			seats: 5,
-			regionalSpec: "GCC",
-			warranty: true,
-			serviceHistory: true,
-			registrationYear: 2024,
-			plateNumber: "Dubai P 48217",
-			chassisNumber: "SCATV4C04RU212345",
-			options: [
-				"Starlight headliner",
-				"Viewing Suite",
-				"Bespoke Audio",
-				"Rear theatre configuration",
-				"Night Vision",
-				"22-inch forged wheels",
-				"Massage seats",
-				"Paint protection film",
-			],
+			carListing: {
+				create: {
+					make: "Rolls-Royce",
+					model: "Cullinan",
+					variant: "Black Badge",
+					year: 2024,
+					mileage: 6_200,
+					condition: "Like New",
+					bodyType: "SUV",
+					transmission: "Automatic",
+					fuelType: "Petrol",
+					engineSize: "6.75L twin-turbo V12",
+					horsepower: 592,
+					exteriorColor: "Black Diamond",
+					interiorColor: "Black and Mandarin leather",
+					doors: 4,
+					seats: 5,
+					regionalSpec: "GCC",
+					warranty: true,
+					serviceHistory: true,
+					registrationYear: 2024,
+					plateNumber: "Dubai P 48217",
+					chassisNumber: "SCATV4C04RU212345",
+					options: [
+						"Starlight headliner",
+						"Viewing Suite",
+						"Bespoke Audio",
+						"Rear theatre configuration",
+						"Night Vision",
+						"22-inch forged wheels",
+						"Massage seats",
+						"Paint protection film",
+					],
+				},
+			},
 		},
 		photos: [
 			"1687634366100-547fd24324f1",
@@ -278,8 +320,18 @@ const DEMOS: Demo[] = [
 			languages: ["English", "Arabic", "Italian"],
 		},
 		documents: [
-			{ type: "marine_trade_license", title: "Marine Trade Licence", number: "1156720", authority: "Dubai Department of Economy and Tourism" },
-			{ type: "boat_dealer_certificate", title: "Boat Dealer Certificate", number: "DMA-BD-3381", authority: "Dubai Maritime Authority" },
+			{
+				type: "marine_trade_license",
+				title: "Marine Trade Licence",
+				number: "1156720",
+				authority: "Dubai Department of Economy and Tourism",
+			},
+			{
+				type: "boat_dealer_certificate",
+				title: "Boat Dealer Certificate",
+				number: "DMA-BD-3381",
+				authority: "Dubai Maritime Authority",
+			},
 		],
 		ownerBio:
 			"Marco spent 12 years with an Italian shipyard before founding Blue Meridian Yachts in Dubai. He has brokered more than 80 yachts across the Gulf and the Mediterranean.",
@@ -303,26 +355,44 @@ const DEMOS: Demo[] = [
 			internalReferenceCode: "BMY-AZ27-019",
 		},
 		details: {
-			builder: "Azimut",
-			model: "Grande 27 Metri",
-			year: 2019,
-			lengthFt: 88.6,
-			beamFt: 21.3,
-			draftFt: 6.9,
-			hullMaterial: "GRP with carbon fibre superstructure",
-			cabins: 4,
-			guestCapacity: 8,
-			crewCapacity: 4,
-			crewIncluded: true,
-			engineHours: 1_450,
-			engines: "2 x MAN V12 1,800 hp",
-			flag: "UAE",
-			registrationNumber: "DXB-M-48213",
-			classification: "RINA",
-			navigation: ["Raymarine radar", "Twin Garmin chartplotters", "Autopilot", "AIS", "Satellite compass", "Night vision camera"],
-			amenities: ["Flybridge jacuzzi", "Seakeeper stabilisers", "Tender garage", "Jet ski", "Starlink internet", "Wet bar"],
-			charterAvailability: "Private sale only, not offered for charter",
-			homePort: "Dubai Harbour Marina",
+			yachtListing: {
+				create: {
+					builder: "Azimut",
+					model: "Grande 27 Metri",
+					year: 2019,
+					lengthFt: 88.6,
+					beamFt: 21.3,
+					draftFt: 6.9,
+					hullMaterial: "GRP with carbon fibre superstructure",
+					cabins: 4,
+					guestCapacity: 8,
+					crewCapacity: 4,
+					crewIncluded: true,
+					engineHours: 1_450,
+					engines: "2 x MAN V12 1,800 hp",
+					flag: "UAE",
+					registrationNumber: "DXB-M-48213",
+					classification: "RINA",
+					navigation: [
+						"Raymarine radar",
+						"Twin Garmin chartplotters",
+						"Autopilot",
+						"AIS",
+						"Satellite compass",
+						"Night vision camera",
+					],
+					amenities: [
+						"Flybridge jacuzzi",
+						"Seakeeper stabilisers",
+						"Tender garage",
+						"Jet ski",
+						"Starlink internet",
+						"Wet bar",
+					],
+					charterAvailability: "Private sale only, not offered for charter",
+					homePort: "Dubai Harbour Marina",
+				},
+			},
 		},
 		photos: [
 			"1567899378494-47b22a2ae96a",
@@ -348,8 +418,18 @@ const DEMOS: Demo[] = [
 			languages: ["English", "Arabic", "French"],
 		},
 		documents: [
-			{ type: "aviation_dealer_license", title: "Aircraft Trading Licence", number: "DWC-AT-2271", authority: "Dubai Aviation City Corporation" },
-			{ type: "aoc_operator_document", title: "Air Operator Certificate (partner operator)", number: "AOC-UAE-0193", authority: "General Civil Aviation Authority (GCAA)" },
+			{
+				type: "aviation_dealer_license",
+				title: "Aircraft Trading Licence",
+				number: "DWC-AT-2271",
+				authority: "Dubai Aviation City Corporation",
+			},
+			{
+				type: "aoc_operator_document",
+				title: "Air Operator Certificate (partner operator)",
+				number: "AOC-UAE-0193",
+				authority: "General Civil Aviation Authority (GCAA)",
+			},
 		],
 		ownerBio:
 			"Sarah is a former corporate pilot and has been selling business jets for 15 years. She leads acquisitions for family offices and corporate flight departments across the Gulf.",
@@ -373,20 +453,26 @@ const DEMOS: Demo[] = [
 			internalReferenceCode: "SJP-G650ER-6278",
 		},
 		details: {
-			manufacturer: "Gulfstream",
-			model: "G650ER",
-			year: 2017,
-			serialNumber: "6278",
-			registrationTail: "A6-SJP",
-			totalHours: 2_140,
-			engineHours: 2_140,
-			passengerCapacity: 14,
-			rangeNm: 7_500,
-			avionics: "Honeywell PlaneView II, Synthetic Vision, EVS II, head-up display, dual FMS, TCAS II, ADS-B Out",
-			interiorConfig: "14 seats in three zones, sleeps 6",
-			interiorDetails: "Forward club seating, mid-cabin conference and dining group, aft stateroom with a convertible divan, full galley, Ka-band Wi-Fi, cabin management system.",
-			maintenanceHistory: "One owner. Rolls-Royce CorporateCare and Gulfstream PlaneParts enrolled. 72-month inspection completed 2023. No damage history.",
-			lastInspectionDate: new Date("2026-03-12"),
+			privateAviationListing: {
+				create: {
+					manufacturer: "Gulfstream",
+					model: "G650ER",
+					year: 2017,
+					serialNumber: "6278",
+					registrationTail: "A6-SJP",
+					totalHours: 2_140,
+					engineHours: 2_140,
+					passengerCapacity: 14,
+					rangeNm: 7_500,
+					avionics: "Honeywell PlaneView II, Synthetic Vision, EVS II, head-up display, dual FMS, TCAS II, ADS-B Out",
+					interiorConfig: "14 seats in three zones, sleeps 6",
+					interiorDetails:
+						"Forward club seating, mid-cabin conference and dining group, aft stateroom with a convertible divan, full galley, Ka-band Wi-Fi, cabin management system.",
+					maintenanceHistory:
+						"One owner. Rolls-Royce CorporateCare and Gulfstream PlaneParts enrolled. 72-month inspection completed 2023. No damage history.",
+					lastInspectionDate: new Date("2026-03-12"),
+				},
+			},
 		},
 		photos: [
 			"1684838200815-36eef38f353c",
@@ -412,8 +498,18 @@ const DEMOS: Demo[] = [
 			languages: ["English", "Arabic"],
 		},
 		documents: [
-			{ type: "aviation_dealer_license", title: "Commercial Aviation Licence", number: "DXB-AV-4410", authority: "Dubai Department of Economy and Tourism" },
-			{ type: "aoc_operator_document", title: "Air Operator Certificate", number: "AOC-UAE-0257", authority: "General Civil Aviation Authority (GCAA)" },
+			{
+				type: "aviation_dealer_license",
+				title: "Commercial Aviation Licence",
+				number: "DXB-AV-4410",
+				authority: "Dubai Department of Economy and Tourism",
+			},
+			{
+				type: "aoc_operator_document",
+				title: "Air Operator Certificate",
+				number: "AOC-UAE-0257",
+				authority: "General Civil Aviation Authority (GCAA)",
+			},
 		],
 		ownerBio:
 			"Ahmed is a GCAA-licensed helicopter pilot with more than 6,000 flight hours. He founded Falcon Rotor Aviation to offer private, discreet rotor charters across the UAE.",
@@ -437,20 +533,26 @@ const DEMOS: Demo[] = [
 			internalReferenceCode: "FRA-H130-8612",
 		},
 		details: {
-			manufacturer: "Airbus",
-			model: "H130 T2",
-			year: 2021,
-			serialNumber: "8612",
-			registrationTail: "A6-FRA",
-			totalHours: 980,
-			engineHours: 980,
-			passengerCapacity: 6,
-			rangeNm: 330,
-			avionics: "Garmin G500H TXi, helicopter terrain awareness (HTAWS), dual GPS, weather radar",
-			interiorConfig: "6 passengers, forward-facing panoramic cabin",
-			interiorDetails: "Wide cabin with floor-to-ceiling windows, leather seats, Bose noise-cancelling headsets, air conditioning.",
-			maintenanceHistory: "Maintained by an Airbus-approved centre. 600-hour inspection completed August 2026. No incident history.",
-			lastInspectionDate: new Date("2026-08-20"),
+			privateAviationListing: {
+				create: {
+					manufacturer: "Airbus",
+					model: "H130 T2",
+					year: 2021,
+					serialNumber: "8612",
+					registrationTail: "A6-FRA",
+					totalHours: 980,
+					engineHours: 980,
+					passengerCapacity: 6,
+					rangeNm: 330,
+					avionics: "Garmin G500H TXi, helicopter terrain awareness (HTAWS), dual GPS, weather radar",
+					interiorConfig: "6 passengers, forward-facing panoramic cabin",
+					interiorDetails:
+						"Wide cabin with floor-to-ceiling windows, leather seats, Bose noise-cancelling headsets, air conditioning.",
+					maintenanceHistory:
+						"Maintained by an Airbus-approved centre. 600-hour inspection completed August 2026. No incident history.",
+					lastInspectionDate: new Date("2026-08-20"),
+				},
+			},
 		},
 		photos: [
 			"1792838648647-a1b530e98c7e",
@@ -534,7 +636,11 @@ const prepareFiles = async () => {
 		const permitKey = demo.permit
 			? await put(
 					`seed/permits/${c.slug}-permit.pdf`,
-					samplePdf("Advertising Permit", [`Company: ${c.name}`, `Permit number: ${demo.permit.number}`, `Listing: ${demo.listing.title}`]),
+					samplePdf("Advertising Permit", [
+						`Company: ${c.name}`,
+						`Permit number: ${demo.permit.number}`,
+						`Listing: ${demo.listing.title}`,
+					]),
 					"application/pdf",
 				)
 			: undefined;
@@ -552,7 +658,9 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 		const c = demo.company;
 		const userId = `user_${demo.key}_owner`;
 
-		const { logoKey, docKeys, permitKey } = files.get(demo.key)!;
+		const prepared = files.get(demo.key);
+		if (!prepared) throw new Error(`No files were prepared for ${demo.key}`);
+		const { logoKey, docKeys, permitKey } = prepared;
 
 		const companyCreated = daysAgo(30);
 		const companyApproved = daysAgo(27);
@@ -560,7 +668,9 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 		const approved = daysAgo(5);
 		// Real Estate permit: valid for about six months from approval (a Dubai date).
 		const permitEnd = new Date(approved.getTime() + 180 * 24 * 60 * 60 * 1000);
-		const permitExpiresOn = new Date(Date.UTC(permitEnd.getUTCFullYear(), permitEnd.getUTCMonth(), permitEnd.getUTCDate()));
+		const permitExpiresOn = new Date(
+			Date.UTC(permitEnd.getUTCFullYear(), permitEnd.getUTCMonth(), permitEnd.getUTCDate()),
+		);
 		const prefix = `MDB-${PUBLIC_REF_PREFIX[c.category]}-`;
 		refCounter[prefix] = (refCounter[prefix] ?? 0) + 1;
 		const publicRef = `${prefix}${String(refCounter[prefix]).padStart(5, "0")}`;
@@ -579,7 +689,7 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 					category: c.category,
 					companyLogoUrl: logoKey,
 					listingLogoUrl: logoKey,
-					coverImageUrl: photo(demo.photos[0]!),
+					coverImageUrl: photo(demo.photos[0]),
 					status: "APPROVED",
 					onboardingStep: "COMPLETED",
 					onboardingCompletedAt: companyCreated,
@@ -592,7 +702,7 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 							createdAt: companyCreated,
 							category: c.category,
 							documentType: doc.type,
-							fileUrl: docKeys[i]!,
+							fileUrl: docKeys[i] ?? "",
 							status: "VALID",
 							documentNumber: doc.number,
 							issuingAuthority: doc.authority,
@@ -646,14 +756,33 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 
 			await tx.statusHistory.createMany({
 				data: [
-					{ createdAt: companyCreated, entityType: "company", entityId: company.id, companyId: company.id, fromStatus: "DRAFT", toStatus: "SUBMITTED", actorId: userId, reason: "Onboarding completed" },
-					{ createdAt: companyApproved, entityType: "company", entityId: company.id, companyId: company.id, fromStatus: "SUBMITTED", toStatus: "APPROVED", actorId: adminId, reason: "Documents verified" },
+					{
+						createdAt: companyCreated,
+						entityType: "company",
+						entityId: company.id,
+						companyId: company.id,
+						fromStatus: "DRAFT",
+						toStatus: "SUBMITTED",
+						actorId: userId,
+						reason: "Onboarding completed",
+					},
+					{
+						createdAt: companyApproved,
+						entityType: "company",
+						entityId: company.id,
+						companyId: company.id,
+						fromStatus: "SUBMITTED",
+						toStatus: "APPROVED",
+						actorId: adminId,
+						reason: "Documents verified",
+					},
 				],
 			});
 
 			const l = demo.listing;
 			const listing = await tx.listing.create({
 				data: {
+					...demo.details,
 					createdAt: submitted,
 					title: l.title,
 					slug: `${c.slug}-${publicRef.toLowerCase()}`,
@@ -673,7 +802,7 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 					latitude: l.latitude,
 					longitude: l.longitude,
 					operatingBase: l.operatingBase,
-					coverImageUrl: photo(demo.photos[0]!),
+					coverImageUrl: photo(demo.photos[0]),
 					photoUrls: demo.photos.map(photo),
 					videoUrl: l.videoUrl,
 					licenseNumber: l.licenseNumber,
@@ -687,7 +816,9 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 					reviewedById: adminId,
 					publishedAt: approved,
 					// A Real Estate listing runs until its permit ends.
-					expiresAt: permitKey ? permitEndsAt(permitExpiresOn) : new Date(approved.getTime() + 180 * 24 * 60 * 60 * 1000),
+					expiresAt: permitKey
+						? permitEndsAt(permitExpiresOn)
+						: new Date(approved.getTime() + 180 * 24 * 60 * 60 * 1000),
 					companyId: company.id,
 					creatorId: userId,
 				},
@@ -708,12 +839,6 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 				});
 			}
 
-			const detailData = { listingId: listing.id, ...demo.details } as any;
-			if (c.category === "REAL_ESTATE") await tx.realEstateListing.create({ data: detailData });
-			else if (c.category === "CARS") await tx.carListing.create({ data: detailData });
-			else if (c.category === "YACHTS") await tx.yachtListing.create({ data: detailData });
-			else await tx.privateAviationListing.create({ data: detailData });
-
 			await tx.availability.create({
 				data: {
 					listingId: listing.id,
@@ -724,9 +849,34 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 			});
 			await tx.statusHistory.createMany({
 				data: [
-					{ createdAt: submitted, entityType: "listing", entityId: listing.id, listingId: listing.id, fromStatus: "", toStatus: "DRAFT", actorId: userId, reason: "Listing created" },
-					{ createdAt: submitted, entityType: "listing", entityId: listing.id, listingId: listing.id, fromStatus: "DRAFT", toStatus: "SUBMITTED", actorId: userId },
-					{ createdAt: approved, entityType: "listing", entityId: listing.id, listingId: listing.id, fromStatus: "SUBMITTED", toStatus: "APPROVED", actorId: adminId },
+					{
+						createdAt: submitted,
+						entityType: "listing",
+						entityId: listing.id,
+						listingId: listing.id,
+						fromStatus: "",
+						toStatus: "DRAFT",
+						actorId: userId,
+						reason: "Listing created",
+					},
+					{
+						createdAt: submitted,
+						entityType: "listing",
+						entityId: listing.id,
+						listingId: listing.id,
+						fromStatus: "DRAFT",
+						toStatus: "SUBMITTED",
+						actorId: userId,
+					},
+					{
+						createdAt: approved,
+						entityType: "listing",
+						entityId: listing.id,
+						listingId: listing.id,
+						fromStatus: "SUBMITTED",
+						toStatus: "APPROVED",
+						actorId: adminId,
+					},
 				],
 			});
 			await tx.approvalReview.create({
@@ -751,11 +901,8 @@ const seed = async (adminId: string, files: Awaited<ReturnType<typeof prepareFil
 	// Scores, as the app computes them after approval.
 	const listings = await prisma.listing.findMany({ select: { id: true, category: true, offeringType: true } });
 	for (const l of listings) await recalculateQuality(l.id);
-	const groups = new Set(listings.map((l) => `${l.category}|${l.offeringType}`));
-	for (const g of groups) {
-		const [category, offeringType] = g.split("|");
-		await recalculateVisibilityGroup(category!, offeringType!);
-	}
+	const groups = new Map(listings.map((l) => [`${l.category}|${l.offeringType}`, l]));
+	for (const group of groups.values()) await recalculateVisibilityGroup(group.category, group.offeringType);
 	console.log(`Scored ${listings.length} listings.`);
 };
 

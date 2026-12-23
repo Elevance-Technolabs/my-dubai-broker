@@ -1,4 +1,4 @@
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { CompanyCategory, Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../prisma/client.js";
 import { toCsv } from "../listings/listings.admin.js";
 
@@ -28,7 +28,7 @@ export type AuditQuery = {
 	entityId?: string;
 	actorId?: string;
 	companyId?: string;
-	category?: string;
+	category?: CompanyCategory;
 	action?: string;
 	severity?: "major" | "minor";
 	from?: Date;
@@ -44,10 +44,19 @@ const buildWhere = async (q: AuditQuery): Promise<Prisma.AuditLogWhereInput> => 
 	if (q.action) and.push({ action: { contains: q.action, mode: "insensitive" } });
 	if (q.severity === "minor") and.push({ action: { in: MINOR_ACTIONS } });
 	if (q.severity === "major") and.push({ action: { notIn: MINOR_ACTIONS } });
-	if (q.from || q.to) and.push({ createdAt: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } });
+	if (q.from || q.to)
+		and.push({
+			createdAt: {
+				...(q.from ? { gte: q.from } : {}),
+				...(q.to ? { lte: q.to } : {}),
+			},
+		});
 	if (q.category) {
 		// Events of companies in that category (company, listing, deal and team events all carry companyId).
-		const companies = await prisma.company.findMany({ where: { category: q.category as any }, select: { id: true } });
+		const companies = await prisma.company.findMany({
+			where: { category: q.category },
+			select: { id: true },
+		});
 		const ids = companies.map((c) => c.id);
 		and.push({ OR: [{ companyId: { in: ids } }, { entityId: { in: ids } }] });
 	}
@@ -57,12 +66,26 @@ const buildWhere = async (q: AuditQuery): Promise<Prisma.AuditLogWhereInput> => 
 /** Human names for the records events point at (listing title, company, person, deal). */
 const describeRecords = async (entries: { entityType: string; entityId: string; companyId: string | null }[]) => {
 	const ids = (type: string) => [...new Set(entries.filter((e) => e.entityType === type).map((e) => e.entityId))];
-	const companyIds = [...new Set([...entries.map((e) => e.companyId).filter((v): v is string => !!v), ...ids("company")])];
+	const companyIds = [
+		...new Set([...entries.map((e) => e.companyId).filter((v): v is string => !!v), ...ids("company")]),
+	];
 	const [listings, companies, users, deals] = await Promise.all([
-		prisma.listing.findMany({ where: { id: { in: ids("listing") } }, select: { id: true, title: true, publicRef: true } }),
-		prisma.company.findMany({ where: { id: { in: companyIds } }, select: { id: true, name: true } }),
-		prisma.user.findMany({ where: { id: { in: ids("user") } }, select: { id: true, name: true, email: true } }),
-		prisma.dealClaim.findMany({ where: { id: { in: ids("deal") } }, select: { id: true, listing: { select: { title: true } } } }),
+		prisma.listing.findMany({
+			where: { id: { in: ids("listing") } },
+			select: { id: true, title: true, publicRef: true },
+		}),
+		prisma.company.findMany({
+			where: { id: { in: companyIds } },
+			select: { id: true, name: true },
+		}),
+		prisma.user.findMany({
+			where: { id: { in: ids("user") } },
+			select: { id: true, name: true, email: true },
+		}),
+		prisma.dealClaim.findMany({
+			where: { id: { in: ids("deal") } },
+			select: { id: true, listing: { select: { title: true } } },
+		}),
 	]);
 	const label = new Map<string, string>();
 	for (const l of listings) label.set(`listing:${l.id}`, `${l.title} (${l.publicRef})`);
@@ -73,13 +96,26 @@ const describeRecords = async (entries: { entityType: string; entityId: string; 
 	return { label, companyName };
 };
 
-const enrich = async <T extends { entityType: string; entityId: string; companyId: string | null; action: string }>(entries: T[]) => {
+const enrich = async <
+	T extends {
+		entityType: string;
+		entityId: string;
+		companyId: string | null;
+		action: string;
+	},
+>(
+	entries: T[],
+) => {
 	const { label, companyName } = await describeRecords(entries);
 	return entries.map((e) => ({
 		...e,
 		severity: MINOR_ACTIONS.includes(e.action) ? ("minor" as const) : ("major" as const),
 		recordLabel: label.get(`${e.entityType}:${e.entityId}`) ?? null,
-		companyName: e.companyId ? companyName.get(e.companyId) ?? null : e.entityType === "company" ? companyName.get(e.entityId) ?? null : null,
+		companyName: e.companyId
+			? (companyName.get(e.companyId) ?? null)
+			: e.entityType === "company"
+				? (companyName.get(e.entityId) ?? null)
+				: null,
 	}));
 };
 
@@ -93,7 +129,9 @@ export const getAuditLog = async (q: AuditQuery) => {
 			orderBy: { createdAt: "desc" },
 			skip: (page - 1) * limit,
 			take: limit,
-			include: { actor: { select: { id: true, name: true, email: true, role: true } } },
+			include: {
+				actor: { select: { id: true, name: true, email: true, role: true } },
+			},
 		}),
 		prisma.auditLog.count({ where }),
 		// Choices for the "Person" filter: everyone who has done something recorded.
@@ -124,7 +162,21 @@ export const exportAuditLogCsv = async (q: AuditQuery) => {
 	});
 	const entries = await enrich(rows);
 	return toCsv(
-		["Time (GST)", "Event", "Type", "Record type", "Record", "Record ID", "Company", "Person", "Person email", "Role", "Reason", "Before", "After"],
+		[
+			"Time (GST)",
+			"Event",
+			"Type",
+			"Record type",
+			"Record",
+			"Record ID",
+			"Company",
+			"Person",
+			"Person email",
+			"Role",
+			"Reason",
+			"Before",
+			"After",
+		],
 		entries.map((e) => [
 			GST(e.createdAt),
 			e.action,

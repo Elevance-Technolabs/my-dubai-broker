@@ -2,14 +2,19 @@ import {
 	ApprovalStatus,
 	CompanyCategory,
 	PermitStatus,
-	Prisma,
+	type Prisma,
 	PublicationStatus,
 	UploadStatus,
 } from "../../../generated/prisma/client.js";
-import { notify, staffFor } from "../../lib/notify.js";
+import { logFailure } from "../../lib/logger.js";
+import { notify } from "../../lib/notify.js";
 import { createPresignedGetUrl } from "../../lib/r2.js";
+import { isPlatformStaff } from "../../middleware/permissions.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
+import type { Requester } from "../../utils/request.js";
+import { DAY_MS, HOUR_MS } from "../../utils/time.js";
+import { activeCompanyOwnerIds, activeUserId, staffFor } from "../users/users.repository.js";
 
 /**
  * Real Estate permits. A Real Estate listing is created with its permit
@@ -26,19 +31,18 @@ import { AppError } from "../../utils/AppError.js";
  * The permit is never shown on the public website.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 /** Dubai is UTC+4 all year (no daylight saving). */
-const DUBAI_OFFSET_MS = 4 * 60 * 60 * 1000;
+const DUBAI_OFFSET_MS = 4 * HOUR_MS;
 const REMINDER_DAYS = [1, 2, 3, 5, 7];
 const PDF = "application/pdf";
 /** Status history entries the system makes on its own carry this actor. */
 const SYSTEM_ACTOR = "system";
 
-export type PermitInput = { number: string; documentUploadId: string; expiresOn: string };
-
-type Requester = { userId: string; companyId?: string | null; role?: string };
-
-const isStaff = (role?: string) => role === "super_admin" || role === "platform_reviewer";
+export type PermitInput = {
+	number: string;
+	documentUploadId: string;
+	expiresOn: string;
+};
 
 // ─── Dates (permits end on a Dubai calendar day) ─────────────
 
@@ -49,15 +53,21 @@ export const dubaiToday = (now = Date.now()) => {
 };
 
 /** The moment a permit stops being valid: the end of its last day, Dubai time. */
-export const permitEndsAt = (expiresOn: Date) => new Date(expiresOn.getTime() + DAY - DUBAI_OFFSET_MS - 1);
+export const permitEndsAt = (expiresOn: Date) => new Date(expiresOn.getTime() + DAY_MS - DUBAI_OFFSET_MS - 1);
 
 /** Whole days left until the permit's last day (0 = it ends today). */
-const daysLeft = (expiresOn: Date, now = Date.now()) => Math.round((expiresOn.getTime() - dubaiToday(now).getTime()) / DAY);
+const daysLeft = (expiresOn: Date, now = Date.now()) =>
+	Math.round((expiresOn.getTime() - dubaiToday(now).getTime()) / DAY_MS);
 
 const isInDate = (expiresOn: Date, now = Date.now()) => daysLeft(expiresOn, now) >= 0;
 
 const formatDay = (d: Date) =>
-	d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+	d.toLocaleDateString("en-GB", {
+		day: "numeric",
+		month: "long",
+		year: "numeric",
+		timeZone: "UTC",
+	});
 
 /** Reads "YYYY-MM-DD" as a date that is still in the future. */
 const parseExpiry = (value: string) => {
@@ -89,8 +99,16 @@ const assertPermitDocument = async (userId: string, uploadId: string) => {
 
 /** Checks a new listing's permit before anything is saved. */
 export const preparePermit = async (userId: string, input: PermitInput | undefined) => {
-	if (!input) throw new AppError("A Real Estate listing needs its permit: the permit number, the permit PDF and its end date.", 400);
-	const permit = { number: cleanNumber(input.number), documentUploadId: input.documentUploadId, expiresOn: parseExpiry(input.expiresOn) };
+	if (!input)
+		throw new AppError(
+			"A Real Estate listing needs its permit: the permit number, the permit PDF and its end date.",
+			400,
+		);
+	const permit = {
+		number: cleanNumber(input.number),
+		documentUploadId: input.documentUploadId,
+		expiresOn: parseExpiry(input.expiresOn),
+	};
 	await assertPermitDocument(userId, permit.documentUploadId);
 	return permit;
 };
@@ -102,13 +120,21 @@ const keyPrefix = (listingId: string) => `permit:${listingId}:`;
 /** Closes open permit alerts for a listing (all of them, or those for one permit). */
 const resolvePermitAlerts = (listingId: string, permitId?: string) =>
 	prisma.notification.updateMany({
-		where: { dedupeKey: { startsWith: `${keyPrefix(listingId)}${permitId ? `${permitId}:` : ""}` }, resolvedAt: null },
+		where: {
+			dedupeKey: {
+				startsWith: `${keyPrefix(listingId)}${permitId ? `${permitId}:` : ""}`,
+			},
+			resolvedAt: null,
+		},
 		data: { resolvedAt: new Date() },
 	});
 
 /** Raises an alert only if it was never raised before (any status, anyone). */
 const notifyOnce = async (dedupeKey: string, send: () => Promise<void>) => {
-	const sent = await prisma.notification.findFirst({ where: { dedupeKey }, select: { id: true } });
+	const sent = await prisma.notification.findFirst({
+		where: { dedupeKey },
+		select: { id: true },
+	});
 	if (!sent) await send();
 };
 
@@ -122,12 +148,11 @@ type ListingForPermit = {
 
 /** The company side: active owners and the listing's creator. */
 const companyPeople = async (listing: ListingForPermit) => {
-	const owners = await prisma.user.findMany({
-		where: { companyId: listing.companyId, role: "company_owner", banned: { not: true } },
-		select: { id: true },
-	});
-	const creator = await prisma.user.findFirst({ where: { id: listing.creatorId, banned: { not: true } }, select: { id: true } });
-	return [...owners.map((o) => o.id), creator?.id];
+	const [owners, creator] = await Promise.all([
+		activeCompanyOwnerIds(listing.companyId),
+		activeUserId(listing.creatorId),
+	]);
+	return [...owners, creator];
 };
 
 const companyLink = (listingId: string) => `/listings/${listingId}`;
@@ -163,14 +188,21 @@ const permitView = async (p: {
  * renewal waiting for review, and the last renewal that was turned down.
  */
 export const getListingPermits = async (listingId: string, requester: Requester) => {
-	const listing = await prisma.listing.findUnique({ where: { id: listingId }, select: { companyId: true, category: true } });
+	const listing = await prisma.listing.findUnique({
+		where: { id: listingId },
+		select: { companyId: true, category: true },
+	});
 	if (!listing) throw new AppError("Listing not found", 404);
-	if (!isStaff(requester.role) && requester.companyId !== listing.companyId) {
+	if (!isPlatformStaff(requester.role) && requester.companyId !== listing.companyId) {
 		throw new AppError("You do not have permission to view this listing", 403);
 	}
-	if (listing.category !== CompanyCategory.REAL_ESTATE) return { required: false, current: null, pending: null, rejected: null };
+	if (listing.category !== CompanyCategory.REAL_ESTATE)
+		return { required: false, current: null, pending: null, rejected: null };
 
-	const permits = await prisma.listingPermit.findMany({ where: { listingId }, orderBy: { createdAt: "desc" } });
+	const permits = await prisma.listingPermit.findMany({
+		where: { listingId },
+		orderBy: { createdAt: "desc" },
+	});
 	const current = permits.find((p) => p.status === PermitStatus.ACTIVE);
 	const pending = permits.find((p) => p.status === PermitStatus.PENDING);
 	// A rejection only matters until something newer was sent.
@@ -193,18 +225,31 @@ export const getListingPermits = async (listingId: string, requester: Requester)
  */
 export const activatePermit = async (
 	tx: Prisma.TransactionClient,
-	listing: { id: string; companyId: string; approvalStatus: ApprovalStatus; publicationStatus: PublicationStatus },
+	listing: {
+		id: string;
+		companyId: string;
+		approvalStatus: ApprovalStatus;
+		publicationStatus: PublicationStatus;
+	},
 	permit: { id: string; expiresOn: Date },
 	actorId: string,
 ) => {
 	const now = new Date();
 	await tx.listingPermit.updateMany({
-		where: { listingId: listing.id, status: PermitStatus.ACTIVE, id: { not: permit.id } },
+		where: {
+			listingId: listing.id,
+			status: PermitStatus.ACTIVE,
+			id: { not: permit.id },
+		},
 		data: { status: PermitStatus.SUPERSEDED },
 	});
 	await tx.listingPermit.update({
 		where: { id: permit.id },
-		data: { status: PermitStatus.ACTIVE, reviewedById: actorId, reviewedAt: now },
+		data: {
+			status: PermitStatus.ACTIVE,
+			reviewedById: actorId,
+			reviewedAt: now,
+		},
 	});
 	const restore =
 		listing.approvalStatus === ApprovalStatus.APPROVED && listing.publicationStatus === PublicationStatus.EXPIRED;
@@ -237,7 +282,10 @@ export const activatePermit = async (
  */
 export const permitForApproval = async (tx: Prisma.TransactionClient, listingId: string) => {
 	const permits = await tx.listingPermit.findMany({
-		where: { listingId, status: { in: [PermitStatus.ACTIVE, PermitStatus.PENDING] } },
+		where: {
+			listingId,
+			status: { in: [PermitStatus.ACTIVE, PermitStatus.PENDING] },
+		},
 		orderBy: { createdAt: "desc" },
 	});
 	const pending = permits.find((p) => p.status === PermitStatus.PENDING && isInDate(p.expiresOn));
@@ -273,7 +321,8 @@ const loadListing = async (listingId: string) => {
 	if (listing.publicationStatus === PublicationStatus.DELETED) {
 		throw new AppError("This listing has been deleted and can no longer be changed.", 400);
 	}
-	if (listing.category !== CompanyCategory.REAL_ESTATE) throw new AppError("Only Real Estate listings have a permit.", 400);
+	if (listing.category !== CompanyCategory.REAL_ESTATE)
+		throw new AppError("Only Real Estate listings have a permit.", 400);
 	return listing;
 };
 
@@ -284,7 +333,7 @@ const loadListing = async (listingId: string) => {
  */
 export const submitPermit = async (listingId: string, requester: Requester, input: PermitInput) => {
 	const listing = await loadListing(listingId);
-	if (isStaff(requester.role) || requester.companyId !== listing.companyId) {
+	if (isPlatformStaff(requester.role) || requester.companyId !== listing.companyId) {
 		throw new AppError("You do not have permission to update this listing", 403);
 	}
 	const number = cleanNumber(input.number);
@@ -293,18 +342,31 @@ export const submitPermit = async (listingId: string, requester: Requester, inpu
 
 	const permit = await prisma.$transaction(async (tx) => {
 		const claimed = await tx.upload.updateMany({
-			where: { id: input.documentUploadId, userId: requester.userId, status: UploadStatus.PENDING },
+			where: {
+				id: input.documentUploadId,
+				userId: requester.userId,
+				status: UploadStatus.PENDING,
+			},
 			data: { status: UploadStatus.ATTACHED },
 		});
 		if (claimed.count !== 1) throw new AppError("Upload the permit document again.", 409);
-		const upload = await tx.upload.findUniqueOrThrow({ where: { id: input.documentUploadId }, select: { key: true } });
+		const upload = await tx.upload.findUniqueOrThrow({
+			where: { id: input.documentUploadId },
+			select: { key: true },
+		});
 
 		await tx.listingPermit.updateMany({
 			where: { listingId, status: PermitStatus.PENDING },
 			data: { status: PermitStatus.SUPERSEDED },
 		});
 		const created = await tx.listingPermit.create({
-			data: { listingId, number, documentKey: upload.key, expiresOn, submittedById: requester.userId },
+			data: {
+				listingId,
+				number,
+				documentKey: upload.key,
+				expiresOn,
+				submittedById: requester.userId,
+			},
 		});
 		await tx.auditLog.create({
 			data: {
@@ -329,7 +391,7 @@ export const submitPermit = async (listingId: string, requester: Requester, inpu
 		actionUrl: reviewLink(listingId),
 		priority: "MEDIUM",
 		dedupeKey: `${keyPrefix(listingId)}review`,
-	}).catch((e) => console.error("Permit notification failed:", e));
+	}).catch(logFailure("Permit notification failed"));
 
 	return { id: permit.id };
 };
@@ -360,7 +422,11 @@ export const approvePermit = async (listingId: string, actorId: string) => {
 				action: "listing.permit_approved",
 				entityType: "listing",
 				entityId: listingId,
-				newValue: { permitNumber: permit.number, expiresOn: permit.expiresOn.toISOString().slice(0, 10), ...(live ? { publicationStatus: "LIVE" } : {}) },
+				newValue: {
+					permitNumber: permit.number,
+					expiresOn: permit.expiresOn.toISOString().slice(0, 10),
+					...(live ? { publicationStatus: "LIVE" } : {}),
+				},
 			},
 		});
 		return live;
@@ -374,7 +440,7 @@ export const approvePermit = async (listingId: string, actorId: string) => {
 		body: `The permit ${permit.number} for "${listing.title}" was approved. It is valid until ${formatDay(permit.expiresOn)}.${restored ? " The listing is live again." : ""}`,
 		actionUrl: companyLink(listingId),
 		priority: "LOW",
-	}).catch((e) => console.error("Permit notification failed:", e));
+	}).catch(logFailure("Permit notification failed"));
 };
 
 /** The reviewer (or a super admin) turns down the permit waiting for review. */
@@ -387,7 +453,12 @@ export const rejectPermit = async (listingId: string, actorId: string, reason: s
 	await prisma.$transaction([
 		prisma.listingPermit.update({
 			where: { id: permit.id },
-			data: { status: PermitStatus.REJECTED, reviewedById: actorId, reviewedAt: new Date(), rejectionReason: why },
+			data: {
+				status: PermitStatus.REJECTED,
+				reviewedById: actorId,
+				reviewedAt: new Date(),
+				rejectionReason: why,
+			},
 		}),
 		prisma.auditLog.create({
 			data: {
@@ -410,7 +481,7 @@ export const rejectPermit = async (listingId: string, actorId: string, reason: s
 		body: `The permit ${permit.number} you uploaded for "${listing.title}" was not approved. Reason: ${why}`,
 		actionUrl: companyLink(listingId),
 		priority: "HIGH",
-	}).catch((e) => console.error("Permit notification failed:", e));
+	}).catch(logFailure("Permit notification failed"));
 };
 
 // ─── Background check: reminders and expiry ──────────────────
@@ -425,7 +496,9 @@ export const checkPermits = async (admins: string[], now = Date.now()) => {
 	const permits = await prisma.listingPermit.findMany({
 		where: {
 			status: PermitStatus.ACTIVE,
-			expiresOn: { lte: new Date(today.getTime() + Math.max(...REMINDER_DAYS) * DAY) },
+			expiresOn: {
+				lte: new Date(today.getTime() + Math.max(...REMINDER_DAYS) * DAY_MS),
+			},
 			listing: { publicationStatus: { not: PublicationStatus.DELETED } },
 		},
 		select: {
@@ -441,7 +514,10 @@ export const checkPermits = async (admins: string[], now = Date.now()) => {
 					assignedReviewerId: true,
 					publicationStatus: true,
 					company: { select: { name: true } },
-					permits: { where: { status: PermitStatus.PENDING }, select: { id: true } },
+					permits: {
+						where: { status: PermitStatus.PENDING },
+						select: { id: true },
+					},
 				},
 			},
 		},
@@ -454,7 +530,8 @@ export const checkPermits = async (admins: string[], now = Date.now()) => {
 		const staff = [...admins, listing.assignedReviewerId];
 
 		if (left < 0) {
-			const wasLive = listing.publicationStatus === PublicationStatus.LIVE || listing.publicationStatus === PublicationStatus.EXPIRED;
+			const wasLive =
+				listing.publicationStatus === PublicationStatus.LIVE || listing.publicationStatus === PublicationStatus.EXPIRED;
 			if (listing.publicationStatus === PublicationStatus.LIVE) {
 				// Only a listing that is still live is taken down (one update wins).
 				const { count } = await prisma.listing.updateMany({
@@ -515,7 +592,8 @@ export const checkPermits = async (admins: string[], now = Date.now()) => {
 			const when = left === 0 ? "today" : `in ${left} day${left === 1 ? "" : "s"}`;
 			const base = {
 				type: "permit_expiring",
-				title: left === 0 ? "Your permit expires today" : `Your permit is expiring in ${left} day${left === 1 ? "" : "s"}`,
+				title:
+					left === 0 ? "Your permit expires today" : `Your permit is expiring in ${left} day${left === 1 ? "" : "s"}`,
 				priority: (left <= 2 ? "HIGH" : "MEDIUM") as "HIGH" | "MEDIUM",
 				dedupeKey: key,
 			};

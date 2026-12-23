@@ -8,11 +8,6 @@ import { updateProfileSchema } from "./profile.validation.js";
 const router: Router = Router();
 
 router.get("/me", requireAuth, asyncHandler(getMyProfileHandler));
-router.patch(
-	"/me",
-	requireAuth,
-	validate({ body: updateProfileSchema }),
-	asyncHandler(updateMyProfileHandler),
-);
+router.patch("/me", requireAuth, validate({ body: updateProfileSchema }), asyncHandler(updateMyProfileHandler));
 
 export default router;

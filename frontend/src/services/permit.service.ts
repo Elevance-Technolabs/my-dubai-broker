@@ -1,4 +1,4 @@
-import { apiRequest, ApiResponse } from "@/core/api";
+import { type ApiResponse, apiRequest } from "@/core/api";
 import { UploadService } from "@/services/upload.service";
 
 /** One permit as the API returns it (never on the public website). */
@@ -66,8 +66,7 @@ export const permitService = {
     });
   },
 
-  approve: (listingId: string) =>
-    apiRequest<null>(`/listings/${listingId}/permit/approve`, { method: "POST" }),
+  approve: (listingId: string) => apiRequest<null>(`/listings/${listingId}/permit/approve`, { method: "POST" }),
 
   reject: (listingId: string, reason: string) =>
     apiRequest<null>(`/listings/${listingId}/permit/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
@@ -86,4 +85,9 @@ export const earliestPermitEnd = () => {
 };
 
 export const formatPermitDate = (value: string) =>
-  new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });

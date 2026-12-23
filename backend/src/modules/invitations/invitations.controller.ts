@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { sendSuccess } from "../../utils/response.js";
 import { AppError } from "../../utils/AppError.js";
+import { sendSuccess } from "../../utils/response.js";
 import * as invitationsService from "./invitations.service.js";
 
 export const createInvitationHandler = async (req: Request, res: Response) => {

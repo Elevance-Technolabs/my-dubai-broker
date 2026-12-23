@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { type Caller, startTestApp, type TestApp } from "../support/app.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const inDays = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
+
+const CAR = {
+	title: "Ferrari SF90 Stradale",
+	description: "Delivery mileage, full service history and warranty.",
+	category: "CARS",
+	assetType: "SPORTS_CAR",
+	offeringType: "SALE",
+	salePrice: 1_950_000,
+	city: "Dubai",
+};
+
+describe("listings", () => {
+	let app: TestApp;
+	let admin: Caller;
+	let owner: Caller;
+	let rival: Caller;
+	let agent: Caller;
+
+	before(async () => {
+		app = await startTestApp();
+		const company = await app.createCompany("Test Motors");
+		admin = await app.signIn("super_admin");
+		owner = await app.signIn("company_owner", company);
+		agent = await app.signIn("agent", company);
+		rival = await app.signIn("company_owner", await app.createCompany("Rival Motors"));
+	});
+	after(() => app?.stop());
+
+	const photos = (caller: Caller, count = 5) =>
+		Promise.all(Array.from({ length: count }, () => app.upload(caller, "listing-photo")));
+
+	const createCar = async (caller = owner): Promise<string> => {
+		const res = await app.request("POST", "/api/listings", caller, { ...CAR, photoUploadIds: await photos(caller) });
+		assert.equal(res.status, 201, JSON.stringify(res.body));
+		return res.body.data.id;
+	};
+	const act = (id: string, action: string, caller = owner) =>
+		app.request("POST", `/api/listings/${id}/${action}`, caller, {});
+	const decide = (id: string, body: object, caller = admin) =>
+		app.request("PATCH", `/api/listings/${id}/approval`, caller, body);
+	const isPublic = async (id: string) => (await app.request("GET", `/api/listings/public/${id}`)).status === 200;
+	const publish = async () => {
+		const id = await createCar();
+		assert.equal((await act(id, "submit")).status, 200);
+		assert.equal((await decide(id, { status: "APPROVED" })).status, 200);
+		return id;
+	};
+
+	it("goes from draft to review to the website", async () => {
+		const id = await createCar();
+		assert.equal(await isPublic(id), false, "a draft is not public");
+		await act(id, "submit");
+		assert.equal(await isPublic(id), false, "a submitted listing is not public");
+		await decide(id, { status: "APPROVED" });
+		assert.equal(await isPublic(id), true);
+
+		const list = await app.request("GET", "/api/listings/public?category=CARS");
+		assert.ok(JSON.stringify(list.body.data).includes(id), "it is in the public list");
+		const row = await app.prisma.listing.findUniqueOrThrow({ where: { id } });
+		assert.equal(row.publicationStatus, "LIVE");
+		assert.equal(row.photoUrls.length, 5);
+	});
+
+	it("lists a company's own listings", async () => {
+		const id = await createCar();
+		for (const path of ["/api/listings", "/api/listings/my-listings"]) {
+			const { data } = (await app.request("GET", `${path}?limit=100`, owner)).body;
+			assert.ok(data.listings.some((listing: { id: string }) => listing.id === id));
+			assert.equal(data.pagination.total, data.listings.length);
+		}
+		assert.deepEqual((await app.request("GET", "/api/listings", rival)).body.data.listings, []);
+	});
+
+	it("edits a draft straight away", async () => {
+		const id = await createCar();
+		const res = await app.request("PUT", `/api/listings/${id}`, owner, {
+			title: "Ferrari 296 GTB",
+			salePrice: 1_200_000,
+		});
+		assert.equal(res.status, 200, JSON.stringify(res.body));
+		const row = await app.prisma.listing.findUniqueOrThrow({ where: { id } });
+		assert.equal(row.title, "Ferrari 296 GTB");
+		assert.equal(Number(row.salePrice), 1_200_000);
+	});
+
+	it("holds the edit of a live listing until it is approved", async () => {
+		const id = await publish();
+		const titleNow = async () => (await app.request("GET", `/api/listings/public/${id}`)).body.data.title;
+		await app.request("PUT", `/api/listings/${id}`, owner, { title: "Ferrari Purosangue" });
+		assert.equal(await titleNow(), CAR.title, "visitors still see the approved version");
+		assert.equal((await act(id, "changes/approve", admin)).status, 200);
+		assert.equal(await titleNow(), "Ferrari Purosangue");
+	});
+
+	it("needs a review again after it was unpublished", async () => {
+		const id = await publish();
+		assert.equal((await act(id, "unpublish")).status, 200);
+		assert.equal(await isPublic(id), false);
+		assert.equal((await act(id, "republish")).status, 200);
+		assert.equal(await isPublic(id), false, "not back before the review");
+		await decide(id, { status: "APPROVED" });
+		assert.equal(await isPublic(id), true);
+	});
+
+	it("leaves the website when sold out", async () => {
+		const id = await publish();
+		assert.equal((await act(id, "sold-out")).status, 200);
+		assert.equal(await isPublic(id), false);
+	});
+
+	it("is taken off the website when deleted, and its record is kept", async () => {
+		const id = await publish();
+		assert.equal((await app.request("DELETE", `/api/listings/${id}`, owner, { reason: "Sold privately" })).status, 200);
+		assert.equal(await isPublic(id), false);
+		const row = await app.prisma.listing.findUniqueOrThrow({ where: { id } });
+		assert.equal(row.publicationStatus, "DELETED");
+		assert.equal(await app.prisma.auditLog.count({ where: { entityId: id, action: "listing.deleted" } }), 1);
+		assert.equal((await app.request("PUT", `/api/listings/${id}`, owner, { title: "Back again" })).status, 400);
+	});
+
+	it("cannot be rejected without a reason", async () => {
+		const id = await createCar();
+		await act(id, "submit");
+		assert.equal((await decide(id, { status: "REJECTED" })).status, 400);
+		assert.equal((await decide(id, { status: "REJECTED", rejectionReason: "Blurred photos" })).status, 200);
+	});
+
+	it("is closed to other companies", async () => {
+		const id = await createCar();
+		const answers = await Promise.all([
+			app.request("GET", `/api/listings/${id}`, rival),
+			app.request("PUT", `/api/listings/${id}`, rival, { title: "Taken over" }),
+			app.request("DELETE", `/api/listings/${id}`, rival, {}),
+			act(id, "submit", rival),
+			act(id, "unpublish", rival),
+		]);
+		assert.deepEqual(
+			answers.map((res) => res.status),
+			[403, 403, 403, 403, 403],
+		);
+	});
+
+	it("can be approved by platform staff only", async () => {
+		const id = await createCar();
+		await act(id, "submit");
+		assert.equal((await decide(id, { status: "APPROVED" }, owner)).status, 403);
+		const reviewer = await app.signIn("platform_reviewer");
+		assert.equal((await decide(id, { status: "APPROVED" }, reviewer)).status, 403, "not assigned to this reviewer");
+		await app.request("PATCH", `/api/listings/${id}/reviewer`, admin, { reviewerId: reviewer.id });
+		assert.equal((await decide(id, { status: "APPROVED" }, reviewer)).status, 200);
+	});
+
+	it("gives agents only what their role allows", async () => {
+		const id = await createCar(agent);
+		assert.equal((await act(id, "submit", agent)).status, 403);
+		assert.equal((await app.request("DELETE", `/api/listings/${id}`, agent, {})).status, 403);
+	});
+
+	it("must be in the company's own category", async () => {
+		const res = await app.request("POST", "/api/listings", owner, {
+			...CAR,
+			category: "YACHTS",
+			assetType: "MOTOR_YACHT",
+			photoUploadIds: await photos(owner),
+		});
+		assert.equal(res.status, 403);
+	});
+
+	it("needs five photos and valid fields", async () => {
+		const few = await app.request("POST", "/api/listings", owner, { ...CAR, photoUploadIds: await photos(owner, 2) });
+		assert.equal(few.status, 400);
+		const bad = await app.request("POST", "/api/listings", owner, { ...CAR, title: "Car", salePrice: -5 });
+		assert.equal(bad.status, 400);
+		assert.deepEqual(
+			bad.body.errors.map((error: { field: string }) => error.field),
+			["title", "salePrice"],
+		);
+	});
+
+	it("in Real Estate needs a permit that is still valid", async () => {
+		const seller = await app.signIn("company_owner", await app.createCompany("Test Homes", "REAL_ESTATE"));
+		const villa = async (expiresOn?: string) =>
+			app.request("POST", "/api/listings", seller, {
+				...CAR,
+				category: "REAL_ESTATE",
+				assetType: "VILLA",
+				photoUploadIds: await photos(seller),
+				...(expiresOn
+					? {
+							permit: {
+								number: "PERMIT-1",
+								expiresOn,
+								documentUploadId: await app.upload(seller, "listing-permit", "application/pdf"),
+							},
+						}
+					: {}),
+			});
+		assert.equal((await villa()).status, 400);
+		assert.equal((await villa(inDays(-1))).status, 400);
+		const res = await villa(inDays(60));
+		assert.equal(res.status, 201, JSON.stringify(res.body));
+		const id = res.body.data.id;
+		await act(id, "submit", seller);
+		await decide(id, { status: "APPROVED" });
+		const shown = await app.request("GET", `/api/listings/public/${id}`);
+		assert.equal(shown.status, 200);
+		assert.ok(!JSON.stringify(shown.body).includes("PERMIT-1"), "the permit is never public");
+	});
+});

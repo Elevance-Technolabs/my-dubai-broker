@@ -1,85 +1,21 @@
-import {
-	CompanyCategory,
-	CompanyOnboardingStep,
-	CompanyStatus,
-} from "../../../generated/prisma/client.js";
+import { CompanyOnboardingStep, CompanyStatus, Prisma } from "../../../generated/prisma/client.js";
+import { invalidateUserAccess } from "../../lib/accessCache.js";
 import { auth } from "../../lib/auth.js";
+import { logFailure, logger } from "../../lib/logger.js";
+import { signUpError } from "../../lib/signUpError.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
 import { withAttachedUploads } from "../uploads/uploads.service.js";
-import { invalidateUserAccess } from "../../lib/accessCache.js";
-import { Prisma } from "../../../generated/prisma/client.js";
-
-const UPLOAD_FIELDS = [
-	"companyLogo",
-	"coverImage",
-	"listingLogo",
-	"tradeLicense",
-	"reraLicense",
-	"emiratesId",
-	"passport",
-	"showroomRegistration",
-	"carDealerLicense",
-	"marineTradeLicense",
-	"boatDealerCertificate",
-	"aviationDealerLicense",
-	"aocOperatorDocument",
-	"carTradeLicense",
-	"collectiblesTradeLicense",
-	"consignmentAuthority",
-];
-
-const IMAGE_UPLOAD_FIELDS = ["companyLogo", "coverImage", "listingLogo"];
-
-/** The licences each category needs (upload field names). */
-const CATEGORY_DOCUMENTS: Record<CompanyCategory, string[]> = {
-	REAL_ESTATE: ["tradeLicense", "reraLicense"],
-	CARS: ["carTradeLicense", "carDealerLicense", "showroomRegistration"],
-	YACHTS: ["marineTradeLicense", "boatDealerCertificate"],
-	PRIVATE_AVIATION: ["aviationDealerLicense", "aocOperatorDocument"],
-	COLLECTIBLES: ["collectiblesTradeLicense", "consignmentAuthority"],
-};
-/** The owner's identity documents, needed for every category. */
-const OWNER_DOCUMENTS = ["emiratesId", "passport"];
-
-const DOCUMENT_NAMES: Record<string, string> = {
-	tradeLicense: "Trade license",
-	reraLicense: "RERA license",
-	carTradeLicense: "Car trade license",
-	carDealerLicense: "Car dealer license",
-	showroomRegistration: "Showroom registration",
-	marineTradeLicense: "Marine trade license",
-	boatDealerCertificate: "Boat dealer certificate",
-	aviationDealerLicense: "Aviation dealer license",
-	aocOperatorDocument: "AOC operator document",
-	collectiblesTradeLicense: "Collectibles trade license",
-	consignmentAuthority: "Ownership or consignment authority",
-	emiratesId: "Emirates ID",
-	passport: "Passport",
-};
-
-/**
- * A company registers for one category: only that category's licences and
- * the owner's ID documents are accepted, and each one must be uploaded now
- * or already be on file (`onFile`, document types, when resubmitting).
- */
-const assertDocumentsFitCategory = (category: CompanyCategory, data: any, onFile: Set<string> = new Set()) => {
-	const allowed = [...CATEGORY_DOCUMENTS[category], ...OWNER_DOCUMENTS];
-	const problems: string[] = [];
-	for (const field of UPLOAD_FIELDS) {
-		if (IMAGE_UPLOAD_FIELDS.includes(field)) continue;
-		const uploaded = !!data[`${field}UploadId`];
-		if (uploaded && !allowed.includes(field)) {
-			problems.push(`${DOCUMENT_NAMES[field]} is not a document for this category.`);
-		} else if (allowed.includes(field) && !uploaded && !onFile.has(toSnake(field))) {
-			problems.push(`${DOCUMENT_NAMES[field]} is required.`);
-		}
-	}
-	if (problems.length) throw new AppError(problems.join(" "), 400);
-};
-
-const toSnake = (field: string) =>
-	field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+import { reviewRecipientIds } from "../users/users.repository.js";
+import {
+	assertDocumentsFitCategory,
+	IMAGE_UPLOAD_FIELDS,
+	toSnake,
+	UPLOAD_FIELDS,
+	type UploadField,
+	uploadIdsOf,
+} from "./companies.documents.js";
+import type { OnboardingData, ResubmissionData } from "./companies.validation.js";
 
 export const getCompanyByUserId = async (userId: string) => {
 	const user = await prisma.user.findUnique({
@@ -89,26 +25,25 @@ export const getCompanyByUserId = async (userId: string) => {
 	return user?.company;
 };
 
-export const updateOnboarding = async (data: any) => {
+export const updateOnboarding = async (data: OnboardingData) => {
 	const { name, ownerEmail, password } = data;
 
 	const uploadFields = UPLOAD_FIELDS.filter((field) => data[`${field}UploadId`]);
-	const uploadIds: string[] = [
-		...new Set(uploadFields.map((field) => data[`${field}UploadId`])),
-	];
+	const uploadIds = uploadIdsOf(data);
 
-	if (!name) throw new Error("Company name is required");
-	if (!ownerEmail || !password)
-		throw new Error("Owner email and password are required");
 	// Checked before the account is created, so a refused application leaves nothing behind.
 	assertDocumentsFitCategory(data.category, data);
 	// better-auth does not report a taken email while verification is
 	// required (it answers as if the sign-up worked), so check it here.
-	const taken = await prisma.user.findUnique({ where: { email: String(ownerEmail).trim().toLowerCase() }, select: { id: true } });
-	if (taken) throw new AppError("An account with this email already exists. Sign in instead, or use a different email.", 409);
+	const taken = await prisma.user.findUnique({
+		where: { email: String(ownerEmail).trim().toLowerCase() },
+		select: { id: true },
+	});
+	if (taken)
+		throw new AppError("An account with this email already exists. Sign in instead, or use a different email.", 409);
 
 	// 1. Create User using better-auth
-	let userResponse;
+	let userResponse: Awaited<ReturnType<typeof auth.api.signUpEmail>>;
 	try {
 		userResponse = await auth.api.signUpEmail({
 			body: {
@@ -117,16 +52,12 @@ export const updateOnboarding = async (data: any) => {
 				name: name, // Using company name as user name for now, or we could add ownerName
 			},
 		});
-	} catch (error: any) {
-		console.error("signUpEmail Error:", error);
-		// Check for better-auth APIError structure (as provided by the user)
-		if (error.body && error.body.message) {
-			throw new AppError(error.body.message, error.statusCode || 400);
-		}
-		throw new AppError(error.message || "Failed to create user account", 400);
+	} catch (error) {
+		logger.error({ err: error }, "Sign-up failed");
+		throw signUpError(error);
 	}
 
-	if (!userResponse || !userResponse.user) {
+	if (!userResponse?.user) {
 		throw new AppError("Failed to create user account", 400);
 	}
 
@@ -136,12 +67,12 @@ export const updateOnboarding = async (data: any) => {
 	// anything below fails, delete the just-created account (sessions/accounts
 	// cascade) — otherwise it's left as a company-less user and a retry with
 	// the same email fails with "user already exists".
-	let company;
+	let company: Awaited<ReturnType<typeof createOnboardedCompany>>;
 	try {
 		company = await createOnboardedCompany(data, userId, uploadFields, uploadIds);
 	} catch (error) {
 		await prisma.user.delete({ where: { id: userId } }).catch((cleanupError) => {
-			console.error("Failed to roll back onboarding user:", cleanupError);
+			logger.error({ err: cleanupError }, "Failed to roll back onboarding user");
 		});
 		throw error;
 	}
@@ -149,26 +80,25 @@ export const updateOnboarding = async (data: any) => {
 	// The account works once the owner enters the 6-digit code emailed now.
 	// If this email fails, the verification screen can send a new code.
 	await auth.api
-		.sendVerificationOTP({ body: { email: userResponse.user.email, type: "email-verification" } })
-		.catch((error) => console.error("Failed to send the sign-up verification code:", error));
+		.sendVerificationOTP({
+			body: { email: userResponse.user.email, type: "email-verification" },
+		})
+		.catch(logFailure("Failed to send the sign-up verification code"));
 
 	return company;
 };
 
 const createOnboardedCompany = (
-	data: any,
+	data: OnboardingData,
 	userId: string,
-	uploadFields: string[],
+	uploadFields: UploadField[],
 	uploadIds: string[],
 ) => {
-	const {
-		name, description, address, contactEmail, contactPhone, websiteUrl,
-		languages, socialMedia, category,
-	} = data;
+	const { name, description, address, contactEmail, contactPhone, websiteUrl, languages, socialMedia, category } = data;
 
 	return withAttachedUploads(null, uploadIds, async (tx, keys) => {
-		const keyFor = (field: string): string => {
-			const key = keys[uploadIds.indexOf(data[`${field}UploadId`])];
+		const keyFor = (field: UploadField): string => {
+			const key = keys[uploadIds.indexOf(data[`${field}UploadId`] ?? "")];
 			if (!key) throw new AppError(`Upload for ${field} not found`, 400);
 			return key;
 		};
@@ -205,9 +135,7 @@ const createOnboardedCompany = (
 				socialMedia: socialMedia || {},
 				category,
 				...mediaKeys,
-				...(documentRows.length > 0
-					? { documents: { create: documentRows } }
-					: {}),
+				...(documentRows.length > 0 ? { documents: { create: documentRows } } : {}),
 				onboardingStep: CompanyOnboardingStep.COMPLETED,
 				onboardingCompletedAt: new Date(),
 				status: CompanyStatus.SUBMITTED,
@@ -219,7 +147,7 @@ const createOnboardedCompany = (
 			where: { id: userId },
 			data: {
 				companyId: company.id,
-				role: "company_owner" as any,
+				role: "company_owner",
 			},
 		});
 
@@ -272,12 +200,7 @@ export const getCompanyUsers = async (companyId: string) => {
 	});
 };
 
-export const deactivateUser = async (
-	companyId: string,
-	userId: string,
-	actorId: string,
-	reason?: string,
-) => {
+export const deactivateUser = async (companyId: string, userId: string, actorId: string, reason?: string) => {
 	const user = await prisma.user.findUnique({ where: { id: userId } });
 	if (!user || user.companyId !== companyId) {
 		throw new AppError("User not found in your company", 404);
@@ -294,7 +217,11 @@ export const deactivateUser = async (
 	await prisma.$transaction([
 		prisma.user.update({
 			where: { id: userId },
-			data: { banned: true, banReason: reason?.trim() || "Deactivated by the company", banExpires: null },
+			data: {
+				banned: true,
+				banReason: reason?.trim() || "Deactivated by the company",
+				banExpires: null,
+			},
 		}),
 		prisma.session.deleteMany({ where: { userId } }),
 	]);
@@ -344,7 +271,10 @@ export const updateUserPermissions = async (
 		throw new AppError("User not found in your company", 404);
 	}
 
-	const merged = { ...((user.permissions as Record<string, boolean> | null) ?? {}), ...permissions };
+	const merged = {
+		...((user.permissions as Record<string, boolean> | null) ?? {}),
+		...permissions,
+	};
 	const updated = await prisma.user.update({
 		where: { id: userId },
 		data: { permissions: merged },
@@ -375,7 +305,10 @@ export const reactivateUser = async (companyId: string, userId: string, actorId:
 
 	if (!user.banned) throw new AppError("This user is already active.", 400);
 
-	await prisma.user.update({ where: { id: userId }, data: { banned: false, banReason: null, banExpires: null } });
+	await prisma.user.update({
+		where: { id: userId },
+		data: { banned: false, banReason: null, banExpires: null },
+	});
 	invalidateUserAccess(userId);
 
 	await prisma.auditLog.create({
@@ -398,8 +331,11 @@ export const reactivateUser = async (companyId: string, userId: string, actorId:
  * without a new file update that document. The company goes back to the
  * review queue and the reviewer (or every reviewer) is notified.
  */
-export const resubmitRegistration = async (userId: string, data: any) => {
-	const user = await prisma.user.findUnique({ where: { id: userId }, include: { company: { include: { documents: true } } } });
+export const resubmitRegistration = async (userId: string, data: ResubmissionData) => {
+	const user = await prisma.user.findUnique({
+		where: { id: userId },
+		include: { company: { include: { documents: true } } },
+	});
 	const company = user?.company;
 	if (!company) throw new AppError("You must belong to a company.", 403);
 	if (user.role !== "company_owner") throw new AppError("Only the company owner can update the registration.", 403);
@@ -410,13 +346,13 @@ export const resubmitRegistration = async (userId: string, data: any) => {
 	assertDocumentsFitCategory(company.category, data, new Set(company.documents.map((d) => d.documentType)));
 
 	const uploadFields = UPLOAD_FIELDS.filter((field) => data[`${field}UploadId`]);
-	const uploadIds: string[] = [...new Set(uploadFields.map((field) => data[`${field}UploadId`] as string))];
+	const uploadIds = uploadIdsOf(data);
 	const date = (v?: string) => (v ? new Date(v) : null);
 
 	try {
 		await withAttachedUploads(userId, uploadIds, async (tx, keys) => {
-			const keyFor = (field: string) => {
-				const key = keys[uploadIds.indexOf(data[`${field}UploadId`])];
+			const keyFor = (field: UploadField) => {
+				const key = keys[uploadIds.indexOf(data[`${field}UploadId`] ?? "")];
 				if (!key) throw new AppError(`Upload for ${field} not found`, 400);
 				return key;
 			};
@@ -455,11 +391,26 @@ export const resubmitRegistration = async (userId: string, data: any) => {
 						}
 					: {};
 				if (data[`${field}UploadId`]) {
-					const fileData = { fileUrl: keyFor(field), status: "UPLOADED" as const, reviewNote: null, ...detailData };
-					if (existing) await tx.companyDocument.update({ where: { id: existing.id }, data: fileData });
-					else await tx.companyDocument.create({ data: { companyId: company.id, documentType: type, ...fileData } });
+					const fileData = {
+						fileUrl: keyFor(field),
+						status: "UPLOADED" as const,
+						reviewNote: null,
+						...detailData,
+					};
+					if (existing)
+						await tx.companyDocument.update({
+							where: { id: existing.id },
+							data: fileData,
+						});
+					else
+						await tx.companyDocument.create({
+							data: { companyId: company.id, documentType: type, ...fileData },
+						});
 				} else if (existing && details) {
-					await tx.companyDocument.update({ where: { id: existing.id }, data: detailData });
+					await tx.companyDocument.update({
+						where: { id: existing.id },
+						data: detailData,
+					});
 				}
 			}
 
@@ -481,7 +432,9 @@ export const resubmitRegistration = async (userId: string, data: any) => {
 					action: "company.resubmitted",
 					entityType: "company",
 					entityId: company.id,
-					newValue: { replacedDocuments: uploadFields.filter((f) => !IMAGE_UPLOAD_FIELDS.includes(f)).map(toSnake) },
+					newValue: {
+						replacedDocuments: uploadFields.filter((f) => !IMAGE_UPLOAD_FIELDS.includes(f)).map(toSnake),
+					},
 				},
 			});
 		});
@@ -492,25 +445,13 @@ export const resubmitRegistration = async (userId: string, data: any) => {
 		throw error;
 	}
 
-	await notifyStaffOfResubmission(company).catch((e) => console.error("Resubmission notification failed:", e));
+	await notifyStaffOfResubmission(company).catch(logFailure("Resubmission notification failed"));
 	return getCompanyByUserId(userId);
 };
 
 /** The assigned reviewer, or every active super admin and reviewer. */
 const notifyStaffOfResubmission = async (company: { id: string; name: string; assignedReviewerId: string | null }) => {
-	let recipients: string[] = [];
-	if (company.assignedReviewerId) {
-		const r = await prisma.user.findFirst({ where: { id: company.assignedReviewerId, banned: { not: true } }, select: { id: true } });
-		if (r) recipients = [r.id];
-	}
-	if (recipients.length === 0) {
-		// Nobody assigned yet: super admins assign it, so they are the ones told.
-		const staff = await prisma.user.findMany({
-			where: { role: "super_admin", banned: { not: true } },
-			select: { id: true },
-		});
-		recipients = staff.map((s) => s.id);
-	}
+	const recipients = await reviewRecipientIds(company.assignedReviewerId);
 	if (recipients.length === 0) return;
 	await prisma.notification.createMany({
 		data: recipients.map((userId) => ({

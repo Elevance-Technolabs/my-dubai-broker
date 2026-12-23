@@ -2,31 +2,39 @@ import { z } from "zod";
 
 // Forms submit untouched optional fields as "" — treat that as "not provided".
 const emptyToUndefined = (v: unknown) => (v === "" ? undefined : v);
+
 import {
-	CompanyCategory,
-	AssetType,
-	OfferingType,
 	ApprovalStatus,
-	PublicationStatus,
+	AssetType,
+	CompanyCategory,
 	Currency,
+	OfferingType,
+	PublicationStatus,
 } from "../../../generated/prisma/enums.js";
 import { MAX_LISTING_PHOTOS } from "../uploads/uploads.validation.js";
-
-const enumValues = <T extends Record<string, string>>(e: T) =>
-	Object.values(e) as [string, ...string[]];
 
 // ─── Pagination ──────────────────────────────────────────────
 
 export const paginationSchema = z.object({
-	page: z.string().optional().transform((v) => (v ? Number(v) : 1)),
-	limit: z.string().optional().transform((v) => (v ? Math.min(Number(v), 100) : 10)),
+	page: z
+		.string()
+		.optional()
+		.transform((v) => (v ? Number(v) : 1)),
+	limit: z
+		.string()
+		.optional()
+		.transform((v) => (v ? Math.min(Number(v), 100) : 10)),
 });
 
 // ─── Real Estate permit ──────────────────────────────────────
 
 /** A permit: its number, the uploaded PDF and its last valid day (YYYY-MM-DD). */
 export const permitSchema = z.object({
-	number: z.string("Permit number is required").trim().min(1, "Permit number is required").max(100, "Permit number must be at most 100 characters"),
+	number: z
+		.string("Permit number is required")
+		.trim()
+		.min(1, "Permit number is required")
+		.max(100, "Permit number must be at most 100 characters"),
 	documentUploadId: z.string("Upload the permit document").uuid("Upload the permit document"),
 	expiresOn: z.string("Permit end date is required").regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the permit end date"),
 });
@@ -47,37 +55,18 @@ export const createListingSchema = z.object({
 		.string("Title is required")
 		.min(5, "Title must be at least 5 characters")
 		.max(200, "Title must be at most 200 characters"),
-	description: z
-		.string("Description is required")
-		.min(20, "Description must be at least 20 characters"),
-	category: z.enum(enumValues(CompanyCategory), "Please choose a valid category"),
-	assetType: z.enum(enumValues(AssetType), "Please choose a valid asset type"),
-	offeringType: z.enum(enumValues(OfferingType), "Please choose a valid offering type"),
+	description: z.string("Description is required").min(20, "Description must be at least 20 characters"),
+	category: z.enum(CompanyCategory, "Please choose a valid category"),
+	assetType: z.enum(AssetType, "Please choose a valid asset type"),
+	offeringType: z.enum(OfferingType, "Please choose a valid offering type"),
 
 	// Pricing (at least one price field or priceOnRequest required — validated in service)
-	salePrice: z
-		.number("Sale price must be a number")
-		.positive("Sale price must be greater than 0")
-		.optional(),
-	annualRent: z
-		.number("Annual rent must be a number")
-		.positive("Annual rent must be greater than 0")
-		.optional(),
-	monthlyRent: z
-		.number("Monthly rent must be a number")
-		.positive("Monthly rent must be greater than 0")
-		.optional(),
-	dailyRate: z
-		.number("Daily rate must be a number")
-		.positive("Daily rate must be greater than 0")
-		.optional(),
-	charterRate: z
-		.number("Charter rate must be a number")
-		.positive("Charter rate must be greater than 0")
-		.optional(),
-	currency: z
-		.enum(enumValues(Currency), "Please choose a valid currency")
-		.default("AED"),
+	salePrice: z.number("Sale price must be a number").positive("Sale price must be greater than 0").optional(),
+	annualRent: z.number("Annual rent must be a number").positive("Annual rent must be greater than 0").optional(),
+	monthlyRent: z.number("Monthly rent must be a number").positive("Monthly rent must be greater than 0").optional(),
+	dailyRate: z.number("Daily rate must be a number").positive("Daily rate must be greater than 0").optional(),
+	charterRate: z.number("Charter rate must be a number").positive("Charter rate must be greater than 0").optional(),
+	currency: z.enum(Currency, "Please choose a valid currency").default("AED"),
 	priceOnRequest: z.boolean().default(false),
 	negotiable: z.boolean().default(false),
 
@@ -87,8 +76,18 @@ export const createListingSchema = z.object({
 	area: z.string().optional(),
 	address: z.string().optional(),
 	hideExactLocation: z.boolean().default(false),
-	latitude: z.number().min(-90, "Latitude must be between -90 and 90").max(90, "Latitude must be between -90 and 90").nullable().optional(),
-	longitude: z.number().min(-180, "Longitude must be between -180 and 180").max(180, "Longitude must be between -180 and 180").nullable().optional(),
+	latitude: z
+		.number()
+		.min(-90, "Latitude must be between -90 and 90")
+		.max(90, "Latitude must be between -90 and 90")
+		.nullable()
+		.optional(),
+	longitude: z
+		.number()
+		.min(-180, "Longitude must be between -180 and 180")
+		.max(180, "Longitude must be between -180 and 180")
+		.nullable()
+		.optional(),
 	operatingBase: z.string().optional(),
 
 	// Contact
@@ -127,8 +126,6 @@ export const createListingSchema = z.object({
 	permit: permitSchema.optional(),
 });
 
-export type CreateListingInput = z.infer<typeof createListingSchema>;
-
 // ─── Update Listing ──────────────────────────────────────────
 
 export const updateListingSchema = createListingSchema.partial().omit({
@@ -139,7 +136,7 @@ export const updateListingSchema = createListingSchema.partial().omit({
 // ─── Approval Status Update (Admin) ──────────────────────────
 
 export const updateApprovalStatusSchema = z.object({
-	status: z.enum(enumValues(ApprovalStatus)),
+	status: z.enum(ApprovalStatus),
 	rejectionReason: z.string().optional(),
 	internalNote: z.string().optional(),
 	reason: z.string().optional(),
@@ -169,13 +166,13 @@ export const confirmAvailabilitySchema = z.object({
 export const getListingsQuerySchema = paginationSchema.extend({
 	companyId: z.string().optional(),
 	creatorId: z.string().optional(),
-	approvalStatus: z.enum(enumValues(ApprovalStatus)).optional(),
-	publicationStatus: z.enum(enumValues(PublicationStatus)).optional(),
-	category: z.enum(enumValues(CompanyCategory)).optional(),
+	approvalStatus: z.enum(ApprovalStatus).optional(),
+	publicationStatus: z.enum(PublicationStatus).optional(),
+	category: z.enum(CompanyCategory).optional(),
 });
 
 export const getPublicListingsQuerySchema = paginationSchema.extend({
-	category: z.enum(enumValues(CompanyCategory)).optional(),
+	category: z.enum(CompanyCategory).optional(),
 	excludeId: z.string().optional(),
 	city: z.string().optional(),
 	area: z.string().optional(),

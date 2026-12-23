@@ -1,9 +1,9 @@
 "use client";
 
-import { cn } from "@/lib/utils/cn";
 import { ChevronDown } from "lucide-react";
-import React from "react";
-import { useFormContext } from "react-hook-form";
+import type React from "react";
+import { cn } from "@/lib/utils/cn";
+import { FIELD_LABEL_CLASS, type RegisterField, useFieldError } from "./formField";
 
 export type SelectOption = {
   label: string;
@@ -17,7 +17,7 @@ type SelectProps = {
   placeholder?: string;
   value?: string | number;
   onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
-  register?: any;
+  register?: RegisterField;
   className?: string;
   wrapperClassName?: string;
   disabled?: boolean;
@@ -40,11 +40,7 @@ const Select: React.FC<SelectProps> = ({
   labelClassName,
   ...props
 }) => {
-  const form = useFormContext();
-  const errorObj = id
-    .split(".")
-    .reduce<any>((obj, key) => obj?.[key], form?.formState?.errors);
-  const fieldError = errorObj?.message as string | undefined;
+  const fieldError = useFieldError(id);
 
   const baseSelectClasses =
     "w-full border border-gray-200 px-4 py-3 text-sm font-sans focus:outline-none focus:border-gold transition-colors appearance-none bg-white placeholder:text-gray-300";
@@ -58,14 +54,11 @@ const Select: React.FC<SelectProps> = ({
     className,
   );
 
-  const lableClasses = cn(
-    "text-sm font-sans text-slate-900 mb-2 ml-1 transition-colors group-focus-within:text-luxury-gold",
-    labelClassName,
-  );
+  const labelClasses = cn(FIELD_LABEL_CLASS, labelClassName);
 
   return (
     <div className={cn("flex flex-col", wrapperClassName)}>
-      <label htmlFor={id} className={lableClasses}>
+      <label htmlFor={id} className={labelClasses}>
         {label} {isMandatory && <span className="text-red-500">*</span>}
       </label>
 
@@ -74,7 +67,7 @@ const Select: React.FC<SelectProps> = ({
           id={id}
           className={mergedClasses}
           {...(register
-            ? register(id)
+            ? register(id as never)
             : {
                 value: value ?? "",
                 onChange,

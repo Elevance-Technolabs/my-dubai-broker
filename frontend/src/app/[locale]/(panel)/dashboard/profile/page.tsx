@@ -1,16 +1,16 @@
 "use client";
 
+import { Camera } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Camera } from "lucide-react";
 import Button from "@/components/ui/Button";
 import ImageWithLoader from "@/components/ui/ImageWithLoader";
-import { ProfileService, type MyProfileResult } from "@/services/profile.service";
-import { UploadService } from "@/services/upload.service";
 import { profileSchema } from "@/lib/schemas/accountSchemas";
-import { validateImageFile, ALLOWED_IMAGE_TYPES } from "@/lib/utils/r2Upload";
+import { useCurrentUser } from "@/lib/useCurrentUser";
 import { MAX_ORIGINAL_IMAGE_BYTES } from "@/lib/utils/imageOptimize";
-import { useSession } from "@/lib/auth-client";
+import { ALLOWED_IMAGE_TYPES, validateImageFile } from "@/lib/utils/r2Upload";
+import { type MyProfileResult, ProfileService } from "@/services/profile.service";
+import { UploadService } from "@/services/upload.service";
 import { UserRole } from "@/types/enums";
 
 type ProfileErrors = Record<string, string | undefined>;
@@ -26,8 +26,7 @@ const FieldError = ({ message }: { message?: string }) => (
 
 export default function ProfilePage() {
   // Company owners see this page as "Company Profile"; everyone else as "My Profile".
-  const { data: session } = useSession();
-  const isOwner = (session?.user as any)?.role === UserRole.COMPANY_OWNER;
+  const isOwner = useCurrentUser().role === UserRole.COMPANY_OWNER;
   const [data, setData] = useState<MyProfileResult | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -130,9 +129,7 @@ export default function ProfilePage() {
           });
           photoUploadId = uploaded.uploadId;
         } catch (error) {
-          toast.error(
-            error instanceof Error ? error.message : "Failed to upload photo",
-          );
+          toast.error(error instanceof Error ? error.message : "Failed to upload photo");
           return;
         }
       }
@@ -144,7 +141,10 @@ export default function ProfilePage() {
         whatsapp: whatsapp || undefined,
         email: contactEmail || undefined,
         languages: languages
-          ? languages.split(",").map((l) => l.trim()).filter(Boolean)
+          ? languages
+              .split(",")
+              .map((l) => l.trim())
+              .filter(Boolean)
           : undefined,
         showPhone,
         showWhatsapp,
@@ -196,21 +196,29 @@ export default function ProfilePage() {
             ) : (
               <Camera size={20} className="text-gray-300" />
             )}
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handlePhotoChange} />
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handlePhotoChange}
+            />
           </label>
           {errors.photo && <p className="text-sm text-red-500">{errors.photo}</p>}
           <div>
             <p className="text-sm font-medium text-luxury-black">{data?.user.name}</p>
-            <p className="text-xs text-gray-400">{data?.user.email} &middot; {data?.user.role.replace("_", " ")}</p>
+            <p className="text-xs text-gray-400">
+              {data?.user.email} &middot; {data?.user.role.replace("_", " ")}
+            </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div>
-            <label className="text-[10px] uppercase tracking-widest text-gray-500 block mb-2">
+            <label htmlFor="displayName" className="text-[10px] uppercase tracking-widest text-gray-500 block mb-2">
               Display name <span className="text-red-500">*</span>
             </label>
             <input
+              id="displayName"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               onBlur={revalidate}
@@ -219,10 +227,11 @@ export default function ProfilePage() {
             <FieldError message={errors.displayName} />
           </div>
           <div>
-            <label className="text-[10px] uppercase tracking-widest text-gray-500 block mb-2">
+            <label htmlFor="languages" className="text-[10px] uppercase tracking-widest text-gray-500 block mb-2">
               Languages (comma separated)
             </label>
             <input
+              id="languages"
               value={languages}
               onChange={(e) => setLanguages(e.target.value)}
               placeholder="English, Arabic"
@@ -232,10 +241,11 @@ export default function ProfilePage() {
         </div>
 
         <div>
-          <label className="text-[10px] uppercase tracking-widest text-gray-500 block mb-2">
+          <label htmlFor="bio" className="text-[10px] uppercase tracking-widest text-gray-500 block mb-2">
             Bio
           </label>
           <textarea
+            id="bio"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             onBlur={revalidate}
@@ -251,15 +261,30 @@ export default function ProfilePage() {
           </h3>
           {[
             { key: "phone", label: "Phone", value: phone, setValue: setPhone, show: showPhone, setShow: setShowPhone },
-            { key: "whatsapp", label: "WhatsApp", value: whatsapp, setValue: setWhatsapp, show: showWhatsapp, setShow: setShowWhatsapp },
-            { key: "email", label: "Email", value: contactEmail, setValue: setContactEmail, show: showEmail, setShow: setShowEmail },
+            {
+              key: "whatsapp",
+              label: "WhatsApp",
+              value: whatsapp,
+              setValue: setWhatsapp,
+              show: showWhatsapp,
+              setShow: setShowWhatsapp,
+            },
+            {
+              key: "email",
+              label: "Email",
+              value: contactEmail,
+              setValue: setContactEmail,
+              show: showEmail,
+              setShow: setShowEmail,
+            },
           ].map((field) => (
             <div key={field.label} className="flex items-end gap-4">
               <div className="flex-1">
-                <label className="text-[10px] uppercase tracking-widest text-gray-500 block mb-2">
+                <label htmlFor={field.key} className="text-[10px] uppercase tracking-widest text-gray-500 block mb-2">
                   {field.label}
                 </label>
                 <input
+                  id={field.key}
                   value={field.value}
                   onChange={(e) => field.setValue(e.target.value)}
                   onBlur={revalidate}

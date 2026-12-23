@@ -1,18 +1,22 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { BadgeCheck, CalendarClock, ChevronDown, Copy, PanelRightOpen, PhoneCall } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, ChevronDown, PhoneCall, BadgeCheck, CalendarClock, PanelRightOpen } from "lucide-react";
-import { useSession } from "@/lib/auth-client";
-import { LeadService, type Lead, type ContactType } from "@/services/lead.service";
-import { DealService, DEAL_STATUS_LABELS, type DealClaim } from "@/services/deal.service";
-import { COMPANY_MANAGEMENT_ROLES, UserRole } from "@/types/enums";
-import { cn } from "@/lib/utils/cn";
-import { ActionButton, InlineSpinner, ReasonModal, fmtGst, fmtMinutes } from "@/components/admin/AdminUI";
-import LogContactModal from "@/components/leads/LogContactModal";
+import { ActionButton } from "@/components/admin/ActionButton";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
+import { ReasonModal } from "@/components/admin/ReasonModal";
+import { InlineSpinner } from "@/components/admin/Spinner";
 import ReportDealModal from "@/components/deals/ReportDealModal";
+import LogContactModal from "@/components/leads/LogContactModal";
+import { useCurrentUser } from "@/lib/useCurrentUser";
+import { cn } from "@/lib/utils/cn";
+import { fmtGst, fmtMinutes } from "@/lib/utils/format";
+import { DEAL_STATUS_LABELS, type DealClaim, DealService } from "@/services/deal.service";
+import { type ContactType, type Lead, LeadService } from "@/services/lead.service";
+import type { LeadDetail } from "@/types/api/lead";
+import { COMPANY_MANAGEMENT_ROLES } from "@/types/enums";
 
 const DEAL_TONE: Record<string, string> = {
   SUBMITTED: "bg-amber-50 text-amber-700 border-amber-100",
@@ -24,15 +28,7 @@ const DEAL_TONE: Record<string, string> = {
 const minutesBetween = (a: string, b: string) =>
   Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000));
 
-const STAGES = [
-  "NEW",
-  "CONTACTED",
-  "QUALIFIED",
-  "APPOINTMENT",
-  "NEGOTIATION",
-  "WON",
-  "LOST",
-] as const;
+const STAGES = ["NEW", "CONTACTED", "QUALIFIED", "APPOINTMENT", "NEGOTIATION", "WON", "LOST"] as const;
 
 const STAGE_LABELS: Record<string, string> = {
   NEW: "New",
@@ -66,8 +62,7 @@ export default function LeadsPage() {
 function LeadsView() {
   // Opened from a notification (?lead=...): that lead is highlighted.
   const focusLeadId = useSearchParams().get("lead");
-  const { data: session } = useSession();
-  const userRole = (session?.user as any)?.role as UserRole | undefined;
+  const { role: userRole } = useCurrentUser();
   const canSeeAllCompanyLeads = !!userRole && COMPANY_MANAGEMENT_ROLES.includes(userRole);
 
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -114,24 +109,26 @@ function LeadsView() {
     document.getElementById(`lead-${focusLeadId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [focusLeadId, isLoading]);
 
-  const replaceLead = (id: string, patch: Partial<Lead>) =>
-    setLeads((list) => list.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const replaceLead = useCallback(
+    (id: string, patch: Partial<Lead>) => setLeads((list) => list.map((l) => (l.id === id ? { ...l, ...patch } : l))),
+    [],
+  );
 
   /** Changes made in the details panel (follow-ups) show on the card too. */
   const onDetailsChanged = useCallback(
-    (fresh: any) =>
+    (fresh: LeadDetail) =>
       replaceLead(fresh.id, {
         stage: fresh.stage,
         firstRespondedAt: fresh.firstRespondedAt,
         lastActivityAt: fresh.lastActivityAt,
         nextFollowUpAt: fresh.nextFollowUpAt,
       }),
-    [],
+    [replaceLead],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload only when the filter or the role changes
   useEffect(() => {
     fetchLeads();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter, canSeeAllCompanyLeads]);
 
   const handleStageChange = async (
@@ -194,22 +191,19 @@ function LeadsView() {
         <div>
           <h2 className="text-3xl font-serif text-luxury-black">Leads</h2>
           <p className="text-gray-400 mt-2 font-light text-sm tracking-wide">
-            {canSeeAllCompanyLeads
-              ? "Enquiries across your team."
-              : "Enquiries assigned to you."}
+            {canSeeAllCompanyLeads ? "Enquiries across your team." : "Enquiries assigned to you."}
           </p>
         </div>
 
         <div className="flex flex-wrap bg-gray-50 p-1 border border-gray-200 rounded-xl">
           {(["ALL", ...STAGES] as const).map((s) => (
             <button
+              type="button"
               key={s}
               onClick={() => setFilter(s)}
               className={cn(
                 "px-3 py-2 text-[9px] font-bold tracking-widest uppercase rounded-lg transition-all",
-                filter === s
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-700",
+                filter === s ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700",
               )}
             >
               {s === "ALL" ? "All" : STAGE_LABELS[s]}
@@ -223,9 +217,7 @@ function LeadsView() {
           <div className="w-8 h-8 border-4 border-luxury-gold border-t-transparent rounded-full animate-spin" />
         </div>
       ) : leads.length === 0 ? (
-        <div className="py-20 text-center text-gray-400 text-sm uppercase tracking-widest">
-          No leads yet
-        </div>
+        <div className="py-20 text-center text-gray-400 text-sm uppercase tracking-widest">No leads yet</div>
       ) : (
         <div className="border border-gray-100 divide-y divide-gray-100">
           {leads.map((lead) => (
@@ -237,9 +229,7 @@ function LeadsView() {
               <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-medium text-luxury-black">
-                      {lead.customerName}
-                    </p>
+                    <p className="text-sm font-medium text-luxury-black">{lead.customerName}</p>
                     <span
                       className={cn(
                         "px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border",
@@ -257,17 +247,11 @@ function LeadsView() {
                   <p className="text-[11px] text-gray-400 mt-1 truncate">
                     {lead.listing.title} &middot; {lead.listing.publicRef}
                   </p>
-                  {lead.message && (
-                    <p className="text-xs text-gray-500 mt-2 line-clamp-2 max-w-xl">
-                      {lead.message}
-                    </p>
-                  )}
+                  {lead.message && <p className="text-xs text-gray-500 mt-2 line-clamp-2 max-w-xl">{lead.message}</p>}
                   <div className="flex items-center gap-4 mt-3 text-[11px] text-gray-400">
                     {lead.customerPhone && <span>{lead.customerPhone}</span>}
                     {lead.customerEmail && <span>{lead.customerEmail}</span>}
-                    {canSeeAllCompanyLeads && lead.assignedTo && (
-                      <span>Assigned to {lead.assignedTo.name}</span>
-                    )}
+                    {canSeeAllCompanyLeads && lead.assignedTo && <span>Assigned to {lead.assignedTo.name}</span>}
                   </div>
                   <div className="flex items-center gap-3 mt-2 text-[11px] flex-wrap">
                     {lead.firstRespondedAt ? (
@@ -281,7 +265,9 @@ function LeadsView() {
                       <span
                         className={cn(
                           "inline-flex items-center gap-1",
-                          new Date(lead.nextFollowUpAt).getTime() < Date.now() ? "text-rose-600 font-medium" : "text-gray-500",
+                          new Date(lead.nextFollowUpAt).getTime() < Date.now()
+                            ? "text-rose-600 font-medium"
+                            : "text-gray-500",
                         )}
                       >
                         <CalendarClock size={11} aria-hidden="true" />
@@ -293,10 +279,10 @@ function LeadsView() {
                       <span
                         className={cn(
                           "px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border inline-flex items-center gap-1",
-                          DEAL_TONE[claims[lead.id]!.status],
+                          DEAL_TONE[claims[lead.id].status],
                         )}
                       >
-                        <BadgeCheck size={10} aria-hidden="true" /> Deal: {DEAL_STATUS_LABELS[claims[lead.id]!.status]}
+                        <BadgeCheck size={10} aria-hidden="true" /> Deal: {DEAL_STATUS_LABELS[claims[lead.id].status]}
                       </span>
                     )}
                   </div>
@@ -312,7 +298,7 @@ function LeadsView() {
                   {!lead.isDuplicate &&
                     (!claims[lead.id] ? (
                       <ActionButton onClick={() => setDealFor(lead)}>Report closed deal</ActionButton>
-                    ) : claims[lead.id]!.status === "MORE_INFO_REQUIRED" ? (
+                    ) : claims[lead.id].status === "MORE_INFO_REQUIRED" ? (
                       <ActionButton tone="gold" onClick={() => setDealFor(lead)}>
                         Update deal
                       </ActionButton>
@@ -335,7 +321,10 @@ function LeadsView() {
                     {savingStage[lead.id] ? (
                       <InlineSpinner className="absolute right-3 top-1/2 -translate-y-1/2 text-luxury-gold pointer-events-none" />
                     ) : (
-                      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                      <ChevronDown
+                        size={14}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+                      />
                     )}
                   </div>
                 </div>

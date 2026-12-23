@@ -1,14 +1,23 @@
 import { apiRequest } from "@/core/api";
-
-type Params = Record<string, string | number | boolean | undefined>;
+import type {
+  AdminCompanies,
+  AdminCompanyDetail,
+  AdminLeads,
+  AdminListings,
+  AdminUsers,
+  AlertThresholds,
+  AuditLog,
+  Company360,
+  Configuration,
+  ReportSummary,
+  RulesSaved,
+} from "@/types/api/admin";
+import type { UserProfile } from "@/types/api/company";
+import type { QueryFilters } from "@/types/api/shared";
 
 /** Drops empty filter values so they are not sent as `?key=`. */
-const clean = (params?: Params) =>
-  params
-    ? Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""))
-    : undefined;
-
-export type AlertThresholds = { unassignedLeadMinutes: number; followUpGraceMinutes: number; reviewOverdueHours: number };
+const clean = (params?: QueryFilters) =>
+  params ? Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== "")) : undefined;
 
 export const AdminService = {
   getPlatformStats: async () => {
@@ -20,8 +29,8 @@ export const AdminService = {
   },
 
   // ─── Companies ───────────────────────────────────────────────
-  getCompanies: async (filters?: Params) => {
-    return apiRequest<any>("/admin/companies", { params: clean(filters) });
+  getCompanies: async (filters?: QueryFilters) => {
+    return apiRequest<AdminCompanies>("/admin/companies", { params: clean(filters) });
   },
 
   updateCompanyStatus: async (id: string, status: string, reason?: string, internalNote?: string) => {
@@ -32,13 +41,13 @@ export const AdminService = {
   },
 
   /** Company 360: identity, documents, team, listings, enquiries, deals and history. */
-  getCompany360: async (id: string) => apiRequest<any>(`/admin/companies/${id}/360`),
+  getCompany360: async (id: string) => apiRequest<Company360>(`/admin/companies/${id}/360`),
 
   /** A user's company, role, listings, enquiry workload, response performance and activity. */
-  getUserProfile: async (id: string) => apiRequest<any>(`/admin/users/${id}/profile`),
+  getUserProfile: async (id: string) => apiRequest<UserProfile>(`/admin/users/${id}/profile`),
 
   getCompanyDetail: async (id: string) => {
-    return apiRequest<any>(`/admin/companies/${id}`);
+    return apiRequest<AdminCompanyDetail>(`/admin/companies/${id}`);
   },
 
   setCompanyReviewer: async (id: string, reviewerId: string | null) => {
@@ -67,8 +76,8 @@ export const AdminService = {
   },
 
   // ─── Listings ────────────────────────────────────────────────
-  getListingTable: async (filters?: Params) => {
-    return apiRequest<any>("/listings/admin", { params: clean(filters) });
+  getListingTable: async (filters?: QueryFilters) => {
+    return apiRequest<AdminListings>("/listings/admin", { params: clean(filters) });
   },
 
   updateListingStatus: async (id: string, status: string, rejectionReason?: string, internalNote?: string) => {
@@ -96,13 +105,16 @@ export const AdminService = {
 
   /** Edits to an approved listing that are waiting for review. */
   approveListingChanges: async (id: string, note?: string) =>
-    apiRequest(`/listings/${id}/changes/approve`, { method: "POST", body: JSON.stringify({ reason: note || undefined }) }),
+    apiRequest(`/listings/${id}/changes/approve`, {
+      method: "POST",
+      body: JSON.stringify({ reason: note || undefined }),
+    }),
   rejectListingChanges: async (id: string, reason: string) =>
     apiRequest(`/listings/${id}/changes/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
 
   // ─── Users ───────────────────────────────────────────────────
-  getAllUsers: async (filters?: Params) => {
-    return apiRequest<any>("/admin/users", { params: clean(filters) });
+  getAllUsers: async (filters?: QueryFilters) => {
+    return apiRequest<AdminUsers>("/admin/users", { params: clean(filters) });
   },
 
   updateUserRole: async (id: string, role: string, reason: string) => {
@@ -131,19 +143,23 @@ export const AdminService = {
   },
 
   // ─── Leads, reports, configuration ───────────────────────────
-  getLeads: async (filters?: Params) => apiRequest<any>("/admin/leads", { params: clean(filters) }),
+  getLeads: async (filters?: QueryFilters) => apiRequest<AdminLeads>("/admin/leads", { params: clean(filters) }),
 
-  getReportSummary: async (filters?: Params) => apiRequest<any>("/admin/reports/summary", { params: clean(filters) }),
+  getReportSummary: async (filters?: QueryFilters) =>
+    apiRequest<ReportSummary>("/admin/reports/summary", { params: clean(filters) }),
 
-  getConfiguration: async () => apiRequest<any>("/admin/config"),
+  getConfiguration: async () => apiRequest<Configuration>("/admin/config"),
 
-  updateQualityConfig: async (components: { component: string; maxPoints: number; isActive: boolean }[], reason: string) =>
-    apiRequest<any>("/admin/config/quality", { method: "PUT", body: JSON.stringify({ components, reason }) }),
+  updateQualityConfig: async (
+    components: { component: string; maxPoints: number; isActive: boolean }[],
+    reason: string,
+  ) => apiRequest<RulesSaved>("/admin/config/quality", { method: "PUT", body: JSON.stringify({ components, reason }) }),
 
   updateRankingConfig: async (components: { component: string; weight: number; isActive: boolean }[], reason: string) =>
-    apiRequest<any>("/admin/config/ranking", { method: "PUT", body: JSON.stringify({ components, reason }) }),
+    apiRequest<RulesSaved>("/admin/config/ranking", { method: "PUT", body: JSON.stringify({ components, reason }) }),
 
-  recalculateScores: async () => apiRequest<any>("/admin/config/recalculate", { method: "POST" }),
+  recalculateScores: async () =>
+    apiRequest<RulesSaved["recalculated"]>("/admin/config/recalculate", { method: "POST" }),
 
   updateDevelopersConfig: async (developers: string[], reason: string) =>
     apiRequest<string[]>("/admin/config/developers", { method: "PUT", body: JSON.stringify({ developers, reason }) }),
@@ -152,7 +168,7 @@ export const AdminService = {
     apiRequest<AlertThresholds>("/admin/config/alerts", { method: "PUT", body: JSON.stringify({ ...values, reason }) }),
 
   // ─── Audit log ───────────────────────────────────────────────
-  getAuditLog: async (filters?: Record<string, string | number | undefined>) => {
-    return apiRequest<any>("/admin/audit-log", { params: clean(filters) });
+  getAuditLog: async (filters?: QueryFilters) => {
+    return apiRequest<AuditLog>("/admin/audit-log", { params: clean(filters) });
   },
 };

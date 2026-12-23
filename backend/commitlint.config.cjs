@@ -4,24 +4,8 @@ module.exports = {
 		"type-enum": [
 			2,
 			"always",
-			[
-				"feat",
-				"fix",
-				"docs",
-				"style",
-				"refactor",
-				"perf",
-				"test",
-				"build",
-				"ci",
-				"chore",
-				"revert",
-			],
+			["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"],
 		],
-		"subject-case": [
-			2,
-			"never",
-			["sentence-case", "start-case", "pascal-case"],
-		],
+		"subject-case": [2, "never", ["sentence-case", "start-case", "pascal-case"]],
 	},
 };

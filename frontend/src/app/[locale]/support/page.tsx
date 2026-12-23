@@ -1,13 +1,11 @@
-import React from "react";
-import { getDictionary } from "@/i18n/getDictionary";
-import { Locale, LocaleParams } from "@/i18n/config";
 import SupportContent from "@/components/support/SupportContent";
+import type { Locale, LocaleParams } from "@/i18n/config";
+import { getDictionary } from "@/i18n/getDictionary";
+import { pageMetadata } from "@/lib/seo";
 
-export default async function SupportPage({
-  params,
-}: {
-  params: Promise<LocaleParams>;
-}) {
+export const generateMetadata = pageMetadata("/support");
+
+export default async function SupportPage({ params }: { params: Promise<LocaleParams> }) {
   const { locale } = await params;
   const t = await getDictionary(locale, ["home", "support"]);
 

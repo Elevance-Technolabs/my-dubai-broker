@@ -1,40 +1,49 @@
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
+import { logger } from "../lib/logger.js";
 import { AppError } from "../utils/AppError.js";
 import { sendError } from "../utils/response.js";
 
-export const globalErrorHandler = (
-	err: any,
-	_req: Request,
-	res: Response,
-	_next: NextFunction,
-) => {
-	console.error("Global Error Handler:", err);
+/** better-auth and body-parser errors carry their HTTP status (and better-auth its own message). */
+type HttpError = {
+	statusCode?: unknown;
+	message?: unknown;
+	body?: { message?: unknown };
+};
 
-	if (err instanceof AppError) {
-		sendError(res, err.message, err.statusCode, err);
-		return;
-	}
+const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
 
+/** The status and message a client may see for an error. */
+export const describeError = (err: unknown): { status: number; message: string } => {
+	if (err instanceof AppError) return { status: err.statusCode, message: err.message };
 	if (err instanceof ZodError) {
-		const message = err.issues.map((i: any) => i.message).join(", ");
-		sendError(res, `Validation Error: ${message}`, 400, err);
-		return;
+		return {
+			status: 400,
+			message: `Validation Error: ${err.issues.map((issue) => issue.message).join(", ")}`,
+		};
 	}
 
-	// Handle special better-auth error structure if it surfaces
-	if (err.body && err.body.message) {
-		sendError(res, err.body.message, err.statusCode || 400, err);
-		return;
-	}
+	const { statusCode, message, body } = (err ?? {}) as HttpError;
+	const status = typeof statusCode === "number" ? statusCode : undefined;
+	const authMessage = text(body?.message);
+	if (authMessage) return { status: status ?? 400, message: authMessage };
 
 	// Anything else is unexpected: the details (e.g. a database error with the
 	// full query) stay in the server log, the client gets a plain message.
-	const status = err.statusCode || 500;
-	sendError(
-		res,
-		status >= 500 ? "Something went wrong. Please try again." : err.message || "Something went wrong",
-		status,
-		err,
-	);
+	if (status === undefined || status >= 500) {
+		return {
+			status: status ?? 500,
+			message: "Something went wrong. Please try again.",
+		};
+	}
+	return { status, message: text(message) ?? "Something went wrong" };
+};
+
+// Express recognises an error handler by its four parameters.
+export const globalErrorHandler = (err: unknown, req: Request, res: Response, _next: NextFunction) => {
+	const { status, message } = describeError(err);
+	const context = { method: req.method, path: req.path, status };
+	if (status >= 500) logger.error({ ...context, err }, "Request failed");
+	else logger.info({ ...context, reason: message }, "Request refused");
+	sendError(res, message, status);
 };

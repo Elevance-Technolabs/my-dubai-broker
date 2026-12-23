@@ -1,13 +1,8 @@
-import React from "react";
-import { getDictionary } from "@/i18n/getDictionary";
-import { Locale, LocaleParams } from "@/i18n/config";
 import AgentLoginContent from "@/components/auth/AgentLoginContent";
+import type { Locale, LocaleParams } from "@/i18n/config";
+import { getDictionary } from "@/i18n/getDictionary";
 
-export default async function AgentLoginPage({
-  params,
-}: {
-  params: Promise<LocaleParams>;
-}) {
+export default async function AgentLoginPage({ params }: { params: Promise<LocaleParams> }) {
   const { locale } = await params;
   const t = await getDictionary(locale, ["home"]);
 

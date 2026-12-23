@@ -33,7 +33,11 @@ export const carSchema = z
     doors: optionalNumberField("Doors", { min: 1, max: 9, int: true }),
     seats: optionalNumberField("Seats", { min: 1, max: 60, int: true }),
     regionalSpec: optionalText("Regional specification"),
-    registrationYear: optionalNumberField("Registration year", { min: 1900, max: new Date().getFullYear() + 1, int: true }),
+    registrationYear: optionalNumberField("Registration year", {
+      min: 1900,
+      max: new Date().getFullYear() + 1,
+      int: true,
+    }),
     plateNumber: optionalText("Plate number", 30),
     chassisNumber: optionalText("Chassis number (VIN)", 30),
     warranty: z.boolean(),

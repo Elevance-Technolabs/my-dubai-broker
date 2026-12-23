@@ -1,37 +1,43 @@
 import { randomBytes } from "node:crypto";
 import { CompanyStatus, UserRole } from "../../../generated/prisma/client.js";
-import { prisma } from "../../prisma/client.js";
 import { auth } from "../../lib/auth.js";
-import { AppError } from "../../utils/AppError.js";
-import { sendEmail, emailTemplates } from "../../lib/email.js";
+import { emailTemplates, sendEmail } from "../../lib/email.js";
 import { env } from "../../lib/env.js";
+import { signUpError } from "../../lib/signUpError.js";
+import { prisma } from "../../prisma/client.js";
+import { AppError } from "../../utils/AppError.js";
+import { DAY_MS } from "../../utils/time.js";
 
-const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const INVITATION_TTL_MS = 7 * DAY_MS; // 7 days
 
 interface CreateInvitationInput {
 	email: string;
 	role: UserRole;
-	permissions?: Record<string, any>;
+	permissions?: Record<string, boolean>;
 }
 
-export const createInvitation = async (
-	companyId: string,
-	sentById: string,
-	data: CreateInvitationInput,
-) => {
+export const createInvitation = async (companyId: string, sentById: string, data: CreateInvitationInput) => {
 	const company = await prisma.company.findUnique({ where: { id: companyId } });
 	if (!company) throw new AppError("Company not found", 404);
 	if (company.status !== CompanyStatus.APPROVED) {
 		throw new AppError("Your company must be approved before inviting team members.", 403);
 	}
 
-	const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
+	const existingUser = await prisma.user.findUnique({
+		where: { email: data.email },
+	});
 	if (existingUser) {
 		throw new AppError("A user with this email already exists.", 409);
 	}
 
 	const pending = await prisma.invitation.findFirst({
-		where: { companyId, email: data.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+		where: {
+			companyId,
+			email: data.email,
+			acceptedAt: null,
+			revokedAt: null,
+			expiresAt: { gt: new Date() },
+		},
 	});
 	if (pending) {
 		throw new AppError("An invitation is already pending for this email.", 409);
@@ -87,11 +93,19 @@ export const createStaffInvitation = async (sentById: string, data: { email: str
 	if (!STAFF_ROLES.includes(data.role)) {
 		throw new AppError("Platform team invitations are for super admin or reviewer roles only.", 400);
 	}
-	const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
+	const existingUser = await prisma.user.findUnique({
+		where: { email: data.email },
+	});
 	if (existingUser) throw new AppError("A user with this email already exists.", 409);
 
 	const pending = await prisma.invitation.findFirst({
-		where: { companyId: null, email: data.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+		where: {
+			companyId: null,
+			email: data.email,
+			acceptedAt: null,
+			revokedAt: null,
+			expiresAt: { gt: new Date() },
+		},
 	});
 	if (pending) throw new AppError("An invitation is already pending for this email.", 409);
 
@@ -117,7 +131,12 @@ export const createStaffInvitation = async (sentById: string, data: { email: str
 	});
 
 	const inviteUrl = `${env.FRONTEND_URL}/invite/${token}`;
-	const { subject, html, text } = emailTemplates.invitation({ companyName: PLATFORM_TEAM_NAME, role: data.role, inviteUrl, platformTeam: true });
+	const { subject, html, text } = emailTemplates.invitation({
+		companyName: PLATFORM_TEAM_NAME,
+		role: data.role,
+		inviteUrl,
+		platformTeam: true,
+	});
 	await sendEmail({ to: data.email, subject, html, text });
 	return invitation;
 };
@@ -189,12 +208,14 @@ export const acceptInvitation = async (
 	if (invitation.acceptedAt) throw new AppError("This invitation has already been accepted.", 410);
 	if (invitation.expiresAt < new Date()) throw new AppError("This invitation has expired.", 410);
 
-	const existingUser = await prisma.user.findUnique({ where: { email: invitation.email } });
+	const existingUser = await prisma.user.findUnique({
+		where: { email: invitation.email },
+	});
 	if (existingUser) {
 		throw new AppError("A user with this email already exists.", 409);
 	}
 
-	let userResponse;
+	let userResponse: Awaited<ReturnType<typeof auth.api.signUpEmail>>;
 	try {
 		userResponse = await auth.api.signUpEmail({
 			body: {
@@ -203,9 +224,8 @@ export const acceptInvitation = async (
 				name: data.name,
 			},
 		});
-	} catch (error: any) {
-		if (error.body?.message) throw new AppError(error.body.message, error.statusCode || 400);
-		throw new AppError(error.message || "Failed to create user account", 400);
+	} catch (error) {
+		throw signUpError(error);
 	}
 
 	if (!userResponse?.user) {

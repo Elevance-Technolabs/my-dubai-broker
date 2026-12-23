@@ -1,18 +1,10 @@
 import { apiRequest } from "@/core/api";
-import type { ApiResponse } from "@/types/types";
-import type {
-  PresignedUpload,
-  UploadContext,
-  UploadResult,
-} from "@/types/upload";
-import {
-  ALLOWED_DOCUMENT_TYPES,
-  ALLOWED_IMAGE_TYPES,
-  putFileToR2,
-  validateImageFile,
-} from "@/lib/utils/r2Upload";
-import { optimizeImage, type ImagePreset } from "@/lib/utils/imageOptimize";
 import type { ListingPhoto } from "@/lib/schemas/listingBase";
+import { type ImagePreset, optimizeImage } from "@/lib/utils/imageOptimize";
+import { ALLOWED_DOCUMENT_TYPES, ALLOWED_IMAGE_TYPES, putFileToR2, validateImageFile } from "@/lib/utils/r2Upload";
+import type { ListingRecord } from "@/types/listingRecord";
+import type { ApiResponse } from "@/types/types";
+import type { PresignedUpload, UploadContext, UploadResult } from "@/types/upload";
 
 interface UploadImageOptions {
   onProgress?: (percent: number) => void;
@@ -64,11 +56,7 @@ const optimizeInTurn = async (file: File, preset: ImagePreset) => {
   }
 };
 
-const presignRequest = (
-  endpoint: string,
-  file: File,
-  uploadContext?: UploadContext,
-) =>
+const presignRequest = (endpoint: string, file: File, uploadContext?: UploadContext) =>
   apiRequest<PresignedUpload>(endpoint, {
     method: "POST",
     body: JSON.stringify({
@@ -96,7 +84,7 @@ export const UploadService = {
     file: File,
     { onProgress, signal, isPublic, context, documents, optimize }: UploadImageOptions = {},
   ): Promise<UploadResult> {
-    const preset = optimize === undefined ? (context && PRESET_BY_CONTEXT[context]) : optimize;
+    const preset = optimize === undefined ? context && PRESET_BY_CONTEXT[context] : optimize;
     if (preset) file = await optimizeInTurn(file, preset);
     if (signal?.aborted) throw new Error(`Upload of "${file.name}" was cancelled.`);
 
@@ -110,9 +98,7 @@ export const UploadService = {
       ? await UploadService.presignPublic(file, context)
       : await UploadService.presign(file, context);
     if (!presign.success || !presign.data) {
-      throw new Error(
-        `Could not upload "${file.name}": ${presign.error || "could not start upload"}`,
-      );
+      throw new Error(`Could not upload "${file.name}": ${presign.error || "could not start upload"}`);
     }
 
     const { uploadId, uploadUrl, key } = presign.data;
@@ -127,10 +113,7 @@ export const UploadService = {
     return { uploadId, key };
   },
 
-  async uploadImages(
-    files: File[],
-    context?: UploadContext,
-  ): Promise<UploadResult[]> {
+  async uploadImages(files: File[], context?: UploadContext): Promise<UploadResult[]> {
     // At most 4 at a time: a listing can have 30 photos, and 30 uploads at
     // once on a phone connection would all crawl (and some time out).
     const results: PromiseSettledResult<UploadResult>[] = new Array(files.length);
@@ -139,7 +122,7 @@ export const UploadService = {
       while (next < files.length) {
         const index = next++;
         try {
-          results[index] = { status: "fulfilled", value: await UploadService.uploadImage(files[index]!, { context }) };
+          results[index] = { status: "fulfilled", value: await UploadService.uploadImage(files[index], { context }) };
         } catch (reason) {
           results[index] = { status: "rejected", reason };
         }
@@ -147,15 +130,11 @@ export const UploadService = {
     };
     await Promise.all(Array.from({ length: Math.min(4, files.length) }, worker));
 
-    const uploaded = results.flatMap((result) =>
-      result.status === "fulfilled" ? [result.value] : [],
-    );
+    const uploaded = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
     const failure = results.find((result) => result.status === "rejected");
 
     if (failure) {
-      await Promise.all(
-        uploaded.map((upload) => UploadService.remove(upload.uploadId)),
-      );
+      await Promise.all(uploaded.map((upload) => UploadService.remove(upload.uploadId)));
       throw (failure as PromiseRejectedResult).reason;
     }
 
@@ -170,16 +149,16 @@ export const UploadService = {
   async sendWithPhotos(
     endpoint: string,
     method: "POST" | "PUT",
-    { photos, ...rest }: { photos?: ListingPhoto[] } & Record<string, any>,
-  ): Promise<ApiResponse<any>> {
+    { photos, ...rest }: { photos?: ListingPhoto[] } & Record<string, unknown>,
+  ): Promise<ApiResponse<ListingRecord>> {
     const items = photos ?? [];
-    const newItems = items.filter((photo) => photo.file);
+    const newItems = items.flatMap((photo) => (photo.file ? [{ id: photo.id, file: photo.file }] : []));
     let uploads: UploadResult[] = [];
 
     if (newItems.length) {
       try {
         uploads = await UploadService.uploadImages(
-          newItems.map((photo) => photo.file!),
+          newItems.map((photo) => photo.file),
           "listing-photo",
         );
       } catch (error) {
@@ -190,28 +169,22 @@ export const UploadService = {
       }
     }
 
-    const uploadIdFor = new Map(newItems.map((photo, i) => [photo.id, uploads[i]!.uploadId]));
+    const uploadIdFor = new Map(newItems.map((photo, i) => [photo.id, uploads[i].uploadId]));
     const photoFields = photos
       ? {
           photoUploadIds: uploads.map((upload) => upload.uploadId),
-          ...(method === "PUT"
-            ? { existingPhotoKeys: items.filter((p) => !p.file && p.url).map((p) => p.url!) }
-            : {}),
-          photoOrder: items.map((photo) =>
-            photo.file ? `upload:${uploadIdFor.get(photo.id)}` : photo.url!,
-          ),
+          ...(method === "PUT" ? { existingPhotoKeys: items.flatMap((p) => (!p.file && p.url ? [p.url] : [])) } : {}),
+          photoOrder: items.map((photo) => (photo.file ? `upload:${uploadIdFor.get(photo.id)}` : photo.url)),
         }
       : {};
 
-    const response = await apiRequest(endpoint, {
+    const response = await apiRequest<ListingRecord>(endpoint, {
       method,
       body: JSON.stringify({ ...rest, ...photoFields }),
     });
 
     if (!response.success) {
-      await Promise.all(
-        uploads.map((upload) => UploadService.remove(upload.uploadId)),
-      );
+      await Promise.all(uploads.map((upload) => UploadService.remove(upload.uploadId)));
     }
 
     return response;

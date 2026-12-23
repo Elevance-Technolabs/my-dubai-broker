@@ -1,14 +1,13 @@
 import type { NextFunction, Request, Response } from "express";
+import { env } from "../lib/env.js";
 import { AppError } from "../utils/AppError.js";
 
-// TEMPORARILY DISABLED for local testing — flip back to `true` to re-enable.
-const RATE_LIMIT_ENABLED = false;
-
+/** Allows a visitor (by IP address) `maxRequests` per window. Switched on with RATE_LIMIT=on. */
 export const rateLimit = (maxRequests: number, windowMs: number) => {
 	const hits = new Map<string, { count: number; resetAt: number }>();
 
 	return (req: Request, _res: Response, next: NextFunction) => {
-		if (!RATE_LIMIT_ENABLED) return next();
+		if (env.RATE_LIMIT !== "on") return next();
 
 		const now = Date.now();
 		if (hits.size > 10_000) {

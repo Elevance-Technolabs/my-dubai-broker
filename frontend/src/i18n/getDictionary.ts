@@ -1,5 +1,5 @@
-import { Dictionary } from "@/types/dictionary";
-import { Locale } from "./config";
+import type { Dictionary } from "@/types/dictionary";
+import type { Locale } from "./config";
 
 export type NameSpaces = keyof Dictionary;
 

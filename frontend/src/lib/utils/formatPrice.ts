@@ -6,11 +6,7 @@ export const formatPrice = (
 ) => {
   const numericValue = typeof value === "string" ? parseFloat(value) : value;
 
-  if (
-    numericValue === undefined ||
-    numericValue === null ||
-    isNaN(numericValue)
-  ) {
+  if (numericValue === undefined || numericValue === null || Number.isNaN(numericValue)) {
     return "—";
   }
 

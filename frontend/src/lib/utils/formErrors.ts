@@ -1,4 +1,4 @@
-import type { FieldErrors, FieldValues, Path, UseFormSetError } from "react-hook-form";
+import { type FieldErrors, type FieldValues, get, type Path, set, type UseFormSetError } from "react-hook-form";
 
 /**
  * Push backend field errors (dot-path -> message) onto a react-hook-form form.
@@ -18,18 +18,12 @@ export function applyServerFieldErrors<T extends FieldValues>(
   if (!fieldErrors) return unmapped;
 
   for (const [field, message] of Object.entries(fieldErrors)) {
-    let name: string | null | undefined =
-      field in fieldMap ? fieldMap[field] : field;
+    let name: string | null | undefined = field in fieldMap ? fieldMap[field] : field;
     // `details.foo` that has no explicit mapping: try a form field named `foo`.
-    if (
-      !(field in fieldMap) &&
-      field.startsWith("details.") &&
-      (!knownFields || !knownFields.includes(field))
-    ) {
+    if (!(field in fieldMap) && field.startsWith("details.") && (!knownFields || !knownFields.includes(field))) {
       name = field.slice("details.".length);
     }
-    const exists =
-      name != null && (!knownFields || knownFields.includes(name));
+    const exists = name != null && (!knownFields || knownFields.includes(name));
     if (!exists || name == null) {
       unmapped.push(message);
       continue;
@@ -39,7 +33,8 @@ export function applyServerFieldErrors<T extends FieldValues>(
   return unmapped;
 }
 
-type AnyErrors = FieldErrors<any> | Record<string, any>;
+/** A form's errors, or an object of the same shape. */
+type AnyErrors = FieldErrors | Record<string, unknown>;
 
 function humanize(key: string): string {
   return key
@@ -49,19 +44,15 @@ function humanize(key: string): string {
     .replace(/^./, (c) => c.toUpperCase());
 }
 
-function collect(
-  errors: AnyErrors,
-  path: string[],
-  out: { path: string; message: string }[],
-) {
+function collect(errors: AnyErrors, path: string[], out: { path: string; message: string }[]) {
   if (!errors || typeof errors !== "object") return;
-  if (typeof (errors as any).message === "string" && (errors as any).message) {
-    out.push({ path: path.join("."), message: (errors as any).message });
+  if (typeof errors.message === "string" && errors.message) {
+    out.push({ path: path.join("."), message: errors.message });
     return;
   }
   for (const [key, value] of Object.entries(errors)) {
     if (key === "ref" || key === "type" || key === "types") continue;
-    if (value && typeof value === "object") collect(value, [...path, key], out);
+    if (value && typeof value === "object") collect(value as AnyErrors, [...path, key], out);
   }
 }
 
@@ -69,21 +60,20 @@ function collect(
  * Turn react-hook-form `errors` into a short string naming up to three
  * invalid fields with their messages. Handles nested objects and arrays.
  */
-export function summarizeFieldErrors(
-  errors: AnyErrors,
-  labels: Record<string, string> = {},
-): string {
+export function summarizeFieldErrors(errors: AnyErrors, labels: Record<string, string> = {}): string {
   const items: { path: string; message: string }[] = [];
   collect(errors, [], items);
   if (items.length === 0) return "Please fill in all required fields correctly.";
 
   const shown = items.slice(0, 3).map(({ path, message }) => {
-    const last = path.split(".").filter((p) => !/^\d+$/.test(p)).pop() ?? path;
+    const last =
+      path
+        .split(".")
+        .filter((p) => !/^\d+$/.test(p))
+        .pop() ?? path;
     const label = labels[path] ?? labels[last] ?? humanize(last);
     // Messages that already start with the label read better on their own.
-    return message.toLowerCase().startsWith(label.toLowerCase())
-      ? message
-      : `${label}: ${message}`;
+    return message.toLowerCase().startsWith(label.toLowerCase()) ? message : `${label}: ${message}`;
   });
   const more = items.length > 3 ? ` (+${items.length - 3} more)` : "";
   return shown.join("; ") + more;
@@ -136,3 +126,13 @@ export const helicopterFieldMap: Record<string, string> = {
   "details.passengerCapacity": "seating",
   "details.maintenanceHistory": "maintenance",
 };
+
+/** Zod issues as a form errors object ({ field: { message } }), first message per field. */
+export function errorsFromIssues(issues: { path: PropertyKey[]; message: string }[] = []): Record<string, unknown> {
+  const errors: Record<string, unknown> = {};
+  for (const { path, message } of issues) {
+    const name = path.map(String).join(".");
+    if (!get(errors, name)) set(errors, name, { message });
+  }
+  return errors;
+}

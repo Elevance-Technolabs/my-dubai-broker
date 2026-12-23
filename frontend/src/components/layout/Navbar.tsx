@@ -1,13 +1,16 @@
 "use client";
-import { X, Menu, ArrowRight, ChevronDown } from "lucide-react";
-import { useState, useEffect } from "react";
-import Button from "../ui/Button";
-import { HomeDict } from "@/types/dictionary";
-import { cn } from "@/lib/utils/cn";
+import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { Locale } from "@/i18n/config";
-import { useRouter } from "next/navigation";
-import { FrontendAuthService } from "@/services/auth.service";
+import { useEffect, useState } from "react";
+import type { Locale } from "@/i18n/config";
+import { cn } from "@/lib/utils/cn";
+import type { HomeDict } from "@/types/dictionary";
+import Button from "../ui/Button";
+
+type MegaMenu = {
+  columns: { title: string; items: string[] }[];
+  featured: { image: string; description: string; title?: string; subtitle?: string; linkText?: string };
+};
 
 type NavbarProps = {
   t: HomeDict;
@@ -30,15 +33,14 @@ const Navbar = ({
   scrollWrapperClassName,
   scrollTextClassName,
   navClassName,
-  loginBtnClasses
+  loginBtnClasses,
 }: NavbarProps) => {
-  const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
-  const [activeMobileAccordion, setActiveMobileAccordion] = useState<string | null>(null);
 
-  const isRtl = locale === 'ar';
+  const isRtl = locale === "ar";
+  const megaMenus: Record<string, MegaMenu> = t.navbar.megaMenu;
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -49,14 +51,22 @@ const Navbar = ({
   // Fetch the (small) mega-menu pictures once the page is idle, so the first
   // hover shows its picture at once instead of waiting for a download.
   useEffect(() => {
-    const urls = Object.values((t.navbar.megaMenu as any) ?? {})
-      .map((m: any) => m?.featured?.image)
-      .filter(Boolean) as string[];
-    const preload = () => urls.forEach((url) => { const img = new Image(); img.decoding = "async"; img.src = url; });
-    const w = window as any;
-    const handle = w.requestIdleCallback ? w.requestIdleCallback(preload, { timeout: 3000 }) : setTimeout(preload, 1500);
-    return () => (w.cancelIdleCallback ? w.cancelIdleCallback(handle) : clearTimeout(handle));
-  }, [t]);
+    const urls = Object.values(megaMenus).map((menu) => menu.featured.image);
+    const preload = () => {
+      for (const url of urls) {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = url;
+      }
+    };
+    // Safari has no requestIdleCallback.
+    if (typeof window.requestIdleCallback !== "function") {
+      const timer = setTimeout(preload, 1500);
+      return () => clearTimeout(timer);
+    }
+    const handle = window.requestIdleCallback(preload, { timeout: 3000 });
+    return () => window.cancelIdleCallback(handle);
+  }, [megaMenus]);
 
   // Prevent scroll when mobile menu is open
   useEffect(() => {
@@ -79,38 +89,57 @@ const Navbar = ({
     : cn("text-white", textClassName);
 
   const menuItems = [
-    { key: "realEstate", label: t.navbar.menu.realEstate, hasMega: true },
-    { key: "cars", label: t.navbar.menu.cars, hasMega: true },
-    { key: "yachts", label: t.navbar.menu.yachts, hasMega: true },
-    { key: "jets", label: t.navbar.menu.jets, hasMega: true },
-    { key: "collectibles", label: t.navbar.menu.collectibles, hasMega: true },
-    { key: "rentals", label: t.navbar.menu.rentals, hasMega: false },
-    { key: "theView", label: t.navbar.menu.theView, hasMega: false },
+    { key: "realEstate", label: t.navbar.menu.realEstate },
+    { key: "cars", label: t.navbar.menu.cars },
+    { key: "yachts", label: t.navbar.menu.yachts },
+    { key: "jets", label: t.navbar.menu.jets },
+    { key: "collectibles", label: t.navbar.menu.collectibles },
+    { key: "rentals", label: t.navbar.menu.rentals },
+    { key: "theView", label: t.navbar.menu.theView },
   ];
 
-  const megaMenuContent = hoveredItem ? (t.navbar.megaMenu as any)[hoveredItem] : null;
+  const megaMenuContent = hoveredItem ? megaMenus[hoveredItem] : undefined;
 
   return (
     <nav
-      className={cn("fixed px-3 w-full z-50 transition-[background-color,box-shadow,padding] duration-300 ease-out", navClasses, wrapperClassName)}
+      className={cn(
+        "fixed w-full z-50 transition-[background-color,box-shadow,padding] duration-300 ease-out",
+        navClasses,
+        wrapperClassName,
+      )}
       onMouseLeave={() => setHoveredItem(null)}
-      dir={isRtl ? 'rtl' : 'ltr'}
+      dir={isRtl ? "rtl" : "ltr"}
     >
-      <div className="container mx-auto px-6 flex justify-between items-center relative z-20">
-        <div className="flex items-center gap-11 space-x-8 xl:space-x-16 rtl:space-x-reverse">
-          <Link href={`/${locale}`} className={cn("font-canela font-bold tracking-widest leading-none text-xs md:text-sm transition-colors duration-300", textClasses)}>
+      <div className="page-container flex justify-between items-center relative z-20">
+        <div className="flex items-center gap-19 xl:gap-27">
+          <Link
+            href={`/${locale}`}
+            className={cn(
+              "font-canela font-bold tracking-widest leading-none text-xs md:text-sm transition-colors duration-300",
+              textClasses,
+            )}
+          >
             <div className="block">MY</div>
             <div className="block">DUBAI</div>
             <div className="block">BROKER.</div>
           </Link>
 
           {/* Desktop Menu */}
-          <div className={cn("hidden font-satoshi xl:flex items-center space-x-6 xl:space-x-10 text-sm font-semibold tracking-wide rtl:space-x-reverse transition-colors duration-300", textClasses)}>
+          <div
+            className={cn(
+              "hidden font-satoshi xl:flex items-center gap-10 text-sm font-semibold tracking-wide transition-colors duration-300",
+              textClasses,
+            )}
+          >
             {menuItems.map((item) => (
+              // biome-ignore lint/a11y/noStaticElementInteractions: the big menu is a mouse extra; the link works without it
               <div key={item.key} className="relative py-4" onMouseEnter={() => setHoveredItem(item.key)}>
                 <Link
                   href={item.key === "theView" ? `/${locale}/the-view` : `/${locale}/category/${item.key}`}
-                  className={cn("transition-colors duration-300 hover:text-gold tracking-wider font-medium uppercase text-[11px]", hoveredItem === item.key ? "text-gold" : "")}
+                  className={cn(
+                    "transition-colors duration-300 hover:text-gold tracking-wider font-medium uppercase text-[11px]",
+                    hoveredItem === item.key ? "text-gold" : "",
+                  )}
                 >
                   {item.label}
                 </Link>
@@ -120,36 +149,40 @@ const Navbar = ({
         </div>
 
         {/* Desktop Buttons */}
-        <div className={cn("hidden xl:flex items-center space-x-6 rtl:space-x-reverse transition-colors duration-300", textClasses)}>
+        <div className={cn("hidden xl:flex items-center gap-6 transition-colors duration-300", textClasses)}>
           <Link href={`/${locale}/onboarding`}>
-            <Button variant="ghost" className={cn("h-10 px-6 text-[10px] font-bold tracking-[0.2em] uppercase", solid ? "text-black/90" : "text-white", sellWithUsClassName)}>
+            <Button
+              variant="ghost"
+              className={cn(
+                "h-10 px-6 text-[10px] font-bold tracking-[0.2em] uppercase",
+                solid ? "text-black/90" : "text-white",
+                sellWithUsClassName,
+              )}
+            >
               {t.navbar.cta.sellWithUs}
             </Button>
           </Link>
-          {false ? (
+          <Link href={`/${locale}/login`}>
             <Button
               variant="outline"
-              className={cn("h-9 px-8 text-[10px] rounded-full font-bold tracking-[0.2em] uppercase border", solid ? "text-black border-slate-200" : "text-white border-white/30", loginBtnClasses)}
-              onClick={async () => {
-                const response = await FrontendAuthService.signOut();
-                if (response.success) {
-                  router.push(`/${locale}/login`);
-                }
-              }}
+              className={cn(
+                "h-9 px-8 text-[10px] rounded-full font-bold tracking-[0.2em] uppercase border",
+                solid ? "text-black border-slate-200" : "text-white border-white/30",
+                loginBtnClasses,
+              )}
             >
-              LOGOUT
+              {t.navbar.cta.login}
             </Button>
-          ) : (
-            <Link href={`/${locale}/login`}>
-              <Button variant="outline" className={cn("h-9 px-8 text-[10px] rounded-full font-bold tracking-[0.2em] uppercase border", solid ? "text-black border-slate-200" : "text-white border-white/30", loginBtnClasses)}>
-                {t.navbar.cta.login}
-              </Button>
-            </Link>
-          )}
+          </Link>
         </div>
 
         {/* Mobile Toggle */}
-        <button className={cn("xl:hidden p-2", textClasses)} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+        <button
+          type="button"
+          className={cn("xl:hidden p-2 -me-2", textClasses)}
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+        >
           {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
       </div>
@@ -157,16 +190,16 @@ const Navbar = ({
       {/* --- DESKTOP MEGA MENU --- */}
       {megaMenuContent && (
         <div className="absolute top-full left-0 w-full bg-white border-t border-slate-100 shadow-2xl py-14 animate-mega-in z-10 hidden xl:block">
-          <div className="container max-w-7xl mx-auto px-6">
+          <div className="page-container">
             <div className="grid grid-cols-12 gap-4 items-start">
               <div className="col-span-6 grid grid-cols-3 gap-8">
-                {megaMenuContent.columns.map((col: any, idx: number) => (
-                  <div key={idx}>
+                {megaMenuContent.columns.map((col) => (
+                  <div key={col.title}>
                     <h4 className="font-satoshi text-[10px] uppercase tracking-[0.2em] text-slate-900 font-bold mb-6 border-b border-gold/30 pb-2 inline-block">
                       {col.title}
                     </h4>
                     <ul className="space-y-4">
-                      {col.items.map((link: string) => (
+                      {col.items.map((link) => (
                         <li key={link}>
                           <Link
                             href={`/${locale}/category/${hoveredItem}`}
@@ -183,22 +216,43 @@ const Navbar = ({
               </div>
               <div className="col-span-3 px-4">
                 <div className="relative aspect-4/3 overflow-hidden rounded-sm shadow-sm">
-                  <img src={megaMenuContent.featured.image} alt="" width={640} height={480} decoding="async" className="w-full h-full object-cover" />
+                  <img
+                    src={megaMenuContent.featured.image}
+                    alt=""
+                    width={640}
+                    height={480}
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               </div>
               <div className="col-span-3 flex flex-col justify-center pl-6 rtl:pl-0 rtl:pr-6">
-                {megaMenuContent.featured.title && <h3 className="font-canela text-2xl text-slate-900 mb-1 leading-tight">{megaMenuContent.featured.title}</h3>}
-                {megaMenuContent.featured.subtitle && <p className="text-slate-400 text-[10px] uppercase tracking-widest mb-4 font-satoshi">{megaMenuContent.featured.subtitle}</p>}
+                {megaMenuContent.featured.title && (
+                  <h3 className="font-canela text-2xl text-slate-900 mb-1 leading-tight">
+                    {megaMenuContent.featured.title}
+                  </h3>
+                )}
+                {megaMenuContent.featured.subtitle && (
+                  <p className="text-slate-400 text-[10px] uppercase tracking-widest mb-4 font-satoshi">
+                    {megaMenuContent.featured.subtitle}
+                  </p>
+                )}
                 {megaMenuContent.featured.linkText && (
                   <Link
                     href={`/${locale}/category/${hoveredItem}`}
                     className="flex items-center gap-2 text-gold text-[10px] font-bold tracking-[0.15em] mb-6 group"
                     onClick={() => setHoveredItem(null)}
                   >
-                    {megaMenuContent.featured.linkText} <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform rtl:rotate-180" />
+                    {megaMenuContent.featured.linkText}{" "}
+                    <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform rtl:rotate-180" />
                   </Link>
                 )}
-                <p className={cn("text-slate-600 italic font-canela text-sm leading-relaxed border-slate-100 px-4", isRtl ? "border-r" : "border-l")}>
+                <p
+                  className={cn(
+                    "text-slate-600 italic font-canela text-sm leading-relaxed border-slate-100 px-4",
+                    isRtl ? "border-r" : "border-l",
+                  )}
+                >
                   {megaMenuContent.featured.description}
                 </p>
               </div>
@@ -208,10 +262,12 @@ const Navbar = ({
       )}
 
       {/* --- MOBILE OVERLAY MENU --- */}
-      <div className={cn(
-        "fixed inset-0 md:top-[92px] top-[80px] bg-white z-40 xl:hidden transition-transform duration-500 ease-in-out px-6 py-8 overflow-y-auto border-t border-slate-100",
-        mobileMenuOpen ? "translate-x-0" : (isRtl ? "translate-x-full" : "-translate-x-full")
-      )}>
+      <div
+        className={cn(
+          "fixed inset-0 md:top-[92px] top-[80px] bg-white z-40 xl:hidden transition-transform duration-500 ease-in-out px-6 py-8 overflow-y-auto border-t border-slate-100",
+          mobileMenuOpen ? "translate-x-0" : isRtl ? "translate-x-full" : "-translate-x-full",
+        )}
+      >
         <div className="flex flex-col space-y-4">
           {menuItems.map((item) => (
             <div key={item.key} className="border-b border-slate-50 pb-2">
@@ -222,30 +278,6 @@ const Navbar = ({
               >
                 {item.label}
               </Link>
-
-              {/* Mobile Accordion Content */}
-              {item.hasMega && activeMobileAccordion === item.key && (
-                <div className="pb-6 pt-2 grid grid-cols-2 gap-x-4 gap-y-8 animate-in fade-in slide-in-from-top-2">
-                  {(t.navbar.megaMenu as any)[item.key].columns.map((col: any, idx: number) => (
-                    <div key={idx}>
-                      <h5 className="text-[10px] uppercase tracking-widest text-gold font-bold mb-4">{col.title}</h5>
-                      <ul className="space-y-3">
-                        {col.items.map((sub: string) => (
-                          <li key={sub}>
-                            <Link
-                              href={`/${locale}/category/${item.key}`}
-                              className="text-slate-500 text-sm block"
-                              onClick={() => setMobileMenuOpen(false)}
-                            >
-                              {sub}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           ))}
         </div>
@@ -257,27 +289,14 @@ const Navbar = ({
               {t.navbar.cta.sellWithUs}
             </Button>
           </Link>
-          {false ? (
+          <Link href={`/${locale}/login`} className="block" onClick={() => setMobileMenuOpen(false)}>
             <Button
               variant="outline"
               className="w-full border-slate-200 rounded-none py-6 uppercase tracking-widest text-xs text-slate-900"
-              onClick={async () => {
-                setMobileMenuOpen(false);
-                const response = await FrontendAuthService.signOut();
-                if (response.success) {
-                  router.push(`/${locale}/login`);
-                }
-              }}
             >
-              LOGOUT
+              {t.navbar.cta.login}
             </Button>
-          ) : (
-            <Link href={`/${locale}/login`} className="block" onClick={() => setMobileMenuOpen(false)}>
-              <Button variant="outline" className="w-full border-slate-200 rounded-none py-6 uppercase tracking-widest text-xs text-slate-900">
-                {t.navbar.cta.login}
-              </Button>
-            </Link>
-          )}
+          </Link>
         </div>
       </div>
     </nav>

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Mail, MessageCircle, Phone, Users } from "lucide-react";
-import { ActionButton, FieldError, FieldLabel, Modal, inputClass } from "@/components/admin/AdminUI";
-import { CONTACT_TYPE_LABELS, type ContactType } from "@/services/lead.service";
+import { useEffect, useState } from "react";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
+import { Modal } from "@/components/admin/Popups";
 import { cn } from "@/lib/utils/cn";
+import { CONTACT_TYPE_LABELS, type ContactType } from "@/services/lead.service";
 
 const OPTIONS: { type: ContactType; icon: typeof Phone }[] = [
   { type: "CALL", icon: Phone },
@@ -65,8 +67,8 @@ export default function LogContactModal({
       title={title}
       description={
         <>
-          How did you reach {customerName ? <span className="text-luxury-black">{customerName}</span> : "the customer"}? This
-          is saved with the time and your name, and counts as your response.
+          How did you reach {customerName ? <span className="text-luxury-black">{customerName}</span> : "the customer"}?
+          This is saved with the time and your name, and counts as your response.
         </>
       }
       footer={
@@ -83,6 +85,7 @@ export default function LogContactModal({
       <FieldLabel required>Contacted by</FieldLabel>
       <div role="radiogroup" aria-label="Contacted by" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {OPTIONS.map(({ type: t, icon: Icon }) => (
+          // biome-ignore lint/a11y/useSemanticElements: icon tiles, announced as choices
           <button
             key={t}
             type="button"

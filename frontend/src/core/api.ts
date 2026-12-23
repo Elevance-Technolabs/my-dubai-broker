@@ -1,10 +1,10 @@
-import type { ApiResponse } from "@/types/types";
 import { getAuthToken } from "@/lib/auth-token";
+import type { ApiResponse } from "@/types/types";
 import { API_BASE_URL } from "./env";
 
 export type { ApiResponse };
 
-interface ApiOptions extends RequestInit {
+interface ApiOptions extends Omit<RequestInit, "headers"> {
   params?: Record<string, string | number | boolean | undefined>;
 }
 
@@ -24,8 +24,8 @@ function statusMessage(status: number): string {
 // (several components loading together) share one network call. Any change
 // (POST/PUT/PATCH/DELETE) clears it, so your own edits always show.
 const GET_CACHE_MS = 20_000;
-const getCache = new Map<string, { at: number; value: ApiResponse<any> }>();
-const inFlight = new Map<string, Promise<ApiResponse<any>>>();
+const getCache = new Map<string, { at: number; value: ApiResponse<unknown> }>();
+const inFlight = new Map<string, Promise<ApiResponse<unknown>>>();
 
 /** Drop every cached GET (called after any change, and available to callers). */
 export const clearApiCache = () => {
@@ -33,10 +33,7 @@ export const clearApiCache = () => {
   inFlight.clear();
 };
 
-export async function apiRequest<T = any>(
-  endpoint: string,
-  options: ApiOptions = {},
-): Promise<ApiResponse<T>> {
+export async function apiRequest<T = unknown>(endpoint: string, options: ApiOptions = {}): Promise<ApiResponse<T>> {
   const method = (options.method ?? "GET").toUpperCase();
   const cacheable = typeof window !== "undefined" && method === "GET" && !options.body;
   if (!cacheable) {
@@ -62,111 +59,83 @@ export async function apiRequest<T = any>(
   return request;
 }
 
-async function sendRequest<T = any>(
-  endpoint: string,
-  options: ApiOptions = {},
-): Promise<ApiResponse<T>> {
+const withParams = (url: string, params: ApiOptions["params"]) => {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value !== undefined && value !== null) query.append(key, String(value));
+  }
+  if (query.size === 0) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}${query}`;
+};
+
+type ErrorBody = {
+  message?: string;
+  /** A message, or (sign-in library errors) an object holding one. */
+  error?: string | { body?: { message?: string } };
+  errors?: string | { field?: unknown; message?: unknown }[];
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object";
+
+const parseJson = (raw: string): unknown => {
   try {
-    let fullUrl = `${API_BASE_URL}${endpoint}`;
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
 
-    if (options.params) {
-      const searchParams = new URLSearchParams();
-      Object.entries(options.params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          searchParams.append(key, String(value));
-        }
-      });
+/** The first message of each field from a 400 validation response. */
+const fieldErrorsOf = ({ errors }: ErrorBody) => {
+  if (!Array.isArray(errors)) return undefined;
+  const byField: Record<string, string> = {};
+  for (const { field, message } of errors.filter(isObject)) {
+    if (typeof field === "string" && typeof message === "string") byField[field] ??= message;
+  }
+  return Object.keys(byField).length ? byField : undefined;
+};
 
-      const queryString = searchParams.toString();
-      if (queryString) {
-        fullUrl += (fullUrl.includes("?") ? "&" : "?") + queryString;
-      }
-    }
+const errorMessageOf = ({ message, error, errors }: ErrorBody, status: number) => {
+  if (typeof error === "string" && error) return error;
+  if (isObject(error) && error.body?.message) return error.body.message;
+  return message || (typeof errors === "string" && errors) || statusMessage(status);
+};
 
-    const isFormData = options.body instanceof FormData;
-
+async function sendRequest<T>(endpoint: string, { params, ...options }: ApiOptions): Promise<ApiResponse<T>> {
+  try {
     // Cross-site deploys can't rely on the session cookie — see lib/auth-token.ts.
     const token = getAuthToken();
-
-    const headers: Record<string, string> = {
-      ...(isFormData ? {} : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers as Record<string, string>),
-    };
-
-    if (
-      options.headers &&
-      (options.headers as any)["Content-Type"] === undefined
-    ) {
-      delete headers["Content-Type"];
-    }
-
-    const response = await fetch(fullUrl, {
+    const response = await fetch(withParams(`${API_BASE_URL}${endpoint}`, params), {
+      credentials: "include",
       ...options,
-      credentials: options.credentials || "include",
-      headers,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     });
 
     // Read as text first: gateways (Render cold start, proxies) answer with
     // HTML or an empty body, which would make response.json() throw
     // "Unexpected token <".
-    const raw = await response.text();
-    let data: any = null;
-    try {
-      data = raw ? JSON.parse(raw) : null;
-    } catch {
-      data = null;
-    }
-
-    if (data === null || typeof data !== "object") {
-      if (response.ok) {
-        return { success: true, data: undefined };
-      }
-      return { success: false, error: statusMessage(response.status) };
-    }
+    const body = parseJson(await response.text());
 
     if (!response.ok) {
-      let errorMessage =
-        data.message ||
-        data.error ||
-        (typeof data.errors === "string" ? data.errors : "") ||
-        statusMessage(response.status);
-      if (data.error?.body?.message) {
-        errorMessage = data.error.body.message;
-      } else if (typeof data.error === "string") {
-        errorMessage = data.error;
-      }
-
-      let fieldErrors: Record<string, string> | undefined;
-      if (Array.isArray(data.errors)) {
-        fieldErrors = {};
-        for (const e of data.errors) {
-          if (e && typeof e.field === "string" && typeof e.message === "string") {
-            // First message per field wins.
-            fieldErrors[e.field] ??= e.message;
-          }
-        }
-        if (Object.keys(fieldErrors).length === 0) fieldErrors = undefined;
-      }
-
-      return { success: false, error: errorMessage, fieldErrors };
+      const errorBody: ErrorBody = isObject(body) ? body : {};
+      return {
+        success: false,
+        error: errorMessageOf(errorBody, response.status),
+        fieldErrors: fieldErrorsOf(errorBody),
+      };
     }
 
-    return {
-      success: true,
-      data: data.data !== undefined ? data.data : data,
-    };
+    if (!isObject(body)) return { success: true, data: undefined };
+    return { success: true, data: (body.data !== undefined ? body.data : body) as T };
   } catch (error) {
     // fetch() rejects with a bare TypeError ("Failed to fetch") when the
     // server is down or unreachable.
-    return {
-      success: false,
-      error:
-        error instanceof TypeError
-          ? "Server is unavailable, please try again in a moment."
-          : error instanceof Error
-            ? error.message
-            : "Network error",
-    };
+    if (error instanceof TypeError) {
+      return { success: false, error: "Server is unavailable, please try again in a moment." };
+    }
+    return { success: false, error: error instanceof Error ? error.message : "Network error" };
   }
 }

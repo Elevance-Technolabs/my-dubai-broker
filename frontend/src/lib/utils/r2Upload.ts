@@ -44,26 +44,15 @@ export const putFileToR2 = (
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve();
       } else if (xhr.status === 403) {
-        reject(
-          new Error(
-            `Could not upload "${file.name}": permission denied. Please try again.`,
-          ),
-        );
+        reject(new Error(`Could not upload "${file.name}": permission denied. Please try again.`));
       } else if (xhr.status === 413) {
         reject(new Error(`"${file.name}" is too large to upload.`));
       } else {
-        reject(
-          new Error(`Could not upload "${file.name}" (error ${xhr.status}).`),
-        );
+        reject(new Error(`Could not upload "${file.name}" (error ${xhr.status}).`));
       }
     };
     // CORS rejections and dropped connections both land here with no status.
-    xhr.onerror = () =>
-      reject(
-        new Error(
-          `Could not upload "${file.name}". Check your connection and try again.`,
-        ),
-      );
+    xhr.onerror = () => reject(new Error(`Could not upload "${file.name}". Check your connection and try again.`));
     xhr.onabort = () => reject(new Error(`Upload of "${file.name}" was cancelled.`));
 
     signal?.addEventListener("abort", () => xhr.abort(), { once: true });

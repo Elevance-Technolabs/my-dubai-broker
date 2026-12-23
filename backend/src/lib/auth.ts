@@ -6,8 +6,7 @@ import { emailConfigured, emailTemplates, sendEmail } from "./email.js";
 import { env } from "./env.js";
 import { hashPassword, verifyPassword } from "./password.js";
 
-const isProd =
-	process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+const isProd = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
 
 /** A sign-up code is valid for 10 minutes. */
 export const VERIFICATION_CODE_MINUTES = 10;
@@ -86,11 +85,17 @@ export const auth = betterAuth({
 			sendVerificationOTP: async ({ email, otp, type }) => {
 				if (type !== "email-verification") return;
 				// Nothing to confirm for an address that is already verified.
-				const user = await prisma.user.findUnique({ where: { email }, select: { emailVerified: true } });
+				const user = await prisma.user.findUnique({
+					where: { email },
+					select: { emailVerified: true },
+				});
 				if (!user || user.emailVerified) return;
 				const result = await sendEmail({
 					to: email,
-					...emailTemplates.verificationCode({ code: otp, minutes: VERIFICATION_CODE_MINUTES }),
+					...emailTemplates.verificationCode({
+						code: otp,
+						minutes: VERIFICATION_CODE_MINUTES,
+					}),
 				});
 				// Without an email provider (local development) the code is in the server log.
 				if (!result.delivered && emailConfigured()) {
@@ -105,13 +110,6 @@ export const auth = betterAuth({
 		// stores the `set-auth-token` response header and sends it instead.
 		bearer(),
 	],
-	// socialProviders: {
-	// 	google: {
-	// 		prompt: "select_account",
-	// 		clientId: env.GOOGLE_CLIENT_ID,
-	// 		clientSecret: env.GOOGLE_CLIENT_SECRET,
-	// 	},
-	// },
 	emailAndPassword: {
 		requireEmailVerification: true,
 		enabled: true,

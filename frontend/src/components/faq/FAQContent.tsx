@@ -1,17 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
-import Navbar from "@/components/layout/Navbar";
+import { Box, Briefcase, ChevronDown, type LucideIcon, Search, User } from "lucide-react";
+import { useState } from "react";
 import Footer from "@/components/layout/Footer";
-import { Locale } from "@/i18n/config";
-import { HomeDict } from "@/types/dictionary";
-import { ChevronDown, Search, Box, Briefcase, User } from "lucide-react";
+import Navbar from "@/components/layout/Navbar";
+import type { Locale } from "@/i18n/config";
 import { cn } from "@/lib/utils/cn";
+import type { FAQDict, HomeDict } from "@/types/dictionary";
 
 interface FAQContentProps {
   t: {
     home: HomeDict;
-    faq: any;
+    faq: FAQDict;
   };
   locale: Locale;
 }
@@ -32,12 +32,11 @@ const FAQItem = ({
   return (
     <div className="border-b border-slate-50 last:border-0 overflow-hidden">
       <button
+        type="button"
         onClick={onClick}
         className={`w-full py-5 flex items-center justify-between text-left transition-all duration-300 group ${isAr ? "flex-row-reverse text-right" : ""}`}
       >
-        <span
-          className={`text-[13px] md:text-sm font-bold text-slate-900 transition-colors duration-300`}
-        >
+        <span className={`text-[13px] md:text-sm font-bold text-slate-900 transition-colors duration-300`}>
           {question}
         </span>
         <ChevronDown
@@ -47,9 +46,7 @@ const FAQItem = ({
       <div
         className={`overflow-hidden transition-all duration-500 ease-in-out ${isOpen ? "max-h-[500px] opacity-100 pb-5" : "max-h-0 opacity-0"}`}
       >
-        <p
-          className={`text-slate-500 font-satoshi leading-relaxed text-xs md:text-sm ${isAr ? "text-right" : ""}`}
-        >
+        <p className={`text-slate-500 font-satoshi leading-relaxed text-xs md:text-sm ${isAr ? "text-right" : ""}`}>
           {answer}
         </p>
       </div>
@@ -57,41 +54,39 @@ const FAQItem = ({
   );
 };
 
-const CategoryCard = ({ id, title, description, icon: Icon, isActive, isAr }: any) => (
-  <div
-    className={cn(
-      "flex flex-col rounded-md shadow-2xl items-center p-8 bg-white border transition-all duration-500 group",
-      isActive ? "border-gold/40 shadow-xl" : "border-slate-50"
-    )}
-  >
-    <div className={cn(
-      "mb-6 p-4 rounded-full transition-colors duration-500",
-      isActive ? "bg-gold/10" : "bg-slate-50"
-    )}>
-      <Icon className={cn("w-6 h-6 transition-transform duration-500", isActive ? "text-gold" : "text-slate-400")} />
+const CATEGORY_ICONS: Record<string, LucideIcon> = { general: Box, businesses: Briefcase, buyers: User };
+
+const CategoryCard = ({ id, title, description }: { id: string; title: string; description: string }) => {
+  const Icon = CATEGORY_ICONS[id] ?? Box;
+  return (
+    <div className="flex flex-col rounded-md shadow-2xl items-center p-8 bg-white border border-slate-50">
+      <div className="mb-6 p-4 rounded-full bg-slate-50">
+        <Icon className="w-6 h-6 text-slate-400" />
+      </div>
+      <h4 className="text-[13px] tracking-[0.1em] font-bold uppercase mb-2 text-slate-900">{title}</h4>
+      <p className="text-[11px] text-slate-400 font-satoshi leading-tight text-center">{description}</p>
     </div>
-    <h4 className="text-[13px] tracking-[0.1em] font-bold uppercase mb-2 text-slate-900">{title}</h4>
-    <p className="text-[11px] text-slate-400 font-satoshi leading-tight text-center">{description}</p>
-  </div>
-);
+  );
+};
 
 export default function FAQContent({ t, locale }: FAQContentProps) {
   const isAr = locale === "ar";
   const [openItems, setOpenItems] = useState<{ [key: string]: string | null }>({});
 
-  const icons: any = {
-    general: Box,
-    businesses: Briefcase,
-    buyers: User,
-  };
-
-  const toggleItem = (groupId: string, index: number) => {
-    const key = `${groupId}-${index}`;
-    setOpenItems((prev) => ({
-      ...prev,
-      [groupId]: prev[groupId] === key ? null : key,
-    }));
-  };
+  const renderQuestions = (groupId: string, questions: { question: string; answer: string }[]) => (
+    <div className="space-y-1">
+      {questions.map(({ question, answer }) => (
+        <FAQItem
+          key={question}
+          question={question}
+          answer={answer}
+          isOpen={openItems[groupId] === question}
+          onClick={() => setOpenItems((open) => ({ ...open, [groupId]: open[groupId] === question ? null : question }))}
+          isAr={isAr}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <main className="bg-white min-h-screen">
@@ -106,12 +101,8 @@ export default function FAQContent({ t, locale }: FAQContentProps) {
 
       {/* Hero Section */}
       <div className="bg-bg-light pt-32 pb-64 text-center px-6 relative overflow-hidden">
-        <h1 className="text-4xl md:text-5xl font-canela text-slate-900 mb-6 font-medium">
-          {t.faq.hero.title}
-        </h1>
-        <p className="text-slate-400 font-satoshi mb-10 text-xs md:text-sm">
-          {t.faq.hero.subtitle}
-        </p>
+        <h1 className="text-4xl md:text-5xl font-canela text-slate-900 mb-6 font-medium">{t.faq.hero.title}</h1>
+        <p className="text-slate-400 font-satoshi mb-10 text-xs md:text-sm">{t.faq.hero.subtitle}</p>
 
         <div className="max-w-2xl mx-auto relative mb-16">
           <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
@@ -125,60 +116,41 @@ export default function FAQContent({ t, locale }: FAQContentProps) {
         {/* Category Cards - Repositioned to overlap hero bottom */}
         <div className="absolute left-1/2 -translate-x-1/2 bottom-[100px] w-full max-w-5xl px-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {t.faq.categories.map((cat: any) => (
-              <CategoryCard
-                key={cat.id}
-                {...cat}
-                icon={icons[cat.id]}
-                isAr={isAr}
-                isActive={false} // Static in the design image
-              />
+            {t.faq.categories.map((category) => (
+              <CategoryCard key={category.id} {...category} />
             ))}
           </div>
         </div>
       </div>
 
-      <div className="pt-48 pb-32 container mx-auto px-6">
+      <div className="pt-48 pb-32 page-container">
         <div className="max-w-3xl mx-auto space-y-32">
-          {t.faq.sections.map((section: any) => (
+          {t.faq.sections.map((section) => (
             <div key={section.id} className="space-y-12">
-              <h2 className={cn("text-2xl font-canela text-slate-900 border-b border-slate-300 pb-6", isAr ? "text-right" : "text-left")}>
+              <h2
+                className={cn(
+                  "text-2xl font-canela text-slate-900 border-b border-slate-300 pb-6",
+                  isAr ? "text-right" : "text-left",
+                )}
+              >
                 {section.title}
               </h2>
 
-              {section.subsections ? (
+              {section.questions && renderQuestions(section.id, section.questions)}
+              {section.subsections && (
                 <div className="space-y-12">
-                  {section.subsections.map((sub: any, sIdx: number) => (
-                    <div key={sIdx} className="space-y-6">
-                      <h3 className={cn("text-[10px] tracking-[0.2em] font-bold text-slate-400 uppercase", isAr ? "text-right" : "text-left")}>
+                  {section.subsections.map((sub) => (
+                    <div key={sub.title} className="space-y-6">
+                      <h3
+                        className={cn(
+                          "text-[10px] tracking-[0.2em] font-bold text-slate-400 uppercase",
+                          isAr ? "text-right" : "text-left",
+                        )}
+                      >
                         {sub.title}
                       </h3>
-                      <div className="space-y-1">
-                        {sub.questions.map((q: any, qIdx: number) => (
-                          <FAQItem
-                            key={qIdx}
-                            question={q.question}
-                            answer={q.answer}
-                            isOpen={openItems[sub.title] === `${sub.title}-${qIdx}`}
-                            onClick={() => toggleItem(sub.title, qIdx)}
-                            isAr={isAr}
-                          />
-                        ))}
-                      </div>
+                      {renderQuestions(sub.title, sub.questions)}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {section.questions.map((q: any, qIdx: number) => (
-                    <FAQItem
-                      key={qIdx}
-                      question={q.question}
-                      answer={q.answer}
-                      isOpen={openItems[section.id] === `${section.id}-${qIdx}`}
-                      onClick={() => toggleItem(section.id, qIdx)}
-                      isAr={isAr}
-                    />
                   ))}
                 </div>
               )}
@@ -186,7 +158,10 @@ export default function FAQContent({ t, locale }: FAQContentProps) {
           ))}
 
           <div className="mt-24 text-center">
-            <button className="bg-black text-white px-10 py-3.5 text-[10px] tracking-[0.2em] font-medium uppercase hover:bg-slate-800 transition-all duration-500 rounded">
+            <button
+              type="button"
+              className="bg-black text-white px-10 py-3.5 text-[10px] tracking-[0.2em] font-medium uppercase hover:bg-slate-800 transition-all duration-500 rounded"
+            >
               {t.faq.viewAll === "View All Topics" ? "View All Articles" : t.faq.viewAll}
             </button>
           </div>

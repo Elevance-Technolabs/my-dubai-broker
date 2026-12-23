@@ -1,3 +1,5 @@
+import type { SessionInfo, SessionUser } from "../types/session.js";
+
 /**
  * Short-lived in-memory caches for the two lookups every signed-in request
  * makes: "who is this session?" and "what may this user do?". The database
@@ -13,8 +15,16 @@ const SESSION_TTL_MS = 30_000;
 const ACCESS_TTL_MS = 30_000;
 const MAX_ENTRIES = 5_000;
 
-type SessionEntry = { user: any; session: any; expiresAt: number };
-type AccessEntry = { permissions: Record<string, boolean> | null; banned: boolean; expiresAt: number };
+type SessionEntry = {
+	user: SessionUser;
+	session: SessionInfo;
+	expiresAt: number;
+};
+type AccessEntry = {
+	permissions: Record<string, boolean> | null;
+	banned: boolean;
+	expiresAt: number;
+};
 
 const sessions = new Map<string, SessionEntry>();
 const access = new Map<string, AccessEntry>();
@@ -29,7 +39,11 @@ const prune = <T extends { expiresAt: number }>(map: Map<string, T>) => {
 
 /** The credential a request carries: its bearer token or its cookies. */
 export const sessionKeyOf = (headers: { authorization?: string; cookie?: string }) =>
-	headers.authorization?.startsWith("Bearer ") ? headers.authorization : headers.cookie ? `cookie:${headers.cookie}` : null;
+	headers.authorization?.startsWith("Bearer ")
+		? headers.authorization
+		: headers.cookie
+			? `cookie:${headers.cookie}`
+			: null;
 
 export const getCachedSession = (key: string | null) => {
 	if (!key) return null;
@@ -43,7 +57,7 @@ export const getCachedSession = (key: string | null) => {
 	return entry;
 };
 
-export const cacheSession = (key: string | null, user: any, session: any) => {
+export const cacheSession = (key: string | null, user: SessionUser, session: SessionInfo) => {
 	if (!key) return;
 	prune(sessions);
 	sessions.set(key, { user, session, expiresAt: Date.now() + SESSION_TTL_MS });
@@ -65,7 +79,11 @@ export const getCachedAccess = (userId: string) => {
 
 export const cacheAccess = (userId: string, permissions: Record<string, boolean> | null, banned: boolean) => {
 	prune(access);
-	access.set(userId, { permissions, banned, expiresAt: Date.now() + ACCESS_TTL_MS });
+	access.set(userId, {
+		permissions,
+		banned,
+		expiresAt: Date.now() + ACCESS_TTL_MS,
+	});
 };
 
 /** Call whenever a user's role, permissions, company or active state changes. */

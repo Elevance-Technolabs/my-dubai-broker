@@ -1,9 +1,6 @@
 import { randomUUID } from "node:crypto";
-import {
-	Prisma,
-	type Upload,
-	UploadStatus,
-} from "../../../generated/prisma/client.js";
+import { type Prisma, type Upload, UploadStatus } from "../../../generated/prisma/client.js";
+import { logFailure, logger } from "../../lib/logger.js";
 import {
 	createPresignedPutUrl,
 	deleteObject,
@@ -13,18 +10,16 @@ import {
 } from "../../lib/r2.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
-import {
-	ALLOWED_CONTENT_TYPES,
-	type UploadContext,
-} from "./uploads.validation.js";
+import { HOUR_MS, MINUTE_MS } from "../../utils/time.js";
+import { ALLOWED_CONTENT_TYPES, type UploadContext } from "./uploads.validation.js";
 
 // A listing can have up to 30 photos, uploaded in one go.
 const MAX_PENDING_UPLOADS_PER_USER = 40;
 const MAX_PENDING_ANONYMOUS_UPLOADS = 200;
 const ANONYMOUS_KEY_PREFIX = "onboarding";
-const PENDING_UPLOAD_TTL_MS = 60 * 60 * 1000;
+const PENDING_UPLOAD_TTL_MS = HOUR_MS;
 const CLEANUP_BATCH_SIZE = 100;
-const CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+const CLEANUP_INTERVAL_MS = 15 * MINUTE_MS;
 
 interface PresignUploadData {
 	fileName: string;
@@ -68,26 +63,18 @@ const buildUploadKey = (
 	return `uploads/${userId}/${uploadId}.${extension}`;
 };
 
-export const createPresignedUpload = async (
-	owner: UploadOwner,
-	data: PresignUploadData,
-) => {
+export const createPresignedUpload = async (owner: UploadOwner, data: PresignUploadData) => {
 	const { userId } = owner;
 	const pendingCount = await prisma.upload.count({
 		where: { userId, status: UploadStatus.PENDING },
 	});
-	const limit = userId
-		? MAX_PENDING_UPLOADS_PER_USER
-		: MAX_PENDING_ANONYMOUS_UPLOADS;
+	const limit = userId ? MAX_PENDING_UPLOADS_PER_USER : MAX_PENDING_ANONYMOUS_UPLOADS;
 
 	if (pendingCount >= limit) {
 		throw new AppError("Too many pending uploads. Try again later.", 429);
 	}
 
-	const extension =
-		ALLOWED_CONTENT_TYPES[
-			data.contentType as keyof typeof ALLOWED_CONTENT_TYPES
-		];
+	const extension = ALLOWED_CONTENT_TYPES[data.contentType as keyof typeof ALLOWED_CONTENT_TYPES];
 	const uploadId = randomUUID();
 	const key = buildUploadKey(owner, data.uploadContext, uploadId, extension);
 
@@ -102,11 +89,7 @@ export const createPresignedUpload = async (
 		},
 	});
 
-	const uploadUrl = await createPresignedPutUrl(
-		key,
-		data.contentType,
-		data.size,
-	);
+	const uploadUrl = await createPresignedPutUrl(key, data.contentType, data.size);
 
 	return {
 		uploadId,
@@ -160,10 +143,7 @@ const verifyUploads = async (ownerId: string | null, uploadIds: string[]) => {
 			throw new AppError("File has not been uploaded to storage", 400);
 		}
 
-		if (
-			object.size !== upload.size ||
-			object.contentType !== upload.contentType
-		) {
+		if (object.size !== upload.size || object.contentType !== upload.contentType) {
 			await discardUpload(upload);
 			throw new AppError("Uploaded file does not match the declared file", 400);
 		}
@@ -209,14 +189,7 @@ export const withAttachedUploads = async <T>(
 	} catch (error) {
 		if (!(error instanceof AppError)) {
 			await Promise.all(
-				uploads.map((upload) =>
-					discardUpload(upload).catch((cleanupError) =>
-						console.error(
-							`Failed to discard upload ${upload.id}:`,
-							cleanupError,
-						),
-					),
-				),
+				uploads.map((upload) => discardUpload(upload).catch(logFailure(`Failed to discard upload ${upload.id}`))),
 			);
 		}
 		throw error;
@@ -290,41 +263,29 @@ export const withMergedListingPhotos = async <T>(
 	ownerId: string,
 	currentPhotoUrls: string[],
 	data: PhotoUpdateData,
-	run: (
-		tx: Prisma.TransactionClient,
-		photoUrls: string[] | undefined,
-	) => Promise<T>,
+	run: (tx: Prisma.TransactionClient, photoUrls: string[] | undefined) => Promise<T>,
 	limits: { min?: number; max?: number } = {},
 ): Promise<T> => {
 	const touchingPhotos =
-		data.existingPhotoKeys !== undefined ||
-		data.photoUploadIds !== undefined ||
-		data.photoOrder !== undefined;
+		data.existingPhotoKeys !== undefined || data.photoUploadIds !== undefined || data.photoOrder !== undefined;
 
 	// The client only ever sees public URLs (from any listing GET response),
 	// never the raw R2 key, so accept either form when matching against what
 	// this listing actually has.
 	// Photos to keep: the ones listed, or else the existing ones the order names.
 	const requestedKeep = new Set(
-		data.existingPhotoKeys ??
-			(data.photoOrder ?? []).filter((entry) => !entry.startsWith(UPLOAD_REF)),
+		data.existingPhotoKeys ?? (data.photoOrder ?? []).filter((entry) => !entry.startsWith(UPLOAD_REF)),
 	);
-	const keptKeys = currentPhotoUrls.filter(
-		(key) => requestedKeep.has(key) || requestedKeep.has(toPublicUrl(key)),
-	);
+	const keptKeys = currentPhotoUrls.filter((key) => requestedKeep.has(key) || requestedKeep.has(toPublicUrl(key)));
 
-	return withAttachedUploads(
-		ownerId,
-		data.photoUploadIds,
-		async (tx, newKeys) => {
-			if (!touchingPhotos) return run(tx, undefined);
+	return withAttachedUploads(ownerId, data.photoUploadIds, async (tx, newKeys) => {
+		if (!touchingPhotos) return run(tx, undefined);
 
-			const merged = orderPhotoKeys(data.photoOrder, keptKeys, data.photoUploadIds ?? [], newKeys);
-			assertPhotoCount(merged.length, limits);
+		const merged = orderPhotoKeys(data.photoOrder, keptKeys, data.photoUploadIds ?? [], newKeys);
+		assertPhotoCount(merged.length, limits);
 
-			return run(tx, merged);
-		},
-	);
+		return run(tx, merged);
+	});
 };
 
 export const cleanupAbandonedUploads = async () => {
@@ -342,7 +303,7 @@ export const cleanupAbandonedUploads = async () => {
 			await discardUpload(upload);
 			cleaned++;
 		} catch (error) {
-			console.error(`Failed to clean up upload ${upload.id}:`, error);
+			logger.error({ err: error }, `Failed to clean up upload ${upload.id}`);
 		}
 	}
 
@@ -354,7 +315,7 @@ export const startUploadCleanupJob = () => {
 		try {
 			await cleanupAbandonedUploads();
 		} catch (error) {
-			console.error("Upload cleanup failed:", error);
+			logger.error({ err: error }, "Upload cleanup failed");
 		}
 	};
 

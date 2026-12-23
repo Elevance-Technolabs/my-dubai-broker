@@ -28,20 +28,13 @@ export const UPLOAD_CONTEXTS = [
 
 export type UploadContext = (typeof UPLOAD_CONTEXTS)[number];
 
-const createPresignSchema = (
-	allowedTypes: Record<string, string>,
-	typeMessage: string,
-) =>
+const createPresignSchema = (allowedTypes: Record<string, string>, typeMessage: string) =>
 	z.object({
 		fileName: z.string().min(1).max(255),
 		contentType: z.enum(Object.keys(allowedTypes) as [string, ...string[]], {
 			message: typeMessage,
 		}),
-		size: z
-			.number()
-			.int()
-			.positive()
-			.max(MAX_UPLOAD_SIZE, { message: "File must be 5 MB or smaller" }),
+		size: z.number().int().positive().max(MAX_UPLOAD_SIZE, { message: "File must be 5 MB or smaller" }),
 		uploadContext: z.enum(UPLOAD_CONTEXTS).optional(),
 	});
 
@@ -65,5 +58,3 @@ export const presignDocumentUploadSchema = createPresignSchema(
 /** Every listing needs at least this many photos (the first one is the cover). */
 export const MIN_LISTING_PHOTOS = 5;
 export const MAX_LISTING_PHOTOS = 30;
-
-export const photoUploadIdsSchema = z.array(z.string().uuid()).min(1).max(10);

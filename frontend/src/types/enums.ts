@@ -12,37 +12,19 @@ export const UserRole = {
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
 // Roles that manage company-level settings/team/listings (owner + manager).
-export const COMPANY_MANAGEMENT_ROLES: UserRole[] = [
-  UserRole.COMPANY_OWNER,
-  UserRole.COMPANY_MANAGER,
-];
+export const COMPANY_MANAGEMENT_ROLES: UserRole[] = [UserRole.COMPANY_OWNER, UserRole.COMPANY_MANAGER];
 
 // Roles with any access to a company's workspace at all.
-export const COMPANY_ROLES: UserRole[] = [
-  UserRole.COMPANY_OWNER,
-  UserRole.COMPANY_MANAGER,
-  UserRole.AGENT,
-];
+export const COMPANY_ROLES: UserRole[] = [UserRole.COMPANY_OWNER, UserRole.COMPANY_MANAGER, UserRole.AGENT];
 
 // Company roles that can see leads (backend: leads.view_own / leads.view_all_company).
-export const LEAD_ROLES: UserRole[] = [
-  UserRole.COMPANY_OWNER,
-  UserRole.COMPANY_MANAGER,
-  UserRole.AGENT,
-];
+export const LEAD_ROLES: UserRole[] = [UserRole.COMPANY_OWNER, UserRole.COMPANY_MANAGER, UserRole.AGENT];
 
 // Company roles that can create listing drafts (backend: listings.create_draft).
-export const LISTING_CREATE_ROLES: UserRole[] = [
-  UserRole.COMPANY_OWNER,
-  UserRole.COMPANY_MANAGER,
-  UserRole.AGENT,
-];
+export const LISTING_CREATE_ROLES: UserRole[] = [UserRole.COMPANY_OWNER, UserRole.COMPANY_MANAGER, UserRole.AGENT];
 
 // Roles with platform-wide admin access (super_admin | platform_reviewer).
-export const PLATFORM_STAFF_ROLES: UserRole[] = [
-  UserRole.SUPER_ADMIN,
-  UserRole.PLATFORM_REVIEWER,
-];
+export const PLATFORM_STAFF_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.PLATFORM_REVIEWER];
 
 export const CompanyCategory = {
   REAL_ESTATE: "REAL_ESTATE",
@@ -51,8 +33,7 @@ export const CompanyCategory = {
   PRIVATE_AVIATION: "PRIVATE_AVIATION",
   COLLECTIBLES: "COLLECTIBLES",
 } as const;
-export type CompanyCategory =
-  (typeof CompanyCategory)[keyof typeof CompanyCategory];
+export type CompanyCategory = (typeof CompanyCategory)[keyof typeof CompanyCategory];
 
 export const CompanyStatus = {
   DRAFT: "DRAFT",
@@ -64,13 +45,6 @@ export const CompanyStatus = {
   SUSPENDED: "SUSPENDED",
 } as const;
 export type CompanyStatus = (typeof CompanyStatus)[keyof typeof CompanyStatus];
-
-// Statuses meaning "an admin decision is needed" — used to gate the
-// approve/reject/request-changes actions in the admin queue.
-export const COMPANY_STATUS_AWAITING_DECISION: CompanyStatus[] = [
-  CompanyStatus.SUBMITTED,
-  CompanyStatus.PENDING_REVIEW,
-];
 
 // Listing.approvalStatus — the admin-controlled review status (dual-track
 // with PublicationStatus below, matches backend prisma.ApprovalStatus).
@@ -86,13 +60,6 @@ export const ApprovalStatus = {
   REJECTED: "REJECTED",
 } as const;
 export type ApprovalStatus = (typeof ApprovalStatus)[keyof typeof ApprovalStatus];
-
-// Statuses meaning "an admin decision is needed" for a listing — mirrors
-// COMPANY_STATUS_AWAITING_DECISION above.
-export const LISTING_APPROVAL_AWAITING_DECISION: ApprovalStatus[] = [
-  ApprovalStatus.SUBMITTED,
-  ApprovalStatus.PENDING_REVIEW,
-];
 
 // Status of a Listing row (cars, jets, helicopters, yachts, real estate).
 export const ListingStatus = {
@@ -115,8 +82,7 @@ export const PropertyListingType = {
   NEW: "NEW",
   PRE_OWNED: "PRE_OWNED",
 } as const;
-export type PropertyListingType =
-  (typeof PropertyListingType)[keyof typeof PropertyListingType];
+export type PropertyListingType = (typeof PropertyListingType)[keyof typeof PropertyListingType];
 
 export const Currency = {
   AED: "AED",
@@ -137,7 +103,5 @@ export const CATEGORY_LABEL_TO_ENUM = {
   Collectibles: CompanyCategory.COLLECTIBLES,
 } as const;
 
-export const CATEGORY_LABELS = Object.keys(
-  CATEGORY_LABEL_TO_ENUM,
-) as (keyof typeof CATEGORY_LABEL_TO_ENUM)[];
+export const CATEGORY_LABELS = Object.keys(CATEGORY_LABEL_TO_ENUM) as (keyof typeof CATEGORY_LABEL_TO_ENUM)[];
 export type CategoryLabel = keyof typeof CATEGORY_LABEL_TO_ENUM;

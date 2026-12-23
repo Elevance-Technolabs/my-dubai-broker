@@ -1,25 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { LeadService } from "@/services/lead.service";
-import { DEAL_STATUS_LABELS, DEAL_TYPE_LABELS } from "@/services/deal.service";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { EmptyState, SectionCard } from "@/components/admin/Cards";
+import { Pill, StatusPill } from "@/components/admin/Pill";
+import { Drawer, Modal } from "@/components/admin/Popups";
+import { Spinner } from "@/components/admin/Spinner";
 import FollowUpModal, { type FollowUpMode } from "@/components/leads/FollowUpModal";
-import {
-  ActionButton,
-  Drawer,
-  EmptyState,
-  Modal,
-  Pill,
-  SectionCard,
-  Spinner,
-  StatusPill,
-  fmtGst,
-  fmtMinutes,
-  fmtMoney,
-  humanize,
-} from "@/components/admin/AdminUI";
+import { fmtGst, fmtMinutes, fmtMoney, humanize } from "@/lib/utils/format";
+import { DEAL_STATUS_LABELS, DEAL_TYPE_LABELS } from "@/services/deal.service";
+import { LeadService } from "@/services/lead.service";
+import type { FollowUp, LeadDetail } from "@/types/api/lead";
 
 /** Plain names for lead history entries (shared with the team member profile). */
 export const ACTIVITY_LABELS: Record<string, string> = {
@@ -56,6 +49,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * - `company` (the company's own team): the same history, plus planning and
  *   closing follow-ups. `onChanged` passes the refreshed lead back to the list.
  */
+type OpenFollowUp = { mode: "plan"; item?: undefined } | { mode: Exclude<FollowUpMode, "plan">; item: FollowUp };
+
 export default function LeadDetailDrawer({
   leadId,
   onClose,
@@ -65,16 +60,17 @@ export default function LeadDetailDrawer({
   leadId: string | null;
   onClose: () => void;
   audience?: "admin" | "company";
-  onChanged?: (lead: any) => void;
+  onChanged?: (lead: LeadDetail) => void;
 }) {
-  const [lead, setLead] = useState<any>(null);
+  const [lead, setLead] = useState<LeadDetail | null>(null);
   const [loading, setLoading] = useState(false);
   // Follow-up dialogs: plan a new one, or move / close an existing one.
-  const [followUp, setFollowUp] = useState<{ mode: FollowUpMode; item?: any } | null>(null);
-  const [cancelling, setCancelling] = useState<any>(null);
+  const [followUp, setFollowUp] = useState<OpenFollowUp | null>(null);
+  const [cancelling, setCancelling] = useState<FollowUp | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const isCompany = audience === "company";
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loads when another enquiry is opened
   useEffect(() => {
     if (!leadId) return;
     let cancelled = false;
@@ -82,7 +78,7 @@ export default function LeadDetailDrawer({
     setLoading(true);
     LeadService.getById(leadId).then((res) => {
       if (cancelled) return;
-      if (res.success) setLead(res.data);
+      if (res.success && res.data) setLead(res.data);
       else {
         toast.error(res.error || "Could not open this enquiry");
         onClose();
@@ -92,7 +88,6 @@ export default function LeadDetailDrawer({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadId]);
 
   /** Reloads the enquiry after a change, and tells the list. */
@@ -107,9 +102,10 @@ export default function LeadDetailDrawer({
 
   const saveFollowUp = async ({ scheduledAt, note }: { scheduledAt?: string; note?: string }) => {
     if (!lead || !followUp) return false;
+    if (followUp.mode === "plan" && !scheduledAt) return false;
     const res =
       followUp.mode === "plan"
-        ? await LeadService.scheduleFollowUp(lead.id, scheduledAt!, note)
+        ? await LeadService.scheduleFollowUp(lead.id, scheduledAt ?? "", note)
         : await LeadService.updateFollowUp(lead.id, followUp.item.id, {
             action: followUp.mode === "complete" ? "complete" : "reschedule",
             scheduledAt,
@@ -120,7 +116,11 @@ export default function LeadDetailDrawer({
       return false;
     }
     toast.success(
-      followUp.mode === "plan" ? "Follow-up planned" : followUp.mode === "complete" ? "Follow-up marked as done" : "Follow-up moved",
+      followUp.mode === "plan"
+        ? "Follow-up planned"
+        : followUp.mode === "complete"
+          ? "Follow-up marked as done"
+          : "Follow-up moved",
     );
     await refresh();
     return true;
@@ -146,15 +146,18 @@ export default function LeadDetailDrawer({
   const waiting = lead ? minutesBetween(lead.createdAt, now) : 0;
   const price =
     lead?.listing &&
-    (lead.listing.salePrice ?? lead.listing.annualRent ?? lead.listing.monthlyRent ?? lead.listing.dailyRate ?? lead.listing.charterRate);
-  const contacts = (lead?.activities ?? []).filter((a: any) => CONTACTS.has(a.type));
+    (lead.listing.salePrice ??
+      lead.listing.annualRent ??
+      lead.listing.monthlyRent ??
+      lead.listing.dailyRate ??
+      lead.listing.charterRate);
+  const contacts = (lead?.activities ?? []).filter((a) => CONTACTS.has(a.type));
   const canPlan = isCompany && lead && !CLOSED.has(lead.stage);
   // Outcome written when each follow-up was marked done (kept on its history entry).
-  const outcomes = new Map<string, string>(
-    (lead?.activities ?? [])
-      .filter((a: any) => a.type === "FOLLOW_UP_COMPLETED" && a.metadata?.followUpId && a.note)
-      .map((a: any) => [a.metadata.followUpId, a.note]),
-  );
+  const outcomes = new Map<string, string>();
+  for (const { type, metadata, note } of lead?.activities ?? []) {
+    if (type === "FOLLOW_UP_COMPLETED" && metadata?.followUpId && note) outcomes.set(metadata.followUpId, note);
+  }
 
   return (
     <Drawer
@@ -203,7 +206,10 @@ export default function LeadDetailDrawer({
               </Row>
               {!isCompany && (
                 <Row label="Company">
-                  <Link href={`/admin/companies/${lead.company.id}`} className="hover:text-luxury-gold underline underline-offset-2">
+                  <Link
+                    href={`/admin/companies/${lead.company.id}`}
+                    className="hover:text-luxury-gold underline underline-offset-2"
+                  >
                     {lead.company.name}
                   </Link>
                 </Row>
@@ -217,7 +223,13 @@ export default function LeadDetailDrawer({
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-1">First response</p>
                 {lead.firstRespondedAt ? (
-                  <p className={minutesBetween(lead.createdAt, lead.firstRespondedAt) <= sla ? "text-emerald-700" : "text-amber-700"}>
+                  <p
+                    className={
+                      minutesBetween(lead.createdAt, lead.firstRespondedAt) <= sla
+                        ? "text-emerald-700"
+                        : "text-amber-700"
+                    }
+                  >
                     {fmtMinutes(minutesBetween(lead.createdAt, lead.firstRespondedAt))}
                   </p>
                 ) : open && waiting > sla ? (
@@ -237,7 +249,13 @@ export default function LeadDetailDrawer({
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-1">Next follow-up</p>
-                <p className={lead.nextFollowUpAt && open && new Date(lead.nextFollowUpAt).getTime() < now ? "text-rose-600 text-sm" : "text-sm"}>
+                <p
+                  className={
+                    lead.nextFollowUpAt && open && new Date(lead.nextFollowUpAt).getTime() < now
+                      ? "text-rose-600 text-sm"
+                      : "text-sm"
+                  }
+                >
                   {fmtGst(lead.nextFollowUpAt)}
                 </p>
               </div>
@@ -255,16 +273,23 @@ export default function LeadDetailDrawer({
             >
               {lead.followUps?.length ? (
                 <ul className="divide-y divide-gray-50">
-                  {lead.followUps.map((f: any) => {
+                  {lead.followUps.map((f) => {
                     const pending = !f.completedAt && !f.cancelled;
                     const overdue = pending && new Date(f.scheduledAt).getTime() < now;
                     return (
-                      <li key={f.id} className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-sm">
+                      <li
+                        key={f.id}
+                        className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-sm"
+                      >
                         <div className="min-w-0">
                           <p className={f.cancelled ? "line-through text-gray-400" : ""}>{fmtGst(f.scheduledAt)}</p>
-                          {f.note && <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-wrap break-words">{f.note}</p>}
+                          {f.note && (
+                            <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-wrap break-words">{f.note}</p>
+                          )}
                           {outcomes.get(f.id) && (
-                            <p className="text-xs text-emerald-700 mt-0.5 whitespace-pre-wrap break-words">Outcome: {outcomes.get(f.id)}</p>
+                            <p className="text-xs text-emerald-700 mt-0.5 whitespace-pre-wrap break-words">
+                              Outcome: {outcomes.get(f.id)}
+                            </p>
                           )}
                           <p className="text-xs text-gray-400 mt-0.5">
                             Planned by {f.createdBy?.name ?? "—"}
@@ -283,9 +308,13 @@ export default function LeadDetailDrawer({
                           )}
                           {isCompany && pending && (
                             <>
-                              <ActionButton onClick={() => setFollowUp({ mode: "complete", item: f })}>Done</ActionButton>
+                              <ActionButton onClick={() => setFollowUp({ mode: "complete", item: f })}>
+                                Done
+                              </ActionButton>
                               {canPlan && (
-                                <ActionButton onClick={() => setFollowUp({ mode: "reschedule", item: f })}>Move</ActionButton>
+                                <ActionButton onClick={() => setFollowUp({ mode: "reschedule", item: f })}>
+                                  Move
+                                </ActionButton>
                               )}
                               <ActionButton tone="danger" onClick={() => setCancelling(f)}>
                                 Cancel
@@ -299,7 +328,11 @@ export default function LeadDetailDrawer({
                 </ul>
               ) : (
                 <EmptyState
-                  message={canPlan ? "No follow-up planned. Plan one so the call back is not missed." : "No follow-ups were planned."}
+                  message={
+                    canPlan
+                      ? "No follow-up planned. Plan one so the call back is not missed."
+                      : "No follow-ups were planned."
+                  }
                 />
               )}
             </SectionCard>
@@ -307,12 +340,15 @@ export default function LeadDetailDrawer({
 
           {lead.dealClaims?.length > 0 && (
             <SectionCard title="Reported deal">
-              {lead.dealClaims.map((d: any) => (
+              {lead.dealClaims.map((d) => (
                 <Row key={d.id} label={DEAL_TYPE_LABELS[d.dealType as keyof typeof DEAL_TYPE_LABELS] ?? d.dealType}>
                   {isCompany ? (
                     fmtMoney(Number(d.value), d.currency)
                   ) : (
-                    <Link href={`/admin/deals?deal=${d.id}`} className="hover:text-luxury-gold underline underline-offset-2">
+                    <Link
+                      href={`/admin/deals?deal=${d.id}`}
+                      className="hover:text-luxury-gold underline underline-offset-2"
+                    >
                       {fmtMoney(Number(d.value), d.currency)}
                     </Link>
                   )}{" "}
@@ -327,7 +363,7 @@ export default function LeadDetailDrawer({
           <SectionCard title="Activity">
             {lead.activities?.length ? (
               <ol className="relative border-l border-gray-100 ml-2">
-                {lead.activities.map((a: any) => (
+                {lead.activities.map((a) => (
                   <li key={a.id} className="ml-5 pb-5 last:pb-0">
                     <span
                       className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${CONTACTS.has(a.type) ? "bg-luxury-gold" : "bg-gray-300"}`}
@@ -336,7 +372,7 @@ export default function LeadDetailDrawer({
                     <p className="text-sm text-luxury-black">
                       {a.type === "FOLLOW_UP_SCHEDULED" && a.metadata?.rescheduledFrom
                         ? "Follow-up moved"
-                        : ACTIVITY_LABELS[a.type] ?? humanize(a.type)}
+                        : (ACTIVITY_LABELS[a.type] ?? humanize(a.type))}
                       {a.type === "STAGE_CHANGE" && a.metadata?.from ? (
                         <span className="text-gray-500">
                           {" "}
@@ -378,8 +414,8 @@ export default function LeadDetailDrawer({
             description={
               cancelling ? (
                 <>
-                  The follow-up planned for {fmtGst(cancelling.scheduledAt)} will no longer be due. It stays in the list as
-                  cancelled.
+                  The follow-up planned for {fmtGst(cancelling.scheduledAt)} will no longer be due. It stays in the list
+                  as cancelled.
                 </>
               ) : null
             }

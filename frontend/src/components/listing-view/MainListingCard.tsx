@@ -1,22 +1,12 @@
 "use client";
 
-import React from "react";
+import { Bath, Bed, Car, Gauge, MapPin, Maximize2, Move, Ruler, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  Bed,
-  Bath,
-  Move,
-  Car,
-  Gauge,
-  Ruler,
-  Users,
-  MapPin,
-  Maximize2,
-} from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { fmtNumber } from "@/lib/utils/format";
 import { formatPrice } from "@/lib/utils/formatPrice";
-import { Listing } from "@/types/listing";
+import type { Listing } from "@/types/listing";
 
 interface MainListingCardProps {
   listing?: Listing;
@@ -34,7 +24,7 @@ const getSpecs = (listing: Listing) => {
     case "CAR":
       return [
         { icon: Car, label: listing.brand },
-        { icon: Gauge, label: `${listing.mileage.toLocaleString()} km` },
+        { icon: Gauge, label: `${fmtNumber(listing.mileage)} km` },
         { icon: Ruler, label: listing.transmission },
         { icon: Car, label: `${listing.year}` },
       ];
@@ -81,9 +71,7 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
   if (!listing) return null;
 
   const isRealEstate = listing.type === "REAL_ESTATE";
-  const images = listing.media.photos.length
-    ? listing.media.photos
-    : ["/images/placeholder.jpg"];
+  const images = listing.media.photos.length ? listing.media.photos : ["/images/placeholder.jpg"];
   const specs = getSpecs(listing);
 
   return (
@@ -111,14 +99,9 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            {images.slice(1, 3).map((img, idx) => (
-              <div key={idx} className="relative aspect-video overflow-hidden">
-                <Image
-                  src={img}
-                  alt={`${listing.title} detail`}
-                  fill
-                  className="object-cover"
-                />
+            {images.slice(1, 3).map((img) => (
+              <div key={img} className="relative aspect-video overflow-hidden">
+                <Image src={img} alt={`${listing.title} detail`} fill className="object-cover" />
               </div>
             ))}
           </div>
@@ -137,9 +120,7 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
                 {formatPrice(listing.price, listing.currency, "en-AE")}
                 {listing.priceSuffix}
               </h2>
-              <p className="text-sm text-slate-500 font-sans">
-                {getSubtitle(listing)}
-              </p>
+              <p className="text-sm text-slate-500 font-sans">{getSubtitle(listing)}</p>
               {listing.location?.name && (
                 <p className="text-xs text-slate-400 font-sans mt-1 flex items-center gap-1">
                   <MapPin size={12} /> {listing.location.name}
@@ -148,12 +129,10 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
             </div>
 
             <div className="grid grid-cols-2 gap-y-4 gap-x-2 border-t border-slate-100 pt-6">
-              {specs.map(({ icon: Icon, label }, idx) => (
-                <div key={idx} className="flex items-center gap-3">
+              {specs.map(({ icon: Icon, label }) => (
+                <div key={String(label)} className="flex items-center gap-3">
                   <Icon size={16} className="text-slate-400" />
-                  <span className="text-xs text-slate-600 font-sans">
-                    {label}
-                  </span>
+                  <span className="text-xs text-slate-600 font-sans">{label}</span>
                 </div>
               ))}
             </div>
@@ -162,9 +141,7 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
               <h4 className="text-[10px] font-bold uppercase tracking-widest text-black mb-3 font-satoshi italic">
                 Curator's Note
               </h4>
-              <p className="text-sm text-slate-600 font-sans leading-relaxed line-clamp-4">
-                {listing.description}
-              </p>
+              <p className="text-sm text-slate-600 font-sans leading-relaxed line-clamp-4">{listing.description}</p>
             </div>
           </div>
 
@@ -180,12 +157,8 @@ const MainListingCard = ({ listing }: MainListingCardProps) => {
               </div>
               {listing.company?.name && (
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-slate-400 font-sans">
-                    Curated by
-                  </span>
-                  <span className="text-xs font-bold font-satoshi">
-                    {listing.company.name}
-                  </span>
+                  <span className="text-[10px] text-slate-400 font-sans">Curated by</span>
+                  <span className="text-xs font-bold font-satoshi">{listing.company.name}</span>
                 </div>
               )}
             </div>

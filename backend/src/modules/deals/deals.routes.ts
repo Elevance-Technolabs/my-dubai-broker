@@ -27,6 +27,11 @@ router.post("/", validate({ body: submitClaimSchema }), asyncHandler(submitClaim
 router.get("/:id", asyncHandler(getClaimHandler));
 router.put("/:id", validate({ body: updateClaimSchema }), asyncHandler(updateClaimHandler));
 router.get("/:id/evidence/:index", asyncHandler(evidenceLinkHandler));
-router.post("/:id/decision", requirePlatformStaff, validate({ body: decideClaimSchema }), asyncHandler(decideClaimHandler));
+router.post(
+	"/:id/decision",
+	requirePlatformStaff,
+	validate({ body: decideClaimSchema }),
+	asyncHandler(decideClaimHandler),
+);
 
 export default router;

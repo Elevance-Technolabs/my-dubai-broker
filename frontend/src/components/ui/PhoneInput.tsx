@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { usePhoneInput, defaultCountries, parseCountry, FlagImage } from "react-international-phone";
+import type React from "react";
+import { useEffect, useState } from "react";
+import { defaultCountries, FlagImage, parseCountry, usePhoneInput } from "react-international-phone";
 import "react-international-phone/style.css";
-import { useFormContext, useController } from "react-hook-form";
+import { ChevronDown, Search } from "lucide-react";
+import { useMemo, useRef } from "react";
+import { useController, useFormContext } from "react-hook-form";
 import { cn } from "@/lib/utils/cn";
-import { Search, ChevronDown } from "lucide-react";
-import { useRef, useMemo } from "react";
+import { FIELD_LABEL_CLASS, useFieldError } from "./formField";
 
 type PhoneInputProps = {
   id: string;
@@ -16,7 +18,6 @@ type PhoneInputProps = {
   disabled?: boolean;
   isMandatory?: boolean;
   labelClassName?: string;
-  register?: any;
   placeholder?: string;
 };
 
@@ -36,32 +37,39 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isInteractedRef = useRef(false);
 
-  const { control, formState: { errors } } = useFormContext();
+  const { control } = useFormContext();
 
   const { field } = useController({
     name: id,
     control,
   });
 
-  const fieldError = errors[id]?.message as string | undefined;
+  const fieldError = useFieldError(id);
 
-  const { phone, handlePhoneValueChange, inputRef, country: currentCountry, setCountry } = usePhoneInput({
+  const {
+    phone,
+    handlePhoneValueChange,
+    inputRef,
+    country: currentCountry,
+    setCountry,
+  } = usePhoneInput({
     defaultCountry: defaultCountry,
     value: field.value,
     onChange: (p) => {
       // Avoid triggering validation on initial auto-detection if it's just the dial code
       const dialCode = `+${p.country.dialCode}`;
       const isJustDialCode = p.phone.trim() === dialCode;
-      
+
       if (isInteractedRef.current || !isJustDialCode || p.phone === "") {
         field.onChange(p.phone);
       }
     },
   });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the country is guessed once, when the field first shows
   useEffect(() => {
     const detectCountry = () => {
-      const languages = typeof navigator !== "undefined" ? (navigator.languages || [navigator.language] || []) : [];
+      const languages = typeof navigator !== "undefined" ? navigator.languages || [navigator.language] || [] : [];
       for (const lang of languages) {
         if (lang.includes("-")) {
           const code = lang.split("-")[1]?.toLowerCase();
@@ -72,15 +80,24 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
       try {
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const tzMap: Record<string, string> = {
-          'Asia/Dubai': 'ae', 'Asia/Muscat': 'om', 'Asia/Riyadh': 'sa', 'Asia/Kuwait': 'kw', 'Asia/Qatar': 'qa', 'Asia/Bahrain': 'bh',
-          'Asia/Kolkata': 'in', 'Asia/Calcutta': 'in', 'Europe/London': 'gb', 'Europe/Paris': 'fr', 'America/New_York': 'us'
+          "Asia/Dubai": "ae",
+          "Asia/Muscat": "om",
+          "Asia/Riyadh": "sa",
+          "Asia/Kuwait": "kw",
+          "Asia/Qatar": "qa",
+          "Asia/Bahrain": "bh",
+          "Asia/Kolkata": "in",
+          "Asia/Calcutta": "in",
+          "Europe/London": "gb",
+          "Europe/Paris": "fr",
+          "America/New_York": "us",
         };
-        if (tz.includes('Dubai') || tz.includes('Muscat') || tz.includes('Riyadh')) return 'ae';
-        if (tz.includes('Kolkata') || tz.includes('Calcutta')) return 'in';
-        if (tz.includes('London')) return 'gb';
-        if (tz.includes('America')) return 'us';
+        if (tz.includes("Dubai") || tz.includes("Muscat") || tz.includes("Riyadh")) return "ae";
+        if (tz.includes("Kolkata") || tz.includes("Calcutta")) return "in";
+        if (tz.includes("London")) return "gb";
+        if (tz.includes("America")) return "us";
         if (tzMap[tz]) return tzMap[tz];
-      } catch (e) { }
+      } catch {}
 
       return "ae"; // Brand default
     };
@@ -111,17 +128,10 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
   const filteredCountries = useMemo(() => {
     if (!searchQuery) return countries;
     const lowerQuery = searchQuery.toLowerCase();
-    return countries.filter(
-      (c) =>
-        c.name.toLowerCase().includes(lowerQuery) ||
-        c.dialCode.includes(lowerQuery)
-    );
+    return countries.filter((c) => c.name.toLowerCase().includes(lowerQuery) || c.dialCode.includes(lowerQuery));
   }, [countries, searchQuery]);
 
-  const labelClasses = cn(
-    "text-sm font-sans text-slate-900 mb-2 ml-1 transition-colors group-focus-within:text-luxury-gold",
-    labelClassName
-  );
+  const labelClasses = cn(FIELD_LABEL_CLASS, labelClassName);
 
   return (
     <div className={cn("flex flex-col group", wrapperClassName)}>
@@ -132,12 +142,14 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
       )}
 
       <div className="relative" ref={dropdownRef}>
-        <div className={cn(
-          "flex items-center transition-colors border border-gray-100 rounded-none! overflow-hidden bg-white",
-          className,
-          fieldError ? "border-red-500! bg-red-50!" : "",
-          disabled ? "bg-gray-100! cursor-not-allowed" : "focus-within:border-gold!"
-        )}>
+        <div
+          className={cn(
+            "flex items-center transition-colors border border-gray-100 rounded-none! overflow-hidden bg-white",
+            className,
+            fieldError ? "border-red-500! bg-red-50!" : "",
+            disabled ? "bg-gray-100! cursor-not-allowed" : "focus-within:border-gold!",
+          )}
+        >
           {/* Custom Country Selector Button */}
           <button
             type="button"
@@ -145,7 +157,7 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
             onClick={() => !disabled && setIsOpen(!isOpen)}
             className={cn(
               "px-3 flex items-center gap-1 border-r border-gray-100/50 hover:bg-gray-50 transition-colors h-full",
-              disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+              disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
             )}
           >
             <FlagImage iso2={currentCountry.iso2} size={20} />
@@ -165,7 +177,7 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
             disabled={disabled}
             className={cn(
               "flex-1 bg-transparent border-none! text-sm! font-sans! focus:outline-none placeholder:text-gray-300 px-3 py-2.5 h-full",
-              disabled ? "text-gray-400! cursor-not-allowed!" : ""
+              disabled ? "text-gray-400! cursor-not-allowed!" : "",
             )}
           />
         </div>
@@ -177,6 +189,7 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
                 <input
+                  // biome-ignore lint/a11y/noAutofocus: the search box of a list the user just opened
                   autoFocus
                   type="text"
                   placeholder="Search country..."
@@ -194,7 +207,7 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
                     type="button"
                     className={cn(
                       "w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors group",
-                      currentCountry.iso2 === country.iso2 ? "bg-slate-50" : "hover:bg-slate-50 hover:text-gold"
+                      currentCountry.iso2 === country.iso2 ? "bg-slate-50" : "hover:bg-slate-50 hover:text-gold",
                     )}
                     onClick={() => {
                       isInteractedRef.current = true;
@@ -204,21 +217,19 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
                     }}
                   >
                     <FlagImage iso2={country.iso2} size={18} />
-                    <span className={cn(
-                      "flex-1 text-sm font-sans transition-colors",
-                      currentCountry.iso2 === country.iso2 ? "text-gold font-medium" : "text-slate-700"
-                    )}>
+                    <span
+                      className={cn(
+                        "flex-1 text-sm font-sans transition-colors",
+                        currentCountry.iso2 === country.iso2 ? "text-gold font-medium" : "text-slate-700",
+                      )}
+                    >
                       {country.name}
                     </span>
-                    <span className="text-xs font-mono text-slate-400">
-                      +{country.dialCode}
-                    </span>
+                    <span className="text-xs font-mono text-slate-400">+{country.dialCode}</span>
                   </button>
                 ))
               ) : (
-                <div className="px-4 py-8 text-center text-xs text-gray-400 font-sans">
-                  No countries found
-                </div>
+                <div className="px-4 py-8 text-center text-xs text-gray-400 font-sans">No countries found</div>
               )}
             </div>
           </div>

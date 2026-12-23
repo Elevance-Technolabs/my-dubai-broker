@@ -1,7 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
-import { cacheAccess, getCachedAccess } from "../lib/accessCache.js";
 import { UserRole } from "../../generated/prisma/enums.js";
+import { cacheAccess, getCachedAccess } from "../lib/accessCache.js";
 import { prisma } from "../prisma/client.js";
+import { sendError } from "../utils/response.js";
 
 // ============================================================
 // PERMISSION MATRIX
@@ -142,7 +143,7 @@ const ROLE_CAPABILITIES: Record<UserRole, Set<Capability>> = {
 	]),
 
 	[UserRole.agent]: new Set<Capability>([
-		"listings.create_draft",    // if granted by owner
+		"listings.create_draft", // if granted by owner
 		"listings.edit",
 		"leads.view_own",
 		"performance.view_own",
@@ -169,17 +170,25 @@ export const roleHas = (role: UserRole, capability: Capability): boolean => {
 export const requireRole = (...roles: UserRole[]) => {
 	return (req: Request, res: Response, next: NextFunction) => {
 		if (!req.user) {
-			return res.status(401).json({ error: "Unauthorized" });
+			return sendError(res, "Unauthorized: Please log in.", 401);
 		}
-		const userRole = req.user.role as UserRole;
+		const userRole = req.user.role;
 		if (!roles.includes(userRole)) {
-			return res.status(403).json({
-				error: "Forbidden",
-				message: `This action requires one of the following roles: ${roles.join(", ")}`,
-			});
+			return sendError(res, `This action requires one of the following roles: ${roles.join(", ")}`, 403);
 		}
 		return next();
 	};
+};
+
+const loadAccess = async (userId: string) => {
+	const row = await prisma.user.findUnique({
+		where: { id: userId },
+		select: { permissions: true, banned: true },
+	});
+	if (!row) return null;
+	const permissions = row.permissions as Record<string, boolean> | null;
+	cacheAccess(userId, permissions, row.banned);
+	return { permissions, banned: row.banned };
 };
 
 /**
@@ -193,22 +202,11 @@ export const requireRole = (...roles: UserRole[]) => {
  * permission change (or deactivation) takes effect on the very next request.
  */
 export const userHasCapability = async (userId: string, role: UserRole, capability: Capability) => {
-	let user = getCachedAccess(userId);
-	if (!user) {
-		const row = await prisma.user.findUnique({
-			where: { id: userId },
-			select: { permissions: true, banned: true },
-		});
-		if (!row) return false;
-		cacheAccess(userId, row.permissions as Record<string, boolean> | null, !!row.banned);
-		user = getCachedAccess(userId)!;
-	}
-	if (user.banned) return false;
+	const access = getCachedAccess(userId) ?? (await loadAccess(userId));
+	if (!access || access.banned) return false;
 
-	const override = (user.permissions as Record<string, boolean> | null)?.[capability];
-	if (typeof override === "boolean") return override;
-
-	return roleHas(role, capability);
+	const override = access.permissions?.[capability];
+	return typeof override === "boolean" ? override : roleHas(role, capability);
 };
 
 /**
@@ -218,16 +216,12 @@ export const userHasCapability = async (userId: string, role: UserRole, capabili
 export const requireCapability = (capability: Capability) => {
 	return async (req: Request, res: Response, next: NextFunction) => {
 		if (!req.user) {
-			return res.status(401).json({ error: "Unauthorized" });
+			return sendError(res, "Unauthorized: Please log in.", 401);
 		}
-		const userRole = req.user.role as UserRole;
+		const userRole = req.user.role;
 		const allowed = await userHasCapability(req.user.id, userRole, capability);
 		if (!allowed) {
-			return res.status(403).json({
-				error: "Forbidden",
-				message: "You do not have permission to perform this action.",
-				requiredCapability: capability,
-			});
+			return sendError(res, "You do not have permission to perform this action.", 403);
 		}
 		return next();
 	};
@@ -238,29 +232,19 @@ export const requireCapability = (capability: Capability) => {
  * the companyId being accessed (from req.params or req.body).
  * Admins and reviewers bypass this check.
  */
-export const requireCompanyMembership = (
-	req: Request,
-	res: Response,
-	next: NextFunction,
-) => {
+export const requireCompanyMembership = (req: Request, res: Response, next: NextFunction) => {
 	if (!req.user) {
-		return res.status(401).json({ error: "Unauthorized" });
+		return sendError(res, "Unauthorized: Please log in.", 401);
 	}
 
-	const userRole = req.user.role as UserRole;
+	const userRole = req.user.role;
 
 	// Platform staff can access any company
-	if (
-		userRole === UserRole.super_admin ||
-		userRole === UserRole.platform_reviewer
-	) {
+	if (userRole === UserRole.super_admin || userRole === UserRole.platform_reviewer) {
 		return next();
 	}
 
-	const companyId =
-		req.params.companyId ||
-		req.body?.companyId ||
-		req.query?.companyId as string;
+	const companyId = req.params.companyId || req.body?.companyId || (req.query?.companyId as string);
 
 	if (!companyId) {
 		return next(); // no company scoping on this route
@@ -268,10 +252,7 @@ export const requireCompanyMembership = (
 
 	const userCompanyId = req.user.companyId;
 	if (!userCompanyId || userCompanyId !== companyId) {
-		return res.status(403).json({
-			error: "Forbidden",
-			message: "You do not have access to this company's resources.",
-		});
+		return sendError(res, "You do not have access to this company's resources.", 403);
 	}
 
 	return next();
@@ -280,10 +261,7 @@ export const requireCompanyMembership = (
 /**
  * requirePlatformStaff — shorthand for super_admin | platform_reviewer.
  */
-export const requirePlatformStaff = requireRole(
-	UserRole.super_admin,
-	UserRole.platform_reviewer,
-);
+export const requirePlatformStaff = requireRole(UserRole.super_admin, UserRole.platform_reviewer);
 
 /**
  * requireCompanyOwnerOrManager — shorthand for roles that manage a company.
@@ -297,6 +275,10 @@ export const requireCompanyOwnerOrManager = requireRole(
 /** Platform reviewers work only on what a super admin assigned to them. */
 export const isReviewerOnly = (role?: string | null) => role === UserRole.platform_reviewer;
 
+/** Super admins and platform reviewers, as opposed to company users. */
+export const isPlatformStaff = (role?: string | null) =>
+	role === UserRole.super_admin || role === UserRole.platform_reviewer;
+
 /**
  * For platform reviewers, lets the request through only when the company or
  * listing in the URL is assigned to them; super admins and company users
@@ -304,20 +286,23 @@ export const isReviewerOnly = (role?: string | null) => role === UserRole.platfo
  */
 export const requireAssignedToReviewer = (kind: "company" | "listing", param = "id") => {
 	return async (req: Request, res: Response, next: NextFunction) => {
-		if (!req.user) return res.status(401).json({ error: "Unauthorized" });
+		if (!req.user) return sendError(res, "Unauthorized: Please log in.", 401);
 		if (!isReviewerOnly(req.user.role)) return next();
 		const id = req.params[param] as string | undefined;
 		if (!id) return next();
 		const row =
 			kind === "company"
-				? await prisma.company.findUnique({ where: { id }, select: { assignedReviewerId: true } })
-				: await prisma.listing.findUnique({ where: { id }, select: { assignedReviewerId: true } });
+				? await prisma.company.findUnique({
+						where: { id },
+						select: { assignedReviewerId: true },
+					})
+				: await prisma.listing.findUnique({
+						where: { id },
+						select: { assignedReviewerId: true },
+					});
 		if (!row) return next(); // the handler answers 404
 		if (row.assignedReviewerId !== req.user.id) {
-			return res.status(403).json({
-				error: "Forbidden",
-				message: `This ${kind} is not assigned to you.`,
-			});
+			return sendError(res, `This ${kind} is not assigned to you.`, 403);
 		}
 		return next();
 	};

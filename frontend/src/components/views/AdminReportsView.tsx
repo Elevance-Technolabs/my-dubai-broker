@@ -1,37 +1,29 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
-import { DEAL_TYPE_LABELS } from "@/services/deal.service";
+import Link from "next/link";
+import type React from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { SectionCard, StatTile } from "@/components/admin/Cards";
+import { DateField, FilterBar, FilterSelect } from "@/components/admin/Filters";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Spinner } from "@/components/admin/Spinner";
+import { CATEGORY_OPTIONS } from "@/data/filterOptions";
+import { daysAgo } from "@/lib/utils/dates";
+import { downloadCsv } from "@/lib/utils/downloadCsv";
+import { fmtGst, fmtMinutes, fmtMoney, fmtNumber, fmtPercent, humanize } from "@/lib/utils/format";
 import { AdminService } from "@/services/admin.service";
-import {
-  ActionButton,
-  CATEGORY_OPTIONS,
-  DateField,
-  FilterBar,
-  FilterSelect,
-  PageHeader,
-  SectionCard,
-  Spinner,
-  StatTile,
-  downloadCsv,
-  fmtGst,
-  fmtMinutes,
-  fmtMoney,
-  fmtNumber,
-  fmtPercent,
-  humanize,
-} from "@/components/admin/AdminUI";
+import { DEAL_TYPE_LABELS } from "@/services/deal.service";
+import type { ReportSummary } from "@/types/api/admin";
 
-const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 const defaultFilters = () => ({ from: daysAgo(30), to: daysAgo(0), category: "", companyId: "" });
 
 /** Listing, company, lead and performance reports with export (Super Admin). */
 export default function AdminReportsView() {
   const [filters, setFilters] = useState(defaultFilters);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ReportSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [companies, setCompanies] = useState<{ value: string; label: string }[]>([]);
 
@@ -42,7 +34,7 @@ export default function AdminReportsView() {
     }
     setLoading(true);
     const res = await AdminService.getReportSummary(filters);
-    if (res.success) setData(res.data);
+    if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load reports");
     setLoading(false);
   }, [filters]);
@@ -53,14 +45,14 @@ export default function AdminReportsView() {
 
   useEffect(() => {
     AdminService.getCompanies({ limit: 100, sort: "name" }).then(
-      (r) => r.success && setCompanies((r.data?.companies ?? []).map((c: any) => ({ value: c.id, label: c.name }))),
+      (r) => r.success && setCompanies((r.data?.companies ?? []).map((c) => ({ value: c.id, label: c.name }))),
     );
   }, []);
 
   const exportType = (type: string) =>
     downloadCsv(`/admin/reports/export/${type}`, filters, `${type}-report-${filters.from}-to-${filters.to}.csv`);
 
-  const max = Math.max(1, ...(data?.daily ?? []).map((d: any) => Math.max(d.views, d.enquiries)));
+  const max = Math.max(1, ...(data?.daily ?? []).map((d) => Math.max(d.views, d.enquiries)));
   // Every figure opens the records behind it, with the same period and filters.
   const q = (extra: Record<string, string>) => {
     const p = new URLSearchParams();
@@ -91,11 +83,25 @@ export default function AdminReportsView() {
       <FilterBar onReset={() => setFilters(defaultFilters())}>
         <DateField label="From" value={filters.from} onChange={(v) => setFilters((f) => ({ ...f, from: v }))} />
         <DateField label="To" value={filters.to} onChange={(v) => setFilters((f) => ({ ...f, to: v }))} />
-        <FilterSelect label="Category" value={filters.category} onChange={(v) => setFilters((f) => ({ ...f, category: v }))} options={CATEGORY_OPTIONS} />
-        <FilterSelect label="Company" value={filters.companyId} onChange={(v) => setFilters((f) => ({ ...f, companyId: v }))} options={companies} />
-        <div className="flex gap-1 ml-auto">
+        <FilterSelect
+          label="Category"
+          value={filters.category}
+          onChange={(v) => setFilters((f) => ({ ...f, category: v }))}
+          options={CATEGORY_OPTIONS}
+        />
+        <FilterSelect
+          label="Company"
+          value={filters.companyId}
+          onChange={(v) => setFilters((f) => ({ ...f, companyId: v }))}
+          options={companies}
+        />
+        <div className="flex flex-wrap gap-1 sm:ml-auto">
           {[7, 30, 90].map((n) => (
-            <ActionButton key={n} className="h-10" onClick={() => setFilters((f) => ({ ...f, from: daysAgo(n), to: daysAgo(0) }))}>
+            <ActionButton
+              key={n}
+              className="h-10"
+              onClick={() => setFilters((f) => ({ ...f, from: daysAgo(n), to: daysAgo(0) }))}
+            >
               Last {n} days
             </ActionButton>
           ))}
@@ -106,60 +112,111 @@ export default function AdminReportsView() {
         <Spinner />
       ) : !data ? null : (
         <div className="space-y-6">
-          <p className="text-xs text-slate-500">Data as of {fmtGst(data.generatedAt)} · staff views and repeated self-views are excluded.</p>
+          <p className="text-xs text-slate-500">
+            Data as of {fmtGst(data.generatedAt)} · staff views and repeated self-views are excluded.
+          </p>
 
           {data.exceptions && (
             <SectionCard title="Needs attention now">
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-                <ExceptionTile label="Overdue responses" value={data.exceptions.overdueResponses} href={leadsHref({ response: "overdue", dateFrom: "", dateTo: "" })} />
-                <ExceptionTile label="Overdue follow-ups" value={data.exceptions.overdueFollowUps} href={leadsHref({ followUp: "overdue", dateFrom: "", dateTo: "" })} />
-                <ExceptionTile label="Reviews over 48 h" value={data.exceptions.reviewsOverdue} href="/admin/listing-approvals" />
-                <ExceptionTile label="Availability not reconfirmed" value={data.exceptions.availabilityOverdue} href={listingsHref({ flagged: "true" })} />
-                <ExceptionTile label="Expired but still live" value={data.exceptions.expiredButLive} href={listingsHref({ flagged: "true" })} />
-                <ExceptionTile label="Rejected deal claims" value={data.exceptions.rejectedDeals} href="/admin/deals?status=REJECTED" />
+                <ExceptionTile
+                  label="Overdue responses"
+                  value={data.exceptions.overdueResponses}
+                  href={leadsHref({ response: "overdue", dateFrom: "", dateTo: "" })}
+                />
+                <ExceptionTile
+                  label="Overdue follow-ups"
+                  value={data.exceptions.overdueFollowUps}
+                  href={leadsHref({ followUp: "overdue", dateFrom: "", dateTo: "" })}
+                />
+                <ExceptionTile
+                  label="Reviews over 48 h"
+                  value={data.exceptions.reviewsOverdue}
+                  href="/admin/listing-approvals"
+                />
+                <ExceptionTile
+                  label="Availability not reconfirmed"
+                  value={data.exceptions.availabilityOverdue}
+                  href={listingsHref({ flagged: "true" })}
+                />
+                <ExceptionTile
+                  label="Expired but still live"
+                  value={data.exceptions.expiredButLive}
+                  href={listingsHref({ flagged: "true" })}
+                />
+                <ExceptionTile
+                  label="Rejected deal claims"
+                  value={data.exceptions.rejectedDeals}
+                  href="/admin/deals?status=REJECTED"
+                />
               </div>
             </SectionCard>
           )}
 
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
             <StatTile label="Impressions" value={fmtNumber(data.performance.impressions)} />
-            <StatTile label="Listing views" value={fmtNumber(data.performance.views)} hint={`CTR ${fmtPercent(data.performance.clickThroughRate)}`} />
+            <StatTile
+              label="Listing views"
+              value={fmtNumber(data.performance.views)}
+              hint={`CTR ${fmtPercent(data.performance.clickThroughRate)}`}
+            />
             <StatTile label="Contact clicks" value={fmtNumber(data.performance.contacts)} />
-            <StatTile label="Enquiries" value={fmtNumber(data.performance.enquiries)} hint={`${data.leads.duplicates} duplicates excluded`} />
-            <StatTile label="Enquiry conversion" value={fmtPercent(data.performance.conversionRate)} hint="Enquiries ÷ views" />
+            <StatTile
+              label="Enquiries"
+              value={fmtNumber(data.performance.enquiries)}
+              hint={`${data.leads.duplicates} duplicates excluded`}
+            />
+            <StatTile
+              label="Enquiry conversion"
+              value={fmtPercent(data.performance.conversionRate)}
+              hint="Enquiries ÷ views"
+            />
             <StatTile label="Qualified rate" value={fmtPercent(data.leads.qualifiedRate)} />
           </div>
 
           {data.funnel && (
             <SectionCard title="Enquiry funnel">
               <div className="space-y-3">
-                {data.funnel.map((s: any, i: number) => {
-                  const top = Math.max(1, data.funnel[0].count, ...data.funnel.map((x: any) => x.count));
+                {data.funnel.map((s, i) => {
+                  const top = Math.max(1, data.funnel[0].count, ...data.funnel.map((x) => x.count));
                   const prev = i > 0 ? data.funnel[i - 1].count : null;
                   return (
                     <div key={s.key} className="grid grid-cols-[140px_1fr_120px] items-center gap-4 text-sm">
                       <span className="text-slate-700">{s.label}</span>
                       <div className="h-6 bg-slate-50">
-                        <div className="h-full bg-gold/80" style={{ width: `${Math.max(s.count ? 1 : 0, (s.count / top) * 100)}%` }} />
+                        <div
+                          className="h-full bg-gold/80"
+                          style={{ width: `${Math.max(s.count ? 1 : 0, (s.count / top) * 100)}%` }}
+                        />
                       </div>
                       <span className="text-right">
                         <span className="font-medium text-luxury-black">{fmtNumber(s.count)}</span>
-                        {prev ? <span className="text-xs text-slate-500 ml-2">{fmtPercent(s.count / prev)}</span> : null}
+                        {prev ? (
+                          <span className="text-xs text-slate-500 ml-2">{fmtPercent(s.count / prev)}</span>
+                        ) : null}
                       </span>
                     </div>
                   );
                 })}
               </div>
-              <p className="text-xs text-slate-500 mt-3">Percentages are of the step above. Responded = a logged call, WhatsApp, email or meeting.</p>
+              <p className="text-xs text-slate-500 mt-3">
+                Percentages are of the step above. Responded = a logged call, WhatsApp, email or meeting.
+              </p>
             </SectionCard>
           )}
 
           <SectionCard title="Daily views and enquiries">
             <div className="flex items-end gap-px h-44">
-              {data.daily.map((d: any) => (
-                <div key={d.date} className="flex-1 flex flex-col justify-end gap-px" title={`${d.date}: ${d.views} views, ${d.enquiries} enquiries`}>
+              {data.daily.map((d) => (
+                <div
+                  key={d.date}
+                  className="flex-1 flex flex-col justify-end gap-px"
+                  title={`${d.date}: ${d.views} views, ${d.enquiries} enquiries`}
+                >
                   <div className="bg-slate-800/80 rounded-sm" style={{ height: `${(d.views / max) * 100}%` }} />
-                  {d.enquiries > 0 && <div className="bg-gold rounded-sm" style={{ height: `${(d.enquiries / max) * 100}%` }} />}
+                  {d.enquiries > 0 && (
+                    <div className="bg-gold rounded-sm" style={{ height: `${(d.enquiries / max) * 100}%` }} />
+                  )}
                 </div>
               ))}
             </div>
@@ -183,13 +240,19 @@ export default function AdminReportsView() {
               <div className="border-t border-slate-100 mt-4 pt-4">
                 <Breakdown rows={data.listings.byPublication} hrefFor={(k) => listingsHref({ publicationStatus: k })} />
               </div>
-              <p className="text-sm text-slate-600 mt-4">New in period: <span className="font-bold">{data.listings.newInRange}</span></p>
+              <p className="text-sm text-slate-600 mt-4">
+                New in period: <span className="font-bold">{data.listings.newInRange}</span>
+              </p>
             </SectionCard>
             <SectionCard title="Companies" actions={<DrillLink href="/admin/companies" />}>
               <Breakdown rows={data.companies.byStatus} hrefFor={(k) => `/admin/companies?status=${k}`} />
-              <p className="text-sm text-slate-600 mt-4">New in period: <span className="font-bold">{data.companies.newInRange}</span></p>
+              <p className="text-sm text-slate-600 mt-4">
+                New in period: <span className="font-bold">{data.companies.newInRange}</span>
+              </p>
               <div className="border-t border-slate-100 mt-4 pt-4">
-                <p className="text-[10px] uppercase tracking-widest font-medium text-slate-500 mb-2">Listings by category</p>
+                <p className="text-[10px] uppercase tracking-widest font-medium text-slate-500 mb-2">
+                  Listings by category
+                </p>
                 <Breakdown
                   rows={data.listings.byCategory}
                   labels={Object.fromEntries(CATEGORY_OPTIONS.map((o) => [o.value, o.label]))}
@@ -201,11 +264,13 @@ export default function AdminReportsView() {
 
           {data.verifiedDeals && (
             <SectionCard title="Verified MDB deals" actions={<DrillLink href="/admin/deals?status=APPROVED" />}>
-              <p className="text-xs text-slate-500 mb-4">Only deals verified by the platform count. Transaction date within the period.</p>
+              <p className="text-xs text-slate-500 mb-4">
+                Only deals verified by the platform count. Transaction date within the period.
+              </p>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {data.verifiedDeals.totals.length ? (
                   <div className="space-y-1 text-sm">
-                    {data.verifiedDeals.totals.map((t: any) => (
+                    {data.verifiedDeals.totals.map((t) => (
                       <Line
                         key={`${t.dealType}-${t.currency}`}
                         label={`${DEAL_TYPE_LABELS[t.dealType as keyof typeof DEAL_TYPE_LABELS] ?? humanize(t.dealType)} (${t.count})`}
@@ -261,10 +326,13 @@ export default function AdminReportsView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {data.topListings.map((l: any) => (
+                  {data.topListings.map((l) => (
                     <tr key={l.id}>
                       <td className="py-2">
-                        <Link href={`/admin/listings?listing=${l.id}`} className="hover:text-luxury-gold underline-offset-2 hover:underline">
+                        <Link
+                          href={`/admin/listings?listing=${l.id}`}
+                          className="hover:text-luxury-gold underline-offset-2 hover:underline"
+                        >
                           {l.title}
                         </Link>{" "}
                         <span className="text-xs text-slate-500">{l.publicRef}</span>
@@ -287,7 +355,10 @@ export default function AdminReportsView() {
 
 function DrillLink({ href }: { href: string }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1 text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold">
+    <Link
+      href={href}
+      className="inline-flex items-center gap-1 text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold"
+    >
       Open records <ArrowRight size={11} aria-hidden="true" />
     </Link>
   );
@@ -303,7 +374,9 @@ function ExceptionTile({ label, value, href }: { label: string; value: number; h
       }
     >
       <p className="text-[10px] uppercase tracking-widest text-gray-500">{label}</p>
-      <p className={"text-2xl font-serif mt-1 " + (value > 0 ? "text-rose-600" : "text-luxury-black")}>{fmtNumber(value)}</p>
+      <p className={`text-2xl font-serif mt-1 ${value > 0 ? "text-rose-600" : "text-luxury-black"}`}>
+        {fmtNumber(value)}
+      </p>
     </Link>
   );
 }
@@ -333,14 +406,24 @@ function ComparisonTable({
   enquiriesHref: (r: ComparisonRow) => string;
 }) {
   if (!rows.length) return <p className="text-sm text-slate-500">No data in this period.</p>;
-  const headers = [first, ...(extra ? [extra.header] : []), "Enquiries", "Answered in time", "Avg first response", "Won", "Verified deals"];
+  const headers = [
+    first,
+    ...(extra ? [extra.header] : []),
+    "Enquiries",
+    "Answered in time",
+    "Avg first response",
+    "Won",
+    "Verified deals",
+  ];
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm min-w-[720px]">
         <thead>
           <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500">
             {headers.map((h) => (
-              <th key={h} className="py-2 pr-4 font-bold">{h}</th>
+              <th key={h} className="py-2 pr-4 font-bold">
+                {h}
+              </th>
             ))}
           </tr>
         </thead>
@@ -388,7 +471,10 @@ function Breakdown({
         <div key={key}>
           <div className="flex justify-between text-sm">
             {hrefFor ? (
-              <Link href={hrefFor(key)} className="text-slate-700 hover:text-luxury-gold underline-offset-2 hover:underline">
+              <Link
+                href={hrefFor(key)}
+                className="text-slate-700 hover:text-luxury-gold underline-offset-2 hover:underline"
+              >
                 {labels?.[key] ?? humanize(key)}
               </Link>
             ) : (

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_ORIGINAL_IMAGE_BYTES } from "@/lib/utils/imageOptimize";
 import { isPlayableVideoLink } from "@/lib/utils/videoEmbed";
 import { Currency } from "@/types/enums";
+import type { ListingRecord } from "@/types/listingRecord";
 import {
   emailField,
   numberField,
@@ -159,15 +160,15 @@ export const toLocationPayload = (data: {
 });
 
 /** Edit form: the location as the listing has it now. */
-export const fromListingLocation = (listing: any) => ({
-  country: listing.location?.country ?? "",
-  city: listing.location?.city ?? "",
-  area: listing.location?.area ?? "",
-  address: listing.location?.address ?? "",
-  hideExactLocation: !!listing.location?.hideExactLocation,
-  latitude: listing.location?.lat ?? undefined,
-  longitude: listing.location?.lng ?? undefined,
-  operatingBase: listing.location?.operatingBase ?? "",
+export const fromListingLocation = ({ location }: Pick<ListingRecord, "location">) => ({
+  country: location.country ?? "",
+  city: location.city ?? "",
+  area: location.area ?? "",
+  address: location.address ?? "",
+  hideExactLocation: !!location.hideExactLocation,
+  latitude: location.lat ?? undefined,
+  longitude: location.lng ?? undefined,
+  operatingBase: location.operatingBase ?? "",
 });
 
 /** Edit form: the listing's photos, cover first. */

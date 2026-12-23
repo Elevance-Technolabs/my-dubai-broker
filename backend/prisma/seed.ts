@@ -1,10 +1,5 @@
+import { CompanyCategory, CompanyOnboardingStep, CompanyStatus, UserRole } from "../generated/prisma/enums.js";
 import { hashPassword } from "../src/lib/password.js";
-import {
-	CompanyStatus,
-	CompanyOnboardingStep,
-	CompanyCategory,
-	UserRole,
-} from "../generated/prisma/enums.js";
 import { prisma } from "../src/prisma/client.js";
 
 async function main() {

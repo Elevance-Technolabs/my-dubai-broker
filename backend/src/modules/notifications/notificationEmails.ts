@@ -1,5 +1,7 @@
 import { emailConfigured, emailTemplates, sendEmail, siteUrl } from "../../lib/email.js";
+import { logger } from "../../lib/logger.js";
 import { prisma } from "../../prisma/client.js";
+import { DAY_MS } from "../../utils/time.js";
 
 /**
  * Emails each notification once, when it is first raised.
@@ -14,7 +16,7 @@ import { prisma } from "../../prisma/client.js";
 
 const INTERVAL_MS = 30_000;
 const BATCH_SIZE = 50;
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const MAX_AGE_MS = DAY_MS;
 const STAFF_ROLES = ["super_admin", "platform_reviewer"];
 
 export const sendPendingNotificationEmails = async () => {
@@ -22,7 +24,10 @@ export const sendPendingNotificationEmails = async () => {
 
 	// Too old to be useful: drop them rather than email yesterday's news.
 	await prisma.notification.updateMany({
-		where: { emailPending: true, createdAt: { lt: new Date(Date.now() - MAX_AGE_MS) } },
+		where: {
+			emailPending: true,
+			createdAt: { lt: new Date(Date.now() - MAX_AGE_MS) },
+		},
 		data: { emailPending: false },
 	});
 
@@ -51,7 +56,11 @@ export const sendPendingNotificationEmails = async () => {
 		const fallback = STAFF_ROLES.includes(n.user.role) ? "/admin-login" : "/login";
 		const result = await sendEmail({
 			to: n.user.email,
-			...emailTemplates.notification({ title: n.title, body: n.body, url: siteUrl(n.actionUrl ?? fallback) }),
+			...emailTemplates.notification({
+				title: n.title,
+				body: n.body,
+				url: siteUrl(n.actionUrl ?? fallback),
+			}),
 			idempotencyKey: `notification-${n.id}`,
 		});
 
@@ -62,7 +71,10 @@ export const sendPendingNotificationEmails = async () => {
 			});
 		} else if (!result.permanent) {
 			// Worth another try on the next run (same idempotency key, so never twice).
-			await prisma.notification.update({ where: { id: n.id }, data: { emailPending: true } });
+			await prisma.notification.update({
+				where: { id: n.id },
+				data: { emailPending: true },
+			});
 		}
 	}
 };
@@ -75,7 +87,7 @@ export const startNotificationEmailJob = () => {
 		try {
 			await sendPendingNotificationEmails();
 		} catch (error) {
-			console.error("[email] Notification emails failed:", error);
+			logger.error({ err: error }, "[email] Notification emails failed");
 		} finally {
 			running = false;
 		}

@@ -1,53 +1,5 @@
 import { z } from "zod";
-import {
-	CompanyCategory,
-	CompanyOnboardingStep,
-} from "../../../generated/prisma/client.js";
-
-export const onboardingStep2Schema = z.object({
-	tradeLicenseUploadId: z.string().uuid().optional(),
-	reraLicenseUploadId: z.string().uuid().optional(),
-	brn: z.string().optional(),
-	emiratesIdUploadId: z.string().uuid().optional(),
-	passportUploadId: z.string().uuid().optional(),
-	showroomRegistrationUploadId: z.string().uuid().optional(),
-	carDealerLicenseUploadId: z.string().uuid().optional(),
-	marineTradeLicenseUploadId: z.string().uuid().optional(),
-	boatDealerCertificateUploadId: z.string().uuid().optional(),
-	aviationDealerLicenseUploadId: z.string().uuid().optional(),
-	aocOperatorDocumentUploadId: z.string().uuid().optional(),
-});
-
-export const onboardingStep4Schema = z.object({
-	name: z.string("Company name is required").min(1, "Company name is required").optional(),
-	description: z
-		.string()
-		.min(10, "Description should be at least 10 characters")
-		.optional(),
-	address: z.string().min(5, "Address must be at least 5 characters").optional(),
-	contactEmail: z.string().email("Contact email must be a valid email address").optional(),
-	contactPhone: z.string().min(5, "Contact phone must be at least 5 characters").optional(),
-	websiteUrl: z
-		.string()
-		.url("Website must be a valid URL (including https://)")
-		.optional()
-		.or(z.literal("")),
-	socialMedia: z
-		.record(z.string(), z.string().url("Enter a valid URL (including https://)").or(z.literal("")))
-		.optional(),
-	companyLogoUploadId: z.string().uuid().optional(),
-	coverImageUploadId: z.string().uuid().optional(),
-	listingLogoUploadId: z.string().uuid().optional(),
-	languages: z
-		.array(z.string())
-		.min(1, "At least one language must be selected")
-		.optional(),
-	ownerEmail: z.string().email("Owner email must be a valid email address").optional(),
-	password: z
-		.string()
-		.min(8, "Password must be at least 8 characters")
-		.optional(),
-});
+import { CompanyCategory } from "../../../generated/prisma/enums.js";
 
 export const updateUserPermissionsSchema = z.object({
 	permissions: z.record(z.string(), z.boolean()),
@@ -55,10 +7,7 @@ export const updateUserPermissionsSchema = z.object({
 
 export const onboardingSchema = z.object({
 	// Step 1: the one category the company sells in (fixed after sign-up)
-	category: z.enum(
-		Object.values(CompanyCategory) as [string, ...string[]],
-		"Choose the category you sell in",
-	),
+	category: z.enum(CompanyCategory, "Choose the category you sell in"),
 
 	// Step 2: Business Verification
 	tradeLicenseUploadId: z.string().uuid().optional(),
@@ -92,35 +41,27 @@ export const onboardingSchema = z.object({
 						.refine((v) => v === "" || !Number.isNaN(new Date(v).getTime()), "Enter a valid expiry date")
 						.optional(),
 				})
-				.refine(
-					(d) => !d.issueDate || !d.expiryDate || new Date(d.expiryDate) > new Date(d.issueDate),
-					{ message: "Expiry date must be after the issue date", path: ["expiryDate"] },
-				),
+				.refine((d) => !d.issueDate || !d.expiryDate || new Date(d.expiryDate) > new Date(d.issueDate), {
+					message: "Expiry date must be after the issue date",
+					path: ["expiryDate"],
+				}),
 		)
 		.optional(),
 
 	// Step 4: Company Profile
 	name: z.string("Company name is required").min(1, "Company name is required"),
-	description: z
-		.string()
-		.min(10, "Description should be at least 10 characters"),
+	description: z.string().min(10, "Description should be at least 10 characters"),
 	address: z.string().min(5, "Address must be at least 5 characters"),
 	contactEmail: z.string().email("Contact email must be a valid email address"),
 	contactPhone: z.string().min(5, "Contact phone must be at least 5 characters"),
-	websiteUrl: z
-		.string()
-		.url("Website must be a valid URL (including https://)")
-		.optional()
-		.or(z.literal("")),
+	websiteUrl: z.string().url("Website must be a valid URL (including https://)").optional().or(z.literal("")),
 	socialMedia: z
 		.record(z.string(), z.string().url("Enter a valid URL (including https://)").or(z.literal("")))
 		.optional(),
 	companyLogoUploadId: z.string().uuid().optional(),
 	coverImageUploadId: z.string().uuid().optional(),
 	listingLogoUploadId: z.string().uuid().optional(),
-	languages: z
-		.array(z.string())
-		.min(1, "At least one language must be selected"),
+	languages: z.array(z.string()).min(1, "At least one language must be selected"),
 	ownerEmail: z.string().email("Owner email must be a valid email address"),
 	password: z.string().min(8, "Password must be at least 8 characters"),
 });
@@ -131,4 +72,11 @@ export const onboardingSchema = z.object({
  * category (fixed at sign-up). New uploads replace the document of the
  * same type.
  */
-export const resubmitRegistrationSchema = onboardingSchema.omit({ ownerEmail: true, password: true, category: true });
+export const resubmitRegistrationSchema = onboardingSchema.omit({
+	ownerEmail: true,
+	password: true,
+	category: true,
+});
+
+export type OnboardingData = z.infer<typeof onboardingSchema>;
+export type ResubmissionData = z.infer<typeof resubmitRegistrationSchema>;

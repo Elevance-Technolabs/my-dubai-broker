@@ -1,31 +1,30 @@
 "use client";
 
+import {
+  Ban,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Copy,
+  Mail,
+  ShieldCheck,
+  ShieldOff,
+  UserPlus,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  UserPlus,
-  Mail,
-  Copy,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  Ban,
-  ShieldOff,
-  ShieldCheck,
-  ChevronDown,
-} from "lucide-react";
-import { cn } from "@/lib/utils/cn";
-import Button from "@/components/ui/Button";
-import { useSession } from "@/lib/auth-client";
-import {
-  InvitationService,
-  type Invitation,
-} from "@/services/invitation.service";
-import { inviteSchema } from "@/lib/schemas/accountSchemas";
-import { CompanyService, type CompanyUser } from "@/services/company.service";
-import { UserRole, COMPANY_MANAGEMENT_ROLES } from "@/types/enums";
-import { ActionButton, InlineSpinner, ReasonModal } from "@/components/admin/AdminUI";
+import { ActionButton } from "@/components/admin/ActionButton";
+import { ReasonModal } from "@/components/admin/ReasonModal";
+import { InlineSpinner } from "@/components/admin/Spinner";
 import TeamMemberDrawer from "@/components/dashboard/TeamMemberDrawer";
+import Button from "@/components/ui/Button";
+import { inviteSchema } from "@/lib/schemas/accountSchemas";
+import { useCurrentUser } from "@/lib/useCurrentUser";
+import { cn } from "@/lib/utils/cn";
+import { CompanyService, type CompanyUser } from "@/services/company.service";
+import { type Invitation, InvitationService } from "@/services/invitation.service";
+import { COMPANY_MANAGEMENT_ROLES, UserRole } from "@/types/enums";
 
 // The one concrete per-user permission override the plan calls for: an
 // owner/manager decides, per agent, whether that agent can submit listings
@@ -45,8 +44,7 @@ function inviteLinkFor(token: string) {
 function invitationStatus(invitation: Invitation) {
   if (invitation.acceptedAt) return { label: "Accepted", tone: "emerald" as const };
   if (invitation.revokedAt) return { label: "Revoked", tone: "slate" as const };
-  if (new Date(invitation.expiresAt) < new Date())
-    return { label: "Expired", tone: "rose" as const };
+  if (new Date(invitation.expiresAt) < new Date()) return { label: "Expired", tone: "rose" as const };
   return { label: "Pending", tone: "amber" as const };
 }
 
@@ -65,8 +63,7 @@ const STATUS_TEXT_COLOR: Record<"emerald" | "slate" | "rose" | "amber", string> 
 };
 
 export default function TeamPage() {
-  const { data: session } = useSession();
-  const userRole = (session?.user as any)?.role as UserRole | undefined;
+  const { role: userRole } = useCurrentUser();
   const canManage = !!userRole && COMPANY_MANAGEMENT_ROLES.includes(userRole);
   // Deactivation and permission overrides are owner-only in the backend's
   // permission matrix (company_manager has team.invite_users but not
@@ -107,14 +104,14 @@ export default function TeamPage() {
     }
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loaded once the role is known
   useEffect(() => {
     if (!canManage) {
       setIsLoading(false);
       return;
     }
     Promise.all([fetchInvitations(), fetchMembers()]).finally(() => setIsLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canManage, isOwner]);
+  }, [canManage]);
 
   const validateInvite = (nextEmail: string, nextRole: string) => {
     const result = inviteSchema.safeParse({ email: nextEmail.trim(), role: nextRole });
@@ -133,9 +130,7 @@ export default function TeamPage() {
     e.preventDefault();
     const problems = validateInvite(email, role);
     if (problems.email || problems.role) {
-      toast.error(
-        [problems.email, problems.role].filter(Boolean).join("; "),
-      );
+      toast.error([problems.email, problems.role].filter(Boolean).join("; "));
       return;
     }
     setIsSending(true);
@@ -143,9 +138,7 @@ export default function TeamPage() {
       const response = await InvitationService.create({
         email: email.trim(),
         role: role as UserRole,
-        ...(role === UserRole.AGENT && allowDirectSubmit
-          ? { permissions: { [SUBMIT_CAPABILITY]: true } }
-          : {}),
+        ...(role === UserRole.AGENT && allowDirectSubmit ? { permissions: { [SUBMIT_CAPABILITY]: true } } : {}),
       });
 
       if (response.success && response.data) {
@@ -200,7 +193,7 @@ export default function TeamPage() {
       toast.error(response.error || "Failed to deactivate user");
       return false;
     }
-    const moved = (response.data as any)?.reassignedLeads ?? 0;
+    const moved = response.data?.reassignedLeads ?? 0;
     toast.success(
       moved > 0
         ? `${member.name} deactivated. ${moved} open lead${moved === 1 ? "" : "s"} moved to you.`
@@ -264,7 +257,10 @@ export default function TeamPage() {
       <form onSubmit={handleInvite} className="mb-4 p-8 border border-gray-100">
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_14rem_auto] gap-x-6 gap-y-4 items-start">
           <div>
-            <label htmlFor="invite-email" className="block text-[10px] uppercase tracking-widest text-gray-500 mb-2 leading-4">
+            <label
+              htmlFor="invite-email"
+              className="block text-[10px] uppercase tracking-widest text-gray-500 mb-2 leading-4"
+            >
               Email address <span className="text-red-500">*</span>
             </label>
             <input
@@ -286,7 +282,10 @@ export default function TeamPage() {
           </div>
 
           <div>
-            <label htmlFor="invite-role" className="block text-[10px] uppercase tracking-widest text-gray-500 mb-2 leading-4">
+            <label
+              htmlFor="invite-role"
+              className="block text-[10px] uppercase tracking-widest text-gray-500 mb-2 leading-4"
+            >
               Role
             </label>
             <div className="relative">
@@ -302,14 +301,19 @@ export default function TeamPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <ChevronDown
+                size={16}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+              />
             </div>
             {inviteErrors.role && <p className="text-xs text-red-500 mt-1.5">{inviteErrors.role}</p>}
           </div>
 
           <div>
             {/* Same height as the labels beside it, so the button sits level with the inputs. */}
-            <span aria-hidden className="hidden md:block mb-2 leading-4 text-[10px]">&nbsp;</span>
+            <span aria-hidden className="hidden md:block mb-2 leading-4 text-[10px]">
+              &nbsp;
+            </span>
             <Button
               type="submit"
               variant="dark"
@@ -336,17 +340,14 @@ export default function TeamPage() {
       </form>
 
       <p className="text-[11px] text-gray-400 mb-16 flex items-center gap-1.5">
-        <Mail size={12} /> Email is sent via a placeholder service for now (check the backend
-        logs, not a real inbox) — the invite link is also copied to your clipboard so you can
-        share it directly until a real provider is wired in.
+        <Mail size={12} /> Email is sent via a placeholder service for now (check the backend logs, not a real inbox) —
+        the invite link is also copied to your clipboard so you can share it directly until a real provider is wired in.
       </p>
 
       {/* Active members: owner and managers open profiles; only the owner deactivates or changes permissions */}
       {canManage && (
         <div className="mb-16">
-          <h3 className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold mb-4">
-            Active Members
-          </h3>
+          <h3 className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold mb-4">Active Members</h3>
           {members.length === 0 ? (
             <div className="py-10 text-center text-gray-400 text-xs uppercase tracking-widest border border-gray-100">
               No team members yet
@@ -356,7 +357,10 @@ export default function TeamPage() {
               {members.map((member) => {
                 const canSubmitDirectly = member.permissions?.[SUBMIT_CAPABILITY] === true;
                 return (
-                  <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5">
+                  <div
+                    key={member.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5"
+                  >
                     <button
                       type="button"
                       onClick={() => setProfileId(member.id)}
@@ -417,7 +421,9 @@ export default function TeamPage() {
                               )}
                             />
                           </span>
-                          <span className={cn("w-6 text-left", canSubmitDirectly ? "text-luxury-gold" : "text-gray-400")}>
+                          <span
+                            className={cn("w-6 text-left", canSubmitDirectly ? "text-luxury-gold" : "text-gray-400")}
+                          >
                             {canSubmitDirectly ? "On" : "Off"}
                           </span>
                         </button>
@@ -425,7 +431,10 @@ export default function TeamPage() {
                       {isOwner &&
                         member.role !== "company_owner" &&
                         (member.banned ? (
-                          <ActionButton loading={busy[member.id] === "reactivate"} onClick={() => handleReactivate(member)}>
+                          <ActionButton
+                            loading={busy[member.id] === "reactivate"}
+                            onClick={() => handleReactivate(member)}
+                          >
                             Reactivate
                           </ActionButton>
                         ) : (
@@ -443,31 +452,22 @@ export default function TeamPage() {
       )}
 
       {/* Invitations list */}
-      <h3 className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold mb-4">
-        Pending Invitations
-      </h3>
+      <h3 className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold mb-4">Pending Invitations</h3>
       {isLoading ? (
         <div className="flex items-center justify-center py-20 text-gray-400">
           <div className="w-8 h-8 border-4 border-luxury-gold border-t-transparent rounded-full animate-spin" />
         </div>
       ) : invitations.length === 0 ? (
-        <div className="py-20 text-center text-gray-400 text-sm uppercase tracking-widest">
-          No invitations sent yet
-        </div>
+        <div className="py-20 text-center text-gray-400 text-sm uppercase tracking-widest">No invitations sent yet</div>
       ) : (
         <div className="border border-gray-100 divide-y divide-gray-100">
           {invitations.map((invitation) => {
             const status = invitationStatus(invitation);
             const isPending = status.label === "Pending";
             return (
-              <div
-                key={invitation.id}
-                className="flex items-center justify-between px-6 py-5"
-              >
+              <div key={invitation.id} className="flex items-center justify-between px-6 py-5">
                 <div>
-                  <p className="text-sm font-medium text-luxury-black">
-                    {invitation.email}
-                  </p>
+                  <p className="text-sm font-medium text-luxury-black">{invitation.email}</p>
                   <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-1">
                     {invitation.role.replace("_", " ")}
                   </p>
@@ -484,6 +484,7 @@ export default function TeamPage() {
                   {isPending && (
                     <>
                       <button
+                        type="button"
                         onClick={() => {
                           const link = inviteLinkFor(invitation.token);
                           navigator.clipboard?.writeText(link).catch(() => {});
@@ -495,6 +496,7 @@ export default function TeamPage() {
                         <Copy size={16} />
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleRevoke(invitation.id)}
                         className="text-[10px] uppercase tracking-widest text-gray-400 hover:text-red-600 transition-colors"
                       >
@@ -514,8 +516,9 @@ export default function TeamPage() {
         description={
           deactivating && (
             <>
-              <span className="font-medium text-luxury-black">{deactivating.name}</span> loses access immediately and is signed
-              out everywhere. Their listings stay with the company and their open leads move to you. You can reactivate them later.
+              <span className="font-medium text-luxury-black">{deactivating.name}</span> loses access immediately and is
+              signed out everywhere. Their listings stay with the company and their open leads move to you. You can
+              reactivate them later.
             </>
           )
         }

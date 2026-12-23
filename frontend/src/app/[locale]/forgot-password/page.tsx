@@ -1,18 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Input from "@/components/ui/Input";
-import {
-  forgotPasswordSchema,
-  type ForgotPasswordData,
-} from "@/lib/schemas/accountSchemas";
-import { summarizeFieldErrors } from "@/lib/utils/formErrors";
-import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import { type ForgotPasswordData, forgotPasswordSchema } from "@/lib/schemas/accountSchemas";
+import { summarizeFieldErrors } from "@/lib/utils/formErrors";
 import { FrontendAuthService } from "@/services/auth.service";
 
 export default function ForgotPasswordPage() {
@@ -59,28 +56,21 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-white">
       <div className="max-w-md w-full">
-        <h1 className="text-3xl font-serif text-luxury-black mb-3">
-          Reset your password
-        </h1>
+        <h1 className="text-3xl font-serif text-luxury-black mb-3">Reset your password</h1>
 
         {sent ? (
           <p className="text-sm text-gray-500">
-            If an account exists for <strong>{email}</strong>, we've sent a link to
-            reset your password. Check your inbox (and check the backend logs for now —
-            email delivery is a placeholder until a real provider is wired in).
+            If an account exists for <strong>{email}</strong>, we've sent a link to reset your password. Check your
+            inbox (and check the backend logs for now — email delivery is a placeholder until a real provider is wired
+            in).
           </p>
         ) : (
           <>
             <p className="text-sm text-gray-500 mb-8">
-              Enter the email address on your account and we'll send you a link to reset
-              your password.
+              Enter the email address on your account and we'll send you a link to reset your password.
             </p>
             <FormProvider {...methods}>
-              <form
-                onSubmit={methods.handleSubmit(onSubmit, onInvalid)}
-                className="space-y-5"
-                noValidate
-              >
+              <form onSubmit={methods.handleSubmit(onSubmit, onInvalid)} className="space-y-5" noValidate>
                 <Input
                   id="email"
                   type="email"

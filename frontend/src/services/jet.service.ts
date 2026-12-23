@@ -1,16 +1,13 @@
-import { JetFormData } from "@/lib/schemas/jetSchema";
+import type { JetFormData } from "@/lib/schemas/jetSchema";
 import { toCommonPayload } from "@/lib/schemas/listingBase";
-import { apiRequest, ApiResponse } from "../core/api";
-import { UploadService } from "@/services/upload.service";
+import { createListingFormService, saleOrCharter } from "./listingForm.service";
 
 // Jets are PRIVATE_AVIATION listings (asset type JET) on the unified /listings API.
 const toListingPayload = (data: JetFormData) => ({
   ...toCommonPayload(data),
   category: "PRIVATE_AVIATION",
   assetType: "JET",
-  ...(data.offeringType === "CHARTER"
-    ? { offeringType: "CHARTER", ...(data.rateBasis === "DAY" ? { dailyRate: data.price } : { charterRate: data.price }) }
-    : { offeringType: "SALE", salePrice: data.price }),
+  ...saleOrCharter(data),
   details: {
     manufacturer: data.manufacturer,
     model: data.model,
@@ -30,31 +27,4 @@ const toListingPayload = (data: JetFormData) => ({
   },
 });
 
-export const jetService = {
-  createJet: async (data: JetFormData): Promise<ApiResponse<any>> => {
-    return UploadService.sendWithPhotos(
-      "/listings",
-      "POST",
-      toListingPayload(data),
-    );
-  },
-  getJet: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest(`/listings/${id}`);
-  },
-  updateJet: async (
-    id: string,
-    data: JetFormData,
-  ): Promise<ApiResponse<any>> => {
-    return UploadService.sendWithPhotos(
-      `/listings/${id}`,
-      "PUT",
-      toListingPayload(data),
-    );
-  },
-  // Deleting keeps the listing on record as history (see listing.service).
-  deleteJet: async (id: string): Promise<ApiResponse<any>> => {
-    return apiRequest(`/listings/${id}`, {
-      method: "DELETE",
-    });
-  },
-};
+export const jetService = createListingFormService(toListingPayload);

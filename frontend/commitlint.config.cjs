@@ -19,10 +19,6 @@ module.exports = {
         "revert", // revert a previous commit
       ],
     ],
-    "subject-case": [
-      2,
-      "never",
-      ["sentence-case", "start-case", "pascal-case"],
-    ],
+    "subject-case": [2, "never", ["sentence-case", "start-case", "pascal-case"]],
   },
 };

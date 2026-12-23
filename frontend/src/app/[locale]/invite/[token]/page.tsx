@@ -1,25 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Input from "@/components/ui/Input";
-import {
-  acceptInvitationSchema,
-  type AcceptInvitationData,
-} from "@/lib/schemas/accountSchemas";
-import {
-  applyServerFieldErrors,
-  summarizeFieldErrors,
-} from "@/lib/utils/formErrors";
-import { useParams, useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { CheckCircle2, XCircle } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { FormProvider, useForm } from "react-hook-form";
+import { toast } from "sonner";
 import Button from "@/components/ui/Button";
-import {
-  InvitationService,
-  type InvitationPreview,
-} from "@/services/invitation.service";
+import Input from "@/components/ui/Input";
+import { type AcceptInvitationData, acceptInvitationSchema } from "@/lib/schemas/accountSchemas";
+import { applyServerFieldErrors, summarizeFieldErrors } from "@/lib/utils/formErrors";
+import { type InvitationPreview, InvitationService } from "@/services/invitation.service";
 
 const ROLE_LABELS: Record<string, string> = {
   super_admin: "Super Admin",
@@ -73,12 +64,7 @@ export default function AcceptInvitationPage() {
         setAccepted(true);
         toast.success("Account created. You can now sign in.");
       } else {
-        const unmapped = applyServerFieldErrors(
-          methods.setError,
-          response.fieldErrors,
-          {},
-          ["name", "password"],
-        );
+        const unmapped = applyServerFieldErrors(methods.setError, response.fieldErrors, {}, ["name", "password"]);
         toast.error(response.error || "Failed to accept invitation", {
           description: unmapped.length ? unmapped.join("; ") : undefined,
         });
@@ -107,12 +93,8 @@ export default function AcceptInvitationPage() {
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="max-w-md w-full text-center border border-gray-100 p-12">
           <XCircle size={40} className="text-rose-500 mx-auto mb-6" />
-          <h1 className="text-2xl font-serif text-luxury-black mb-3">
-            Invitation Unavailable
-          </h1>
-          <p className="text-sm text-gray-500">
-            {error || "This invitation could not be found."}
-          </p>
+          <h1 className="text-2xl font-serif text-luxury-black mb-3">Invitation Unavailable</h1>
+          <p className="text-sm text-gray-500">{error || "This invitation could not be found."}</p>
         </div>
       </div>
     );
@@ -123,9 +105,7 @@ export default function AcceptInvitationPage() {
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="max-w-md w-full text-center border border-gray-100 p-12">
           <CheckCircle2 size={40} className="text-emerald-500 mx-auto mb-6" />
-          <h1 className="text-2xl font-serif text-luxury-black mb-3">
-            You're all set
-          </h1>
+          <h1 className="text-2xl font-serif text-luxury-black mb-3">You're all set</h1>
           <p className="text-sm text-gray-500 mb-8">
             {invitation.isPlatformTeam
               ? "Your My Dubai Broker team account has been created."
@@ -158,11 +138,7 @@ export default function AcceptInvitationPage() {
         </p>
 
         <FormProvider {...methods}>
-          <form
-            onSubmit={methods.handleSubmit(onSubmit, onInvalid)}
-            className="space-y-5"
-            noValidate
-          >
+          <form onSubmit={methods.handleSubmit(onSubmit, onInvalid)} className="space-y-5" noValidate>
             <Input
               id="name"
               label="Full name"
@@ -186,12 +162,7 @@ export default function AcceptInvitationPage() {
               register={methods.register}
               labelClassName="text-[10px] uppercase tracking-widest text-gray-500"
             />
-            <Button
-              type="submit"
-              variant="dark"
-              disabled={isSubmitting}
-              className="w-full h-12"
-            >
+            <Button type="submit" variant="dark" disabled={isSubmitting} className="w-full h-12">
               {isSubmitting ? "Creating account..." : "Accept & Create Account"}
             </Button>
           </form>

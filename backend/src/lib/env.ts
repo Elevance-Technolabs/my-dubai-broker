@@ -1,15 +1,10 @@
 import { z } from "zod";
 
 const envSchema = z.object({
-	NODE_ENV: z
-		.enum(["development", "production", "test"])
-		.default("development"),
+	NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
 
 	PORT: z
-		.preprocess(
-			(val) => (val === "" || val === undefined ? undefined : val),
-			z.coerce.number().min(1).max(65535),
-		)
+		.preprocess((val) => (val === "" || val === undefined ? undefined : val), z.coerce.number().min(1).max(65535))
 		.default(4000),
 
 	R2_ACCOUNT_ID: z.string().min(1),
@@ -23,8 +18,8 @@ const envSchema = z.object({
 		.default("http://localhost:3000")
 		.transform((val) => val.split(",").map((origin) => origin.trim())),
 
-	// GOOGLE_CLIENT_ID: z.string(),
-	// GOOGLE_CLIENT_SECRET: z.string(),
+	// Off while the site is only used for internal testing; set to "on" for the public launch.
+	RATE_LIMIT: z.enum(["on", "off"]).default("off"),
 
 	// Used to build links inside outgoing emails (invites, notifications).
 	FRONTEND_URL: z.string().url().default("http://localhost:3000"),
