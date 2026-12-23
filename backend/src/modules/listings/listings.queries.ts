@@ -1,6 +1,8 @@
 import {
 	ApprovalStatus,
+	type AssetType,
 	type CompanyCategory,
+	type OfferingType,
 	type Prisma,
 	PublicationStatus,
 } from "../../../generated/prisma/client.js";
@@ -98,14 +100,38 @@ export const getListingById = async (id: string, requester: Requester, { withPen
 	return mapToListing(withPending ? withPendingApplied(listing) : listing);
 };
 
-export const getPublicListings = async (
-	page: Page,
-	filters: { category?: CompanyCategory; excludeId?: string } = {},
-) => {
+export type PublicListingFilters = {
+	category?: CompanyCategory;
+	assetTypes?: AssetType[];
+	offeringTypes?: OfferingType[];
+	area?: string;
+	/** Car make, yacht builder or aircraft manufacturer. */
+	brand?: string;
+	excludeId?: string;
+};
+
+/** The only listings the website shows. */
+const ON_WEBSITE = { approvalStatus: ApprovalStatus.APPROVED, publicationStatus: PublicationStatus.LIVE };
+
+const isBrand = (brand: string): Prisma.ListingWhereInput => {
+	const name = { startsWith: brand, mode: "insensitive" } as const;
+	return {
+		OR: [
+			{ carListing: { make: name } },
+			{ yachtListing: { builder: name } },
+			{ privateAviationListing: { manufacturer: name } },
+		],
+	};
+};
+
+export const getPublicListings = async (page: Page, filters: PublicListingFilters = {}) => {
 	const where: Prisma.ListingWhereInput = {
-		approvalStatus: ApprovalStatus.APPROVED,
-		publicationStatus: PublicationStatus.LIVE,
+		...ON_WEBSITE,
 		...(filters.category ? { category: filters.category } : {}),
+		...(filters.assetTypes ? { assetType: { in: filters.assetTypes } } : {}),
+		...(filters.offeringTypes ? { offeringType: { in: filters.offeringTypes } } : {}),
+		...(filters.area ? { area: { contains: filters.area, mode: "insensitive" } } : {}),
+		...(filters.brand ? isBrand(filters.brand) : {}),
 		...(filters.excludeId ? { id: { not: filters.excludeId } } : {}),
 	};
 
@@ -126,13 +152,10 @@ export const getPublicListings = async (
 	};
 };
 
-export const getPublicListingById = async (id: string) => {
+/** By id, or by the public reference the website's addresses end with (MDB-CR-00001). */
+export const getPublicListing = async (idOrRef: string) => {
 	const listing = await prisma.listing.findFirst({
-		where: {
-			id,
-			approvalStatus: ApprovalStatus.APPROVED,
-			publicationStatus: PublicationStatus.LIVE,
-		},
+		where: { ...ON_WEBSITE, OR: [{ id: idOrRef }, { publicRef: idOrRef.toUpperCase() }] },
 		include: listingIncludes,
 	});
 	if (!listing) return null;

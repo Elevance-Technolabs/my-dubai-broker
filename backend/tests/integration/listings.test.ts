@@ -67,6 +67,41 @@ describe("listings", () => {
 		assert.equal(row.photoUrls.length, 5);
 	});
 
+	it("is found by its public reference, in any case", async () => {
+		const id = await publish();
+		const { publicRef } = await app.prisma.listing.findUniqueOrThrow({ where: { id } });
+		const found = await app.request("GET", `/api/listings/public/${publicRef.toLowerCase()}`);
+		assert.equal(found.body.data.id, id);
+		await act(id, "sold-out");
+		assert.equal((await app.request("GET", `/api/listings/public/${publicRef}`)).status, 404);
+	});
+
+	it("narrows the public list by brand, area, type and offering", async () => {
+		const id = await publish();
+		await app.prisma.listing.update({
+			where: { id },
+			data: {
+				area: "Al Quoz Industrial",
+				carListing: {
+					upsert: {
+						create: { make: "Ferrari", model: "SF90", year: 2024, condition: "New" },
+						update: { make: "Ferrari" },
+					},
+				},
+			},
+		});
+		const finds = async (query: string) => {
+			const { data } = (await app.request("GET", `/api/listings/public?limit=100&${query}`)).body;
+			return data.listings.some((listing: { id: string }) => listing.id === id);
+		};
+		for (const query of ["brand=ferrari", "area=al quoz", "assetType=SUV,SPORTS_CAR", "offeringType=SALE"]) {
+			assert.equal(await finds(query), true, query);
+		}
+		for (const query of ["brand=Bentley", "area=Palm Jumeirah", "assetType=SUV", "offeringType=CHARTER"]) {
+			assert.equal(await finds(query), false, query);
+		}
+	});
+
 	it("lists a company's own listings", async () => {
 		const id = await createCar();
 		for (const path of ["/api/listings", "/api/listings/my-listings"]) {

@@ -6,6 +6,7 @@ import { parsePage } from "../../utils/pagination.js";
 import {
 	companyIdOf,
 	queryDate,
+	queryListOf,
 	queryNumber,
 	queryOneOf,
 	queryText,
@@ -225,13 +226,17 @@ export const getPublicListingsHandler = async (req: Request, res: Response) => {
 	if (asked && !category) throw new AppError("Unknown listing category.", 400);
 	const result = await queries.getPublicListings(parsePage(req.query, 10), {
 		category,
+		assetTypes: queryListOf(req, "assetType", ASSET_TYPES),
+		offeringTypes: queryListOf(req, "offeringType", OFFERING_TYPES),
+		area: queryText(req, "area"),
+		brand: queryText(req, "brand"),
 		excludeId: queryText(req, "excludeId"),
 	});
 	sendSuccess(res, result);
 };
 
 export const getPublicListingByIdHandler = async (req: Request, res: Response) => {
-	const listing = await queries.getPublicListingById(idOf(req));
+	const listing = await queries.getPublicListing(idOf(req));
 	if (!listing) throw new AppError("Listing not found", 404);
 	sendSuccess(res, listing);
 };

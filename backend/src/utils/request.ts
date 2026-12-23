@@ -34,6 +34,13 @@ export const queryOneOf = <T extends string>(req: Request, key: string, allowed:
 	return allowed.find((option) => option === value);
 };
 
+/** The allowed values in a comma-separated query value (?assetType=JET,TURBOPROP); none means "no filter". */
+export const queryListOf = <T extends string>(req: Request, key: string, allowed: readonly T[]): T[] | undefined => {
+	const asked = queryText(req, key)?.split(",") ?? [];
+	const values = allowed.filter((option) => asked.includes(option));
+	return values.length ? values : undefined;
+};
+
 /** A date query value; a plain day used as an end date covers the whole day. */
 export const queryDate = (req: Request, key: string, endOfDay = false): Date | undefined => {
 	const value = queryText(req, key);

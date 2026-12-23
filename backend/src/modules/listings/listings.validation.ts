@@ -173,7 +173,9 @@ export const getListingsQuerySchema = paginationSchema.extend({
 
 export const getPublicListingsQuerySchema = paginationSchema.extend({
 	category: z.enum(CompanyCategory).optional(),
-	excludeId: z.string().optional(),
-	city: z.string().optional(),
+	assetType: z.string().optional(),
+	offeringType: z.string().optional(),
 	area: z.string().optional(),
+	brand: z.string().optional(),
+	excludeId: z.string().optional(),
 });
