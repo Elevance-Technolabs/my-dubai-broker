@@ -102,6 +102,82 @@ describe("listings", () => {
 		}
 	});
 
+	it("filters the public list by price, size, year, features and brand", async () => {
+		const companyId = await app.createCompany("Filter Test", "REAL_ESTATE");
+		const creatorId = (await app.signIn("company_owner", companyId)).id;
+		const live = { description: "A quiet home.", companyId, creatorId, approvalStatus: "APPROVED" } as const;
+		const add = async (ref: string, data: object) => {
+			const names = { title: ref, slug: ref, publicRef: ref, offeringType: "SALE" };
+			await app.prisma.listing.create({ data: { ...live, ...names, publicationStatus: "LIVE", ...data } as never });
+		};
+		const home = (details: object) => ({ create: { propertyType: "Villa", ...details } });
+		const estate = { category: "REAL_ESTATE", assetType: "VILLA" };
+		await add("F-VILLA", {
+			...estate,
+			title: "Quartz Villa",
+			area: "Palm Jumeirah",
+			salePrice: 10_000_000,
+			realEstateListing: home({ bedrooms: 5, builtUpArea: 8000, outdoor: ["Infinity pool"], views: ["Sea"] }),
+		});
+		await add("F-HIDDEN", {
+			...estate,
+			salePrice: 10_000_000,
+			priceOnRequest: true,
+			realEstateListing: home({ bedrooms: 2, communityFeatures: ["Research park"] }),
+		});
+		const jet = { create: { manufacturer: "Dassault", model: "Falcon 8X", year: 2015, rangeNm: 6450 } };
+		await add("F-JET", {
+			category: "PRIVATE_AVIATION",
+			assetType: "JET",
+			currency: "USD",
+			salePrice: 10_000_000,
+			privateAviationListing: jet,
+		});
+		await add("F-YACHT", {
+			category: "YACHTS",
+			assetType: "SUPER_YACHT",
+			offeringType: "CHARTER",
+			dailyRate: 90_000,
+			yachtListing: { create: { builder: "Riva", model: "Corsaro", year: 2015, lengthFt: 102.5 } },
+		});
+
+		const find = async (query: string) => {
+			const { status, body } = await app.request("GET", `/api/listings/public?limit=100&${query}`);
+			assert.equal(status, 200, query);
+			const refs = body.data.listings.map((listing: { publicRef: string }) => listing.publicRef);
+			return refs.filter((ref: string) => ref.startsWith("F-")).sort();
+		};
+		const cases: [string, string[]][] = [
+			["minPrice=9000000&maxPrice=11000000", ["F-VILLA"]],
+			// USD 10 million is AED 36.7 million.
+			["minPrice=36000000&maxPrice=37000000", ["F-JET"]],
+			["maxPrice=90000", ["F-YACHT"]],
+			["minBedrooms=5", ["F-VILLA"]],
+			["minSize=7000&maxSize=8000", ["F-VILLA"]],
+			["maxSize=7999", []],
+			["features=pool", ["F-VILLA"]],
+			["features=pool,seaView", ["F-VILLA"]],
+			["features=pool,gym", []],
+			["minYear=2015&maxYear=2015", ["F-JET", "F-YACHT"]],
+			["minLength=100", ["F-YACHT"]],
+			["minRange=6000", ["F-JET"]],
+			["brand=Riva,Dassault", ["F-JET", "F-YACHT"]],
+			["search=palm jumeirah villas", ["F-VILLA"]],
+			["search=falcon 2015", ["F-JET"]],
+			["search=super yachts for charter", ["F-YACHT"]],
+			["search=quartz falcon", []],
+			["search=%25", ["F-HIDDEN", "F-JET", "F-VILLA", "F-YACHT"]],
+		];
+		for (const [query, expected] of cases) assert.deepEqual(await find(query), expected, query);
+
+		const brands = await app.request("GET", "/api/listings/public/brands?category=PRIVATE_AVIATION");
+		assert.deepEqual(brands.body.data, ["Dassault"]);
+		for (const query of ["?minBedrooms=2.5", "?minPrice=-1", "?maxYear=99999999999999"]) {
+			assert.equal((await app.request("GET", `/api/listings/public${query}`)).status, 400, query);
+		}
+		assert.equal((await app.request("GET", "/api/listings/public/brands?category=X")).status, 400);
+	});
+
 	it("lists a company's own listings", async () => {
 		const id = await createCar();
 		for (const path of ["/api/listings", "/api/listings/my-listings"]) {

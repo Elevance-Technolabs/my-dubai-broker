@@ -1,15 +1,9 @@
-import {
-	ApprovalStatus,
-	type AssetType,
-	type CompanyCategory,
-	type OfferingType,
-	type Prisma,
-	PublicationStatus,
-} from "../../../generated/prisma/client.js";
+import type { ApprovalStatus, CompanyCategory, Prisma, PublicationStatus } from "../../../generated/prisma/client.js";
 import { prisma } from "../../prisma/client.js";
 import { type Page, pageInfo, skipOf } from "../../utils/pagination.js";
 import type { Requester } from "../../utils/request.js";
 import { mapToListing } from "./listings.mapper.js";
+import { ON_WEBSITE, type PublicListingFilters, publicListingsWhere } from "./listings.search.js";
 import { assertListingAccess, DETAIL_RELATIONS, listingIncludes, PRICE_FIELDS } from "./listings.shared.js";
 import type { PendingChanges } from "./listings.types.js";
 
@@ -100,41 +94,8 @@ export const getListingById = async (id: string, requester: Requester, { withPen
 	return mapToListing(withPending ? withPendingApplied(listing) : listing);
 };
 
-export type PublicListingFilters = {
-	category?: CompanyCategory;
-	assetTypes?: AssetType[];
-	offeringTypes?: OfferingType[];
-	area?: string;
-	/** Car make, yacht builder or aircraft manufacturer. */
-	brand?: string;
-	excludeId?: string;
-};
-
-/** The only listings the website shows. */
-const ON_WEBSITE = { approvalStatus: ApprovalStatus.APPROVED, publicationStatus: PublicationStatus.LIVE };
-
-const isBrand = (brand: string): Prisma.ListingWhereInput => {
-	const name = { startsWith: brand, mode: "insensitive" } as const;
-	return {
-		OR: [
-			{ carListing: { make: name } },
-			{ yachtListing: { builder: name } },
-			{ privateAviationListing: { manufacturer: name } },
-		],
-	};
-};
-
 export const getPublicListings = async (page: Page, filters: PublicListingFilters = {}) => {
-	const where: Prisma.ListingWhereInput = {
-		...ON_WEBSITE,
-		...(filters.category ? { category: filters.category } : {}),
-		...(filters.assetTypes ? { assetType: { in: filters.assetTypes } } : {}),
-		...(filters.offeringTypes ? { offeringType: { in: filters.offeringTypes } } : {}),
-		...(filters.area ? { area: { contains: filters.area, mode: "insensitive" } } : {}),
-		...(filters.brand ? isBrand(filters.brand) : {}),
-		...(filters.excludeId ? { id: { not: filters.excludeId } } : {}),
-	};
-
+	const where = await publicListingsWhere(filters);
 	const [listings, total] = await Promise.all([
 		prisma.listing.findMany({
 			where,

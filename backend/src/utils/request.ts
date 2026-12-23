@@ -41,6 +41,12 @@ export const queryListOf = <T extends string>(req: Request, key: string, allowed
 	return values.length ? values : undefined;
 };
 
+/** The texts in a comma-separated query value (?brand=Ferrari,Bentley); none means "no filter". */
+export const queryTexts = (req: Request, key: string, maxCount = 20): string[] | undefined => {
+	const values = (queryText(req, key, 1000) ?? "").split(",").flatMap((value) => value.trim() || []);
+	return values.length ? values.slice(0, maxCount) : undefined;
+};
+
 /** A date query value; a plain day used as an end date covers the whole day. */
 export const queryDate = (req: Request, key: string, endOfDay = false): Date | undefined => {
 	const value = queryText(req, key);
@@ -53,6 +59,13 @@ export const queryNumber = (req: Request, key: string): number | undefined => {
 	const value = queryText(req, key);
 	const number = value === undefined ? Number.NaN : Number(value);
 	return Number.isFinite(number) ? number : undefined;
+};
+
+/** A smallest and largest value; undefined when neither is given. */
+export const queryRange = (req: Request, minKey: string, maxKey: string) => {
+	const min = queryNumber(req, minKey);
+	const max = queryNumber(req, maxKey);
+	return min === undefined && max === undefined ? undefined : { min, max };
 };
 
 /** Sends a CSV download named `<name>-<today>.csv`. */

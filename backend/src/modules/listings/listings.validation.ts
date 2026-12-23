@@ -171,6 +171,10 @@ export const getListingsQuerySchema = paginationSchema.extend({
 	category: z.enum(CompanyCategory).optional(),
 });
 
+/** A whole number in a query; no upper limit would let one overflow the database column. */
+const wholeNumber = z.coerce.number().int().min(0).max(2_000_000_000).optional();
+const amount = z.coerce.number().min(0).max(1e12).optional();
+
 export const getPublicListingsQuerySchema = paginationSchema.extend({
 	category: z.enum(CompanyCategory).optional(),
 	assetType: z.string().optional(),
@@ -178,4 +182,16 @@ export const getPublicListingsQuerySchema = paginationSchema.extend({
 	area: z.string().optional(),
 	brand: z.string().optional(),
 	excludeId: z.string().optional(),
+	search: z.string().optional(),
+	minPrice: amount,
+	maxPrice: amount,
+	minBedrooms: wholeNumber,
+	minSize: amount,
+	maxSize: amount,
+	minYear: wholeNumber,
+	maxYear: wholeNumber,
+	minLength: amount,
+	maxLength: amount,
+	minRange: wholeNumber,
+	features: z.string().optional(),
 });

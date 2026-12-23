@@ -9,7 +9,9 @@ import {
 	queryListOf,
 	queryNumber,
 	queryOneOf,
+	queryRange,
 	queryText,
+	queryTexts,
 	requesterOf,
 	sendCsv,
 } from "../../utils/request.js";
@@ -29,6 +31,7 @@ import { approvePermit, getListingPermits, rejectPermit, submitPermit } from "./
 import * as publication from "./listings.publication.js";
 import * as queries from "./listings.queries.js";
 import * as review from "./listings.review.js";
+import { FEATURES, getPublicBrands } from "./listings.search.js";
 import * as listings from "./listings.service.js";
 
 const APPROVAL_STATUSES = Object.values(ApprovalStatus);
@@ -219,20 +222,39 @@ export const rejectPendingChangesHandler = async (req: Request, res: Response) =
 
 // ─── Public website ──────────────────────────────────────────
 
-export const getPublicListingsHandler = async (req: Request, res: Response) => {
-	// The website sends categoryType; a value that isn't a real category is a 400.
+/** The category asked for; one that does not exist is a 400. */
+const publicCategoryOf = (req: Request) => {
+	// The website once sent categoryType.
 	const asked = queryText(req, "category") ?? queryText(req, "categoryType");
 	const category = CATEGORIES.find((value) => value === asked);
 	if (asked && !category) throw new AppError("Unknown listing category.", 400);
+	return category;
+};
+
+export const getPublicListingsHandler = async (req: Request, res: Response) => {
 	const result = await queries.getPublicListings(parsePage(req.query, 10), {
-		category,
+		category: publicCategoryOf(req),
 		assetTypes: queryListOf(req, "assetType", ASSET_TYPES),
 		offeringTypes: queryListOf(req, "offeringType", OFFERING_TYPES),
 		area: queryText(req, "area"),
-		brand: queryText(req, "brand"),
+		brands: queryTexts(req, "brand"),
 		excludeId: queryText(req, "excludeId"),
+		search: queryText(req, "search"),
+		price: queryRange(req, "minPrice", "maxPrice"),
+		minBedrooms: queryNumber(req, "minBedrooms"),
+		size: queryRange(req, "minSize", "maxSize"),
+		year: queryRange(req, "minYear", "maxYear"),
+		length: queryRange(req, "minLength", "maxLength"),
+		minRange: queryNumber(req, "minRange"),
+		features: queryListOf(req, "features", FEATURES),
 	});
 	sendSuccess(res, result);
+};
+
+export const getPublicBrandsHandler = async (req: Request, res: Response) => {
+	const category = publicCategoryOf(req);
+	if (!category) throw new AppError("Choose a listing category.", 400);
+	sendSuccess(res, await getPublicBrands(category));
 };
 
 export const getPublicListingByIdHandler = async (req: Request, res: Response) => {

@@ -18,6 +18,7 @@ import {
 	getListingInsightsHandler,
 	getListingPermitsHandler,
 	getMyListingsHandler,
+	getPublicBrandsHandler,
 	getPublicListingByIdHandler,
 	getPublicListingsHandler,
 	pauseListingHandler,
@@ -50,6 +51,8 @@ const router: Router = Router();
 // ─── Public (no auth required) ───────────────────────────────
 
 router.get("/public", validate({ query: getPublicListingsQuerySchema }), asyncHandler(getPublicListingsHandler));
+
+router.get("/public/brands", asyncHandler(getPublicBrandsHandler));
 
 router.get("/public/:id", asyncHandler(getPublicListingByIdHandler));
 
