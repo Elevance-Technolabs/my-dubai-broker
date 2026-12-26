@@ -1,5 +1,6 @@
 import { type ApiResponse, apiRequest } from "@/core/api";
 import type { LeadDetail } from "@/types/api/lead";
+import type { Pagination } from "@/types/api/shared";
 
 export interface CreateLeadPayload {
   listingId: string;
@@ -40,8 +41,10 @@ export interface Lead {
 
 interface LeadsResult {
   leads: Lead[];
-  pagination: { total: number; page: number; limit: number; totalPages: number };
+  pagination: Pagination;
 }
+
+type LeadListParams = { stage?: string; page: number; limit: number };
 
 export const LeadService = {
   create: async (data: CreateLeadPayload): Promise<ApiResponse<{ id: string }>> => {
@@ -51,13 +54,9 @@ export const LeadService = {
     });
   },
 
-  getMyLeads: async (stage?: string): Promise<ApiResponse<LeadsResult>> => {
-    return apiRequest("/leads/my-leads", { params: stage ? { stage } : undefined });
-  },
+  getMyLeads: (params: LeadListParams) => apiRequest<LeadsResult>("/leads/my-leads", { params }),
 
-  getCompanyLeads: async (stage?: string): Promise<ApiResponse<LeadsResult>> => {
-    return apiRequest("/leads", { params: stage ? { stage } : undefined });
-  },
+  getCompanyLeads: (params: LeadListParams) => apiRequest<LeadsResult>("/leads", { params }),
 
   /** `contact`: how the customer was reached, logged with the change (needed for an unanswered lead → Contacted). */
   updateStage: async (id: string, stage: string, note?: string, contact?: { type: ContactType; note?: string }) => {
@@ -74,6 +73,10 @@ export const LeadService = {
       body: JSON.stringify({ type, note }),
     });
   },
+
+  /** Hands the lead to another member of the company (owner / manager). */
+  assign: async (id: string, assigneeId: string) =>
+    apiRequest<Lead>(`/leads/${id}/assign`, { method: "POST", body: JSON.stringify({ assigneeId }) }),
 
   getById: async (id: string) => apiRequest<LeadDetail>(`/leads/${id}`),
 

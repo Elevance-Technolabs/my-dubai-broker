@@ -1,16 +1,23 @@
 "use client";
 
-import { BadgeCheck, CalendarClock, ChevronDown, Copy, PanelRightOpen, PhoneCall } from "lucide-react";
+import { BadgeCheck, CalendarClock, Copy, PanelRightOpen, PhoneCall, UserPlus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
+import { EmptyState } from "@/components/admin/Cards";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
+import { Tabs } from "@/components/admin/Navigation";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/Pagination";
 import { ReasonModal } from "@/components/admin/ReasonModal";
-import { InlineSpinner } from "@/components/admin/Spinner";
+import { Spinner } from "@/components/admin/Spinner";
 import ReportDealModal from "@/components/deals/ReportDealModal";
+import AssignLeadModal from "@/components/leads/AssignLeadModal";
 import LogContactModal from "@/components/leads/LogContactModal";
+import { SelectBox } from "@/components/ui/SelectBox";
 import { useCurrentUser } from "@/lib/useCurrentUser";
+import { usePagination } from "@/lib/usePagination";
 import { cn } from "@/lib/utils/cn";
 import { fmtGst, fmtMinutes } from "@/lib/utils/format";
 import { DEAL_STATUS_LABELS, type DealClaim, DealService } from "@/services/deal.service";
@@ -66,14 +73,18 @@ function LeadsView() {
   const canSeeAllCompanyLeads = !!userRole && COMPANY_MANAGEMENT_ROLES.includes(userRole);
 
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [total, setTotal] = useState(0);
+  const paging = usePagination();
+  const { page, pageSize, setPage } = paging;
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState<string>("ALL");
   // Leads whose stage is being saved, so their dropdown shows a loader.
   const [savingStage, setSavingStage] = useState<Record<string, boolean>>({});
   // Closed-deal claims by lead.
   const [claims, setClaims] = useState<Record<string, DealClaim>>({});
-  // Dialogs: log a contact (also asked when moving an unanswered lead to Contacted), lost reason, deal report.
+  // Dialogs: assign, log a contact (also asked when moving an unanswered lead to Contacted), lost reason, deal report.
   const [contactFor, setContactFor] = useState<{ lead: Lead; toStage?: string } | null>(null);
+  const [assignFor, setAssignFor] = useState<Lead | null>(null);
   const [lostFor, setLostFor] = useState<Lead | null>(null);
   const [dealFor, setDealFor] = useState<Lead | null>(null);
   // Lead details (history, follow-ups); a notification link opens it straight away.
@@ -82,15 +93,18 @@ function LeadsView() {
     if (focusLeadId) setDetailsId(focusLeadId);
   }, [focusLeadId]);
 
+  // Only the answer to the newest request is shown, however fast the pages are clicked.
+  const latestRequest = useRef(0);
   const fetchLeads = async () => {
+    latestRequest.current += 1;
+    const request = latestRequest.current;
     setIsLoading(true);
-    const stage = filter === "ALL" ? undefined : filter;
-    const response = canSeeAllCompanyLeads
-      ? await LeadService.getCompanyLeads(stage)
-      : await LeadService.getMyLeads(stage);
-
-    if (response.success) {
-      setLeads(response.data?.leads || []);
+    const load = canSeeAllCompanyLeads ? LeadService.getCompanyLeads : LeadService.getMyLeads;
+    const response = await load({ stage: filter === "ALL" ? undefined : filter, page, limit: pageSize });
+    if (request !== latestRequest.current) return;
+    if (response.success && response.data) {
+      setLeads(response.data.leads);
+      setTotal(response.data.pagination.total);
     } else {
       toast.error(response.error || "Failed to load leads");
     }
@@ -126,10 +140,10 @@ function LeadsView() {
     [replaceLead],
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reload only when the filter or the role changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload only when the filter, the page or the role changes
   useEffect(() => {
     fetchLeads();
-  }, [filter, canSeeAllCompanyLeads]);
+  }, [filter, page, pageSize, canSeeAllCompanyLeads]);
 
   const handleStageChange = async (
     id: string,
@@ -157,12 +171,25 @@ function LeadsView() {
       if (saved) replaceLead(id, { stage: saved.stage, firstRespondedAt: saved.firstRespondedAt });
       toast.success(`Stage updated to ${STAGE_LABELS[stage] ?? stage}`);
       // When a filter is on, a lead that no longer matches leaves the list.
-      if (filter !== "ALL" && stage !== filter) setLeads((list) => list.filter((l) => l.id !== id));
+      if (filter !== "ALL" && stage !== filter) fetchLeads();
       return true;
     }
     replaceLead(id, { stage: previous.stage });
     toast.error(response.error || "Failed to update stage");
     return false;
+  };
+
+  const assignLead = async (assigneeId: string) => {
+    if (!assignFor) return false;
+    const res = await LeadService.assign(assignFor.id, assigneeId);
+    if (!res.success || !res.data) {
+      toast.error(res.error || "Could not assign the lead");
+      return false;
+    }
+    const { assignedTo } = res.data;
+    replaceLead(assignFor.id, { assignedTo });
+    toast.success(`Lead assigned to ${assignedTo?.name}`);
+    return true;
   };
 
   /** Saves a logged contact; with a pending stage change, both together. */
@@ -186,40 +213,27 @@ function LeadsView() {
   };
 
   return (
-    <div className="animate-fade-in-up max-w-6xl mx-auto">
-      <div className="mb-12 border-b border-gray-100 pb-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <h2 className="text-3xl font-serif text-luxury-black">Leads</h2>
-          <p className="text-gray-400 mt-2 font-light text-sm tracking-wide">
-            {canSeeAllCompanyLeads ? "Enquiries across your team." : "Enquiries assigned to you."}
-          </p>
-        </div>
+    <div className="animate-fade-in-up">
+      <PageHeader
+        title="Leads"
+        subtitle={canSeeAllCompanyLeads ? "Enquiries across your team." : "Enquiries assigned to you."}
+      />
+      <Tabs
+        className="mb-6"
+        active={filter}
+        onChange={(stage) => {
+          setFilter(stage);
+          setPage(1);
+        }}
+        tabs={["ALL", ...STAGES].map((stage) => ({ key: stage, label: STAGE_LABELS[stage] ?? "All" }))}
+      />
 
-        <div className="flex flex-wrap bg-gray-50 p-1 border border-gray-200 rounded-xl">
-          {(["ALL", ...STAGES] as const).map((s) => (
-            <button
-              type="button"
-              key={s}
-              onClick={() => setFilter(s)}
-              className={cn(
-                "px-3 py-2 text-[9px] font-bold tracking-widest uppercase rounded-lg transition-all",
-                filter === s ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700",
-              )}
-            >
-              {s === "ALL" ? "All" : STAGE_LABELS[s]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="flex items-center justify-center py-20 text-gray-400">
-          <div className="w-8 h-8 border-4 border-luxury-gold border-t-transparent rounded-full animate-spin" />
-        </div>
+      {isLoading && leads.length === 0 ? (
+        <Spinner />
       ) : leads.length === 0 ? (
-        <div className="py-20 text-center text-gray-400 text-sm uppercase tracking-widest">No leads yet</div>
+        <EmptyState message={filter === "ALL" ? "No leads yet." : "No leads in this stage."} />
       ) : (
-        <div className="border border-gray-100 divide-y divide-gray-100">
+        <div className={cn("bg-white border border-gray-100 divide-y divide-gray-100", isLoading && "opacity-60")}>
           {leads.map((lead) => (
             <div
               key={lead.id}
@@ -292,6 +306,11 @@ function LeadsView() {
                   <ActionButton onClick={() => setDetailsId(lead.id)}>
                     <PanelRightOpen size={12} aria-hidden="true" /> Details
                   </ActionButton>
+                  {canSeeAllCompanyLeads && !["WON", "LOST"].includes(lead.stage) && (
+                    <ActionButton onClick={() => setAssignFor(lead)}>
+                      <UserPlus size={12} aria-hidden="true" /> Assign
+                    </ActionButton>
+                  )}
                   <ActionButton onClick={() => setContactFor({ lead })}>
                     <PhoneCall size={12} aria-hidden="true" /> Log contact
                   </ActionButton>
@@ -303,30 +322,19 @@ function LeadsView() {
                         Update deal
                       </ActionButton>
                     ) : null)}
-                  <div className="relative">
-                    <select
-                      value={lead.stage}
-                      disabled={!!savingStage[lead.id]}
-                      aria-busy={!!savingStage[lead.id]}
-                      aria-label={`Stage for ${lead.customerName}`}
-                      onChange={(e) => handleStageChange(lead.id, e.target.value)}
-                      className="appearance-none h-9 pl-3 pr-9 text-[10px] uppercase tracking-widest border border-gray-200 bg-white focus:outline-none focus:border-luxury-gold transition-colors cursor-pointer disabled:cursor-wait disabled:bg-gray-50 disabled:text-gray-400"
-                    >
-                      {STAGES.map((s) => (
-                        <option key={s} value={s}>
-                          {STAGE_LABELS[s]}
-                        </option>
-                      ))}
-                    </select>
-                    {savingStage[lead.id] ? (
-                      <InlineSpinner className="absolute right-3 top-1/2 -translate-y-1/2 text-luxury-gold pointer-events-none" />
-                    ) : (
-                      <ChevronDown
-                        size={14}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-                      />
-                    )}
-                  </div>
+                  <SelectBox
+                    value={lead.stage}
+                    saving={savingStage[lead.id]}
+                    aria-label={`Stage for ${lead.customerName}`}
+                    onChange={(e) => handleStageChange(lead.id, e.target.value)}
+                    className="h-9 text-[10px] uppercase tracking-widest border border-gray-200 bg-white focus:outline-none focus:border-luxury-gold transition-colors disabled:bg-gray-50 disabled:text-gray-400"
+                  >
+                    {STAGES.map((s) => (
+                      <option key={s} value={s}>
+                        {STAGE_LABELS[s]}
+                      </option>
+                    ))}
+                  </SelectBox>
                 </div>
               </div>
             </div>
@@ -334,12 +342,16 @@ function LeadsView() {
         </div>
       )}
 
+      <Pagination paging={paging} total={total} />
+
       <LeadDetailDrawer
         leadId={detailsId}
         audience="company"
         onClose={() => setDetailsId(null)}
         onChanged={onDetailsChanged}
       />
+
+      <AssignLeadModal lead={assignFor} onClose={() => setAssignFor(null)} onSubmit={assignLead} />
 
       <LogContactModal
         open={!!contactFor}
