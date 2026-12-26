@@ -186,10 +186,10 @@ export default function TeamPage() {
       toast.error(response.error || "Failed to deactivate user");
       return false;
     }
-    const moved = response.data?.reassignedLeads ?? 0;
+    const waiting = response.data?.unassignedLeads ?? 0;
     toast.success(
-      moved > 0
-        ? `${member.name} deactivated. ${moved} open lead${moved === 1 ? "" : "s"} moved to you.`
+      waiting > 0
+        ? `${member.name} deactivated. ${waiting} open lead${waiting === 1 ? " is" : "s are"} now unassigned.`
         : `${member.name} deactivated`,
     );
     patchMember(member.id, { banned: true });

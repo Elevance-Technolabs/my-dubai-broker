@@ -64,6 +64,7 @@ describe("enquiries", () => {
 		assert.equal((await app.request("GET", `/api/leads/${lead.id}`, agent)).status, 403);
 		assert.equal((await assign(agent, agent)).status, 403, "an agent cannot take a lead");
 		assert.equal((await assign(manager, rival)).status, 400, "a lead stays in the company");
+		assert.equal((await assign(manager, owner)).status, 403, "a manager chooses an agent or themselves");
 
 		assert.equal((await assign(manager, agent)).status, 200);
 		assert.equal((await app.request("GET", `/api/leads/${lead.id}`, agent)).status, 200);
@@ -75,6 +76,36 @@ describe("enquiries", () => {
 		assert.equal((await assign(manager, manager)).status, 200);
 		assert.equal((await openAlerts(agent)).length, 0, "the alert closes when the lead moves on");
 		assert.equal((await openAlerts(manager)).length, 0, "taking a lead yourself needs no alert");
+	});
+
+	it("start with the agent who created the listing, otherwise with nobody", async () => {
+		const companyId = owner.companyId as string;
+		const agent = await app.signIn("agent", companyId);
+		const manager = await app.signIn("company_manager", companyId);
+		const enquiryOnListingOf = async (creator: Caller) => {
+			await app.prisma.listing.update({ where: { id: listingId }, data: { creatorId: creator.id } });
+			const res = await enquire({ customerEmail: `${creator.id}@example.test` });
+			assert.equal(res.status, 201, JSON.stringify(res.body));
+			return app.prisma.lead.findFirstOrThrow({ where: { customerEmail: `${creator.id}@example.test` } });
+		};
+		const wasTold = async (user: Caller, leadId: string) =>
+			(await app.prisma.notification.count({ where: { userId: user.id, dedupeKey: `lead:${leadId}:new` } })) === 1;
+
+		assert.equal((await enquiryOnListingOf(owner)).assignedToId, null);
+
+		const onManagers = await enquiryOnListingOf(manager);
+		assert.equal(onManagers.assignedToId, null);
+		assert.ok(await wasTold(manager, onManagers.id), "the manager hears about it");
+		assert.ok(await wasTold(owner, onManagers.id), "and so does the owner");
+
+		const onAgents = await enquiryOnListingOf(agent);
+		assert.equal(onAgents.assignedToId, agent.id);
+		assert.ok(await wasTold(agent, onAgents.id));
+
+		const left = await app.request("POST", `/api/companies/me/users/${agent.id}/deactivate`, owner, {});
+		assert.equal(left.status, 200, JSON.stringify(left.body));
+		const after = await app.prisma.lead.findUniqueOrThrow({ where: { id: onAgents.id } });
+		assert.equal(after.assignedToId, null, "an agent who leaves is no longer assigned");
 	});
 
 	it("cannot be sent for a listing that was deleted", async () => {

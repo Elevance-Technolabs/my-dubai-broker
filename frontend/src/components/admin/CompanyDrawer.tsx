@@ -280,22 +280,26 @@ function NotesPanel({ company, onSaved }: { company: AdminCompanyDetail; onSaved
             {list.length === 0 ? (
               <p className="text-sm text-slate-400">None yet.</p>
             ) : (
-              <div className="space-y-2">
-                {list.map((n) => (
-                  <div
-                    key={n.id}
-                    className={cn(
-                      "p-4 text-sm border-l-2",
-                      n.isInternal ? "bg-gray-50 border-gray-300" : "bg-luxury-gold/5 border-luxury-gold",
-                    )}
-                  >
-                    <p className="text-slate-800 whitespace-pre-wrap">{n.body}</p>
-                    <p className="text-xs text-slate-500 mt-2">
-                      {n.author?.name ?? "—"} · {fmtDateTime(n.createdAt)}
-                    </p>
+              <PagedList items={list}>
+                {(shown) => (
+                  <div className="space-y-2">
+                    {shown.map((n) => (
+                      <div
+                        key={n.id}
+                        className={cn(
+                          "p-4 text-sm border-l-2",
+                          n.isInternal ? "bg-gray-50 border-gray-300" : "bg-luxury-gold/5 border-luxury-gold",
+                        )}
+                      >
+                        <p className="text-slate-800 whitespace-pre-wrap">{n.body}</p>
+                        <p className="text-xs text-slate-500 mt-2">
+                          {n.author?.name ?? "—"} · {fmtDateTime(n.createdAt)}
+                        </p>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </PagedList>
             )}
           </div>
         );

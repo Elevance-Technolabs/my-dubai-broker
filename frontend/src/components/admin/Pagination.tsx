@@ -102,7 +102,9 @@ export function Pagination({ paging, total = 0 }: { paging: Paging; total?: numb
  */
 export function PagedList<T>({ items, children }: { items: T[]; children: (shown: T[]) => React.ReactNode }) {
   const paging = usePagination();
-  const start = (paging.page - 1) * paging.pageSize;
+  // A filter can shorten the list while a later page is open.
+  const lastPage = Math.max(1, Math.ceil(items.length / paging.pageSize));
+  const start = (Math.min(paging.page, lastPage) - 1) * paging.pageSize;
   return (
     <>
       {children(items.slice(start, start + paging.pageSize))}

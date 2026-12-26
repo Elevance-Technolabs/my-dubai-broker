@@ -182,22 +182,26 @@ export default function AdminCompany360View({ id }: { id: string }) {
           </div>
           <SectionCard title="Review history">
             {c.statusHistory?.length ? (
-              <ul className="divide-y divide-gray-50">
-                {c.statusHistory.slice(0, 10).map((h) => (
-                  <li key={h.id} className="py-2 text-sm flex justify-between gap-4">
-                    <span>
-                      {humanize(h.fromStatus) || "—"} →{" "}
-                      <span className="text-luxury-black">{humanize(h.toStatus)}</span>
-                      {h.reason && <span className="block text-xs text-gray-500">{h.reason}</span>}
-                    </span>
-                    <span className="text-xs text-gray-400 text-right shrink-0">
-                      {h.actorName ?? "—"}
-                      <br />
-                      {fmtGst(h.createdAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <PagedList items={c.statusHistory}>
+                {(shown) => (
+                  <ul className="divide-y divide-gray-50">
+                    {shown.map((h) => (
+                      <li key={h.id} className="py-2 text-sm flex justify-between gap-4">
+                        <span>
+                          {humanize(h.fromStatus) || "—"} →{" "}
+                          <span className="text-luxury-black">{humanize(h.toStatus)}</span>
+                          {h.reason && <span className="block text-xs text-gray-500">{h.reason}</span>}
+                        </span>
+                        <span className="text-xs text-gray-400 text-right shrink-0">
+                          {h.actorName ?? "—"}
+                          <br />
+                          {fmtGst(h.createdAt)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PagedList>
             ) : (
               <EmptyState message="No review history yet." />
             )}

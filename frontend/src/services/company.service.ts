@@ -47,7 +47,7 @@ export const CompanyService = {
   },
 
   async deactivateUser(userId: string, reason?: string) {
-    return apiRequest<{ reassignedLeads: number }>(`/companies/me/users/${userId}/deactivate`, {
+    return apiRequest<{ unassignedLeads: number }>(`/companies/me/users/${userId}/deactivate`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });

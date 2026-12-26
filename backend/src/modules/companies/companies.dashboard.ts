@@ -16,6 +16,8 @@ import { effectiveDocumentStatus } from "./companies.documents.js";
  */
 
 const COMPANY_WIDE_ROLES = ["company_owner", "company_manager"];
+/** The newest activity a dashboard gets; the page itself splits it into pages. */
+const ACTIVITY_ROWS = 50;
 const LEAD_ROLES = ["company_owner", "company_manager", "agent"];
 
 export const getCompanyDashboard = async (requester: Requester, q: { from?: Date; to?: Date; agentId?: string }) => {
@@ -114,7 +116,7 @@ export const getCompanyDashboard = async (requester: Requester, q: { from?: Date
 							listing: { companyId, creatorId: agent?.id ?? requester.userId },
 						},
 			orderBy: { createdAt: "desc" },
-			take: 15,
+			take: ACTIVITY_ROWS,
 			select: {
 				createdAt: true,
 				entityType: true,
@@ -334,7 +336,7 @@ export const getCompanyDashboard = async (requester: Requester, q: { from?: Date
 		...leads
 			.slice()
 			.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-			.slice(0, 10)
+			.slice(0, ACTIVITY_ROWS)
 			.map((l) => ({
 				at: l.createdAt,
 				title: `New enquiry from ${l.customerName}`,
@@ -344,7 +346,7 @@ export const getCompanyDashboard = async (requester: Requester, q: { from?: Date
 			})),
 	]
 		.sort((a, b) => b.at.getTime() - a.at.getTime())
-		.slice(0, 15);
+		.slice(0, ACTIVITY_ROWS);
 
 	const startOfToday = new Date();
 	startOfToday.setHours(0, 0, 0, 0);

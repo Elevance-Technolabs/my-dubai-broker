@@ -19,7 +19,8 @@ import { activeSuperAdminIds } from "../users/users.repository.js";
  * Who hears about what:
  * - super admin: everything
  * - platform reviewer: only companies and listings assigned to them
- * - company owner and the assigned agent: their own enquiries and listings
+ * - company owner and the assigned agent (until there is one, the manager who
+ *   created the listing): their own enquiries and listings
  */
 
 // ─── Thresholds (editable by the Super Admin) ────────────────
@@ -122,6 +123,16 @@ const ownersOf = async (companyIds: string[]) => {
 	return map;
 };
 
+/** What `handlerOf` needs to know about a lead. */
+const HANDLER_FIELDS = {
+	assignedToId: true,
+	listing: { select: { title: true, creator: { select: { id: true, role: true, banned: true } } } },
+} satisfies Prisma.LeadSelect;
+
+/** Who looks after a lead besides the owner: its assignee, or until there is one the manager who created the listing. */
+const handlerOf = ({ assignedToId, listing: { creator } }: Prisma.LeadGetPayload<{ select: typeof HANDLER_FIELDS }>) =>
+	assignedToId ?? (creator.role === "company_manager" && !creator.banned ? creator.id : null);
+
 /** Closes open alerts of one kind whose issue no longer exists. */
 const reconcile = async (prefix: string, suffix: string, stillActive: (ids: string[]) => Promise<Set<string>>) => {
 	const open = await prisma.notification.findMany({
@@ -158,7 +169,7 @@ const checkUnassignedLeads = async (t: AlertThresholds, admins: string[], now: n
 			companyId: true,
 			customerName: true,
 			createdAt: true,
-			listing: { select: { title: true } },
+			...HANDLER_FIELDS,
 		},
 		orderBy: { createdAt: "asc" },
 		take: BATCH,
@@ -175,7 +186,7 @@ const checkUnassignedLeads = async (t: AlertThresholds, admins: string[], now: n
 		};
 		await notify({
 			...base,
-			userIds: owners.get(l.companyId) ?? [],
+			userIds: [...(owners.get(l.companyId) ?? []), handlerOf(l)],
 			actionUrl: `/dashboard/leads?lead=${l.id}`,
 		});
 		await notify({
@@ -210,10 +221,9 @@ const checkFirstResponse = async (admins: string[], now: number) => {
 		select: {
 			id: true,
 			companyId: true,
-			assignedToId: true,
 			customerName: true,
 			createdAt: true,
-			listing: { select: { title: true } },
+			...HANDLER_FIELDS,
 			company: { select: { leadSlaMinutes: true } },
 		},
 		orderBy: { createdAt: "asc" },
@@ -232,7 +242,7 @@ const checkFirstResponse = async (admins: string[], now: number) => {
 		};
 		await notify({
 			...base,
-			userIds: [...(owners.get(l.companyId) ?? []), l.assignedToId],
+			userIds: [...(owners.get(l.companyId) ?? []), handlerOf(l)],
 			actionUrl: `/dashboard/leads?lead=${l.id}`,
 		});
 		await notify({
@@ -278,8 +288,8 @@ const checkFollowUps = async (t: AlertThresholds, admins: string[], now: number)
 				select: {
 					id: true,
 					companyId: true,
-					assignedToId: true,
 					customerName: true,
+					...HANDLER_FIELDS,
 				},
 			},
 		},
@@ -301,7 +311,7 @@ const checkFollowUps = async (t: AlertThresholds, admins: string[], now: number)
 		};
 		await notify({
 			...base,
-			userIds: [...(owners.get(f.lead.companyId) ?? []), f.lead.assignedToId],
+			userIds: [...(owners.get(f.lead.companyId) ?? []), handlerOf(f.lead)],
 			actionUrl: `/dashboard/leads?lead=${f.lead.id}`,
 		});
 		await notify({

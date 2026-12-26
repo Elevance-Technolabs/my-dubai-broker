@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { EmptyState, SectionCard } from "@/components/admin/Cards";
+import { PagedList } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
 import { Drawer, Modal } from "@/components/admin/Popups";
 import { Spinner } from "@/components/admin/Spinner";
@@ -22,7 +23,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   MEETING: "Meeting",
   NOTE: "Note",
   STAGE_CHANGE: "Stage changed",
-  ASSIGNMENT: "Reassigned",
+  ASSIGNMENT: "Assigned",
   FOLLOW_UP_SCHEDULED: "Follow-up planned",
   FOLLOW_UP_COMPLETED: "Follow-up done",
 };
@@ -50,6 +51,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  *   closing follow-ups. `onChanged` passes the refreshed lead back to the list.
  */
 type OpenFollowUp = { mode: "plan"; item?: undefined } | { mode: Exclude<FollowUpMode, "plan">; item: FollowUp };
+
+/** Follow-ups still to do come first, so they are never on a later page than finished ones. */
+const openFirst = (followUps: LeadDetail["followUps"]) =>
+  [...followUps].sort((a, b) => Number(!!a.completedAt || a.cancelled) - Number(!!b.completedAt || b.cancelled));
 
 export default function LeadDetailDrawer({
   leadId,
@@ -272,60 +277,64 @@ export default function LeadDetailDrawer({
               }
             >
               {lead.followUps?.length ? (
-                <ul className="divide-y divide-gray-50">
-                  {lead.followUps.map((f) => {
-                    const pending = !f.completedAt && !f.cancelled;
-                    const overdue = pending && new Date(f.scheduledAt).getTime() < now;
-                    return (
-                      <li
-                        key={f.id}
-                        className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-sm"
-                      >
-                        <div className="min-w-0">
-                          <p className={f.cancelled ? "line-through text-gray-400" : ""}>{fmtGst(f.scheduledAt)}</p>
-                          {f.note && (
-                            <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-wrap break-words">{f.note}</p>
-                          )}
-                          {outcomes.get(f.id) && (
-                            <p className="text-xs text-emerald-700 mt-0.5 whitespace-pre-wrap break-words">
-                              Outcome: {outcomes.get(f.id)}
-                            </p>
-                          )}
-                          <p className="text-xs text-gray-400 mt-0.5">
-                            Planned by {f.createdBy?.name ?? "—"}
-                            {f.completedAt ? ` · done ${fmtGst(f.completedAt)}` : ""}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                          {f.completedAt ? (
-                            <Pill tone="green">Done</Pill>
-                          ) : f.cancelled ? (
-                            <Pill>Cancelled</Pill>
-                          ) : overdue ? (
-                            <Pill tone="red">Overdue</Pill>
-                          ) : (
-                            <Pill tone="blue">Planned</Pill>
-                          )}
-                          {isCompany && pending && (
-                            <>
-                              <ActionButton onClick={() => setFollowUp({ mode: "complete", item: f })}>
-                                Done
-                              </ActionButton>
-                              {canPlan && (
-                                <ActionButton onClick={() => setFollowUp({ mode: "reschedule", item: f })}>
-                                  Move
-                                </ActionButton>
+                <PagedList key={lead.id} items={openFirst(lead.followUps)}>
+                  {(shown) => (
+                    <ul className="divide-y divide-gray-50">
+                      {shown.map((f) => {
+                        const pending = !f.completedAt && !f.cancelled;
+                        const overdue = pending && new Date(f.scheduledAt).getTime() < now;
+                        return (
+                          <li
+                            key={f.id}
+                            className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-sm"
+                          >
+                            <div className="min-w-0">
+                              <p className={f.cancelled ? "line-through text-gray-400" : ""}>{fmtGst(f.scheduledAt)}</p>
+                              {f.note && (
+                                <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-wrap break-words">{f.note}</p>
                               )}
-                              <ActionButton tone="danger" onClick={() => setCancelling(f)}>
-                                Cancel
-                              </ActionButton>
-                            </>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                              {outcomes.get(f.id) && (
+                                <p className="text-xs text-emerald-700 mt-0.5 whitespace-pre-wrap break-words">
+                                  Outcome: {outcomes.get(f.id)}
+                                </p>
+                              )}
+                              <p className="text-xs text-gray-400 mt-0.5">
+                                Planned by {f.createdBy?.name ?? "—"}
+                                {f.completedAt ? ` · done ${fmtGst(f.completedAt)}` : ""}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                              {f.completedAt ? (
+                                <Pill tone="green">Done</Pill>
+                              ) : f.cancelled ? (
+                                <Pill>Cancelled</Pill>
+                              ) : overdue ? (
+                                <Pill tone="red">Overdue</Pill>
+                              ) : (
+                                <Pill tone="blue">Planned</Pill>
+                              )}
+                              {isCompany && pending && (
+                                <>
+                                  <ActionButton onClick={() => setFollowUp({ mode: "complete", item: f })}>
+                                    Done
+                                  </ActionButton>
+                                  {canPlan && (
+                                    <ActionButton onClick={() => setFollowUp({ mode: "reschedule", item: f })}>
+                                      Move
+                                    </ActionButton>
+                                  )}
+                                  <ActionButton tone="danger" onClick={() => setCancelling(f)}>
+                                    Cancel
+                                  </ActionButton>
+                                </>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </PagedList>
               ) : (
                 <EmptyState
                   message={
@@ -362,34 +371,38 @@ export default function LeadDetailDrawer({
 
           <SectionCard title="Activity">
             {lead.activities?.length ? (
-              <ol className="relative border-l border-gray-100 ml-2">
-                {lead.activities.map((a) => (
-                  <li key={a.id} className="ml-5 pb-5 last:pb-0">
-                    <span
-                      className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${CONTACTS.has(a.type) ? "bg-luxury-gold" : "bg-gray-300"}`}
-                      aria-hidden="true"
-                    />
-                    <p className="text-sm text-luxury-black">
-                      {a.type === "FOLLOW_UP_SCHEDULED" && a.metadata?.rescheduledFrom
-                        ? "Follow-up moved"
-                        : (ACTIVITY_LABELS[a.type] ?? humanize(a.type))}
-                      {a.type === "STAGE_CHANGE" && a.metadata?.from ? (
-                        <span className="text-gray-500">
-                          {" "}
-                          · {humanize(a.metadata.from)} → {humanize(a.metadata.to)}
-                        </span>
-                      ) : null}
-                      {a.type === "FOLLOW_UP_SCHEDULED" && a.metadata?.scheduledAt ? (
-                        <span className="text-gray-500"> · for {fmtGst(a.metadata.scheduledAt)}</span>
-                      ) : null}
-                    </p>
-                    {a.note && <p className="text-sm text-gray-600 mt-0.5 whitespace-pre-wrap">{a.note}</p>}
-                    <p className="text-xs text-gray-400 mt-0.5">
-                      {a.actor?.name ?? "—"} · {fmtGst(a.createdAt)}
-                    </p>
-                  </li>
-                ))}
-              </ol>
+              <PagedList key={lead.id} items={lead.activities}>
+                {(shown) => (
+                  <ol className="relative border-l border-gray-100 ml-2">
+                    {shown.map((a) => (
+                      <li key={a.id} className="ml-5 pb-5 last:pb-0">
+                        <span
+                          className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${CONTACTS.has(a.type) ? "bg-luxury-gold" : "bg-gray-300"}`}
+                          aria-hidden="true"
+                        />
+                        <p className="text-sm text-luxury-black">
+                          {a.type === "FOLLOW_UP_SCHEDULED" && a.metadata?.rescheduledFrom
+                            ? "Follow-up moved"
+                            : (ACTIVITY_LABELS[a.type] ?? humanize(a.type))}
+                          {a.type === "STAGE_CHANGE" && a.metadata?.from ? (
+                            <span className="text-gray-500">
+                              {" "}
+                              · {humanize(a.metadata.from)} → {humanize(a.metadata.to)}
+                            </span>
+                          ) : null}
+                          {a.type === "FOLLOW_UP_SCHEDULED" && a.metadata?.scheduledAt ? (
+                            <span className="text-gray-500"> · for {fmtGst(a.metadata.scheduledAt)}</span>
+                          ) : null}
+                        </p>
+                        {a.note && <p className="text-sm text-gray-600 mt-0.5 whitespace-pre-wrap">{a.note}</p>}
+                        <p className="text-xs text-gray-400 mt-0.5">
+                          {a.actor?.name ?? "—"} · {fmtGst(a.createdAt)}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </PagedList>
             ) : (
               <EmptyState message="Nothing has been logged for this enquiry yet." />
             )}

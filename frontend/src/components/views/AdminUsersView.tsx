@@ -268,7 +268,7 @@ export default function AdminUsersView() {
           deactivating && (
             <>
               <span className="font-medium text-luxury-black">{deactivating.name}</span> loses access immediately. Their
-              history is kept and their open leads move to the company owner.
+              history is kept and their open leads become unassigned.
             </>
           )
         }

@@ -44,7 +44,7 @@ export const createLead = async (data: CreateLeadInput) => {
 		select: {
 			id: true,
 			companyId: true,
-			creatorId: true,
+			creator: { select: { id: true, role: true, banned: true } },
 			title: true,
 			publicationStatus: true,
 		},
@@ -72,11 +72,14 @@ export const createLead = async (data: CreateLeadInput) => {
 			})
 		: null;
 
+	// An agent handles the enquiries on their own listings. On a listing created by
+	// an owner or a manager nobody is assigned yet: they choose who handles it.
+	const creator = listing.creator.banned ? null : listing.creator;
 	const lead = await prisma.lead.create({
 		data: {
 			listingId: listing.id,
 			companyId: listing.companyId,
-			assignedToId: listing.creatorId, // route to the listing's primary agent
+			assignedToId: creator?.role === "agent" ? creator.id : null,
 			customerName: data.customerName,
 			customerPhone: data.customerPhone,
 			customerEmail: data.customerEmail,
@@ -114,13 +117,13 @@ export const createLead = async (data: CreateLeadInput) => {
 		});
 	}
 
-	// The company owner and the assigned agent hear about every new enquiry.
+	// The company owner and whoever created the listing hear about every new enquiry.
 	const owners = await activeCompanyOwnerIds(listing.companyId);
 	await notify({
-		userIds: [lead.assignedToId, ...owners],
+		userIds: [creator?.id, ...owners],
 		type: "lead_received",
 		title: "New enquiry",
-		body: `${data.customerName} enquired about "${listing.title}"`,
+		body: `${data.customerName} enquired about "${listing.title}"${lead.assignedToId ? "" : ". Nobody is assigned to it yet."}`,
 		actionUrl: `/dashboard/leads?lead=${lead.id}`,
 		priority: "HIGH",
 		dedupeKey: `lead:${lead.id}:new`,
@@ -395,10 +398,13 @@ export const assignLead = async (id: string, assigneeId: string, requester: Requ
 	// A lead (and the customer's contact details) must stay inside the company.
 	const assignee = await prisma.user.findUnique({
 		where: { id: assigneeId },
-		select: { companyId: true, banned: true, name: true },
+		select: { companyId: true, banned: true, name: true, role: true },
 	});
 	if (!assignee || assignee.companyId !== lead.companyId || assignee.banned) {
 		throw new AppError("A lead can only be assigned to an active member of the same company", 400);
+	}
+	if (requester.role === "company_manager" && assignee.role !== "agent" && assigneeId !== requester.userId) {
+		throw new AppError("A manager can assign a lead to an agent or to themselves", 403);
 	}
 	if (lead.assignedToId === assigneeId) {
 		return prisma.lead.findUnique({ where: { id }, include: leadIncludes });

@@ -14,6 +14,7 @@ import { ReasonModal } from "@/components/admin/ReasonModal";
 import { Spinner } from "@/components/admin/Spinner";
 import ReportDealModal from "@/components/deals/ReportDealModal";
 import AssignLeadModal from "@/components/leads/AssignLeadModal";
+import LeadAssignee from "@/components/leads/LeadAssignee";
 import LogContactModal from "@/components/leads/LogContactModal";
 import { SelectBox } from "@/components/ui/SelectBox";
 import { useCurrentUser } from "@/lib/useCurrentUser";
@@ -69,7 +70,7 @@ export default function LeadsPage() {
 function LeadsView() {
   // Opened from a notification (?lead=...): that lead is highlighted.
   const focusLeadId = useSearchParams().get("lead");
-  const { role: userRole } = useCurrentUser();
+  const { user, role: userRole } = useCurrentUser();
   const canSeeAllCompanyLeads = !!userRole && COMPANY_MANAGEMENT_ROLES.includes(userRole);
 
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -265,9 +266,9 @@ function LeadsView() {
                   <div className="flex items-center gap-4 mt-3 text-[11px] text-gray-400">
                     {lead.customerPhone && <span>{lead.customerPhone}</span>}
                     {lead.customerEmail && <span>{lead.customerEmail}</span>}
-                    {canSeeAllCompanyLeads && lead.assignedTo && <span>Assigned to {lead.assignedTo.name}</span>}
                   </div>
-                  <div className="flex items-center gap-3 mt-2 text-[11px] flex-wrap">
+                  <div className="flex items-center gap-3 mt-3 text-[11px] flex-wrap">
+                    {canSeeAllCompanyLeads && <LeadAssignee assignee={lead.assignedTo} viewerId={user?.id} />}
                     {lead.firstRespondedAt ? (
                       <span className="text-emerald-700">
                         First response {fmtMinutes(minutesBetween(lead.createdAt, lead.firstRespondedAt))}
@@ -307,7 +308,7 @@ function LeadsView() {
                     <PanelRightOpen size={12} aria-hidden="true" /> Details
                   </ActionButton>
                   {canSeeAllCompanyLeads && !["WON", "LOST"].includes(lead.stage) && (
-                    <ActionButton onClick={() => setAssignFor(lead)}>
+                    <ActionButton tone={lead.assignedTo ? "outline" : "gold"} onClick={() => setAssignFor(lead)}>
                       <UserPlus size={12} aria-hidden="true" /> Assign
                     </ActionButton>
                   )}

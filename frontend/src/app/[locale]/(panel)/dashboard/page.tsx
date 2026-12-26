@@ -303,24 +303,32 @@ export default function DashboardPage() {
                     {e.listings.length + e.documents.length === 0 ? (
                       <p className="text-sm text-slate-400">Nothing expiring.</p>
                     ) : (
-                      <ul className="space-y-1 text-sm">
-                        {e.listings.map((l) => (
-                          <li key={l.id}>
-                            <Link href={l.href} className="hover:text-gold">
-                              {l.label}
-                            </Link>{" "}
-                            <span className="whitespace-nowrap text-slate-500">· {fmtDate(l.date)}</span>
-                          </li>
-                        ))}
-                        {e.documents.map((doc) => (
-                          <li key={doc.id} className="capitalize">
-                            {doc.label}{" "}
-                            <span className="whitespace-nowrap text-slate-500 normal-case">
-                              · document · {fmtDate(doc.date)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                      <PagedList
+                        items={[
+                          ...e.listings.map((l) => ({ ...l, document: false })),
+                          ...e.documents.map((doc) => ({ ...doc, href: null, document: true })),
+                        ]}
+                      >
+                        {(shown) => (
+                          <ul className="space-y-1 text-sm">
+                            {shown.map((item) => (
+                              <li key={item.id} className={cn(item.document && "capitalize")}>
+                                {item.href ? (
+                                  <Link href={item.href} className="hover:text-gold">
+                                    {item.label}
+                                  </Link>
+                                ) : (
+                                  item.label
+                                )}{" "}
+                                <span className="whitespace-nowrap text-slate-500 normal-case">
+                                  · {item.document && "document · "}
+                                  {fmtDate(item.date)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </PagedList>
                     )}
                   </div>
                 ))}
@@ -330,20 +338,24 @@ export default function DashboardPage() {
               {d.recentActivity.length === 0 ? (
                 <p className="text-sm text-slate-500">No activity yet.</p>
               ) : (
-                <ul className="space-y-3">
-                  {d.recentActivity.map((a) => (
-                    <li key={`${a.at}-${a.title}-${a.href}`} className="text-sm">
-                      <Link href={a.href} className="text-slate-900 hover:text-gold">
-                        {a.title}
-                      </Link>
-                      {a.detail && <p className="text-xs text-slate-600">{a.detail}</p>}
-                      <p className="text-xs text-slate-500">
-                        {fmtDateTime(a.at)}
-                        {a.actor ? ` · ${a.actor}` : ""}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
+                <PagedList items={d.recentActivity}>
+                  {(shown) => (
+                    <ul className="space-y-3">
+                      {shown.map((a) => (
+                        <li key={`${a.at}-${a.title}-${a.href}`} className="text-sm">
+                          <Link href={a.href} className="text-slate-900 hover:text-gold">
+                            {a.title}
+                          </Link>
+                          {a.detail && <p className="text-xs text-slate-600">{a.detail}</p>}
+                          <p className="text-xs text-slate-500">
+                            {fmtDateTime(a.at)}
+                            {a.actor ? ` · ${a.actor}` : ""}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </PagedList>
               )}
             </SectionCard>
           </div>

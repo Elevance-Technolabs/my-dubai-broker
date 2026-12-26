@@ -227,23 +227,13 @@ export const deactivateUser = async (companyId: string, userId: string, actorId:
 	]);
 	invalidateUserAccess(userId);
 
-	// Reassign this user's still-open leads to the company owner so nothing
-	// goes unattended. Listings keep their original creatorId — the plan is
-	// explicit that the company owns business records; the user account only
-	// controls access, so historical listing ownership is preserved as-is.
-	const owner = await prisma.user.findFirst({
-		where: { companyId, role: "company_owner" },
-		select: { id: true },
+	// Nobody is assigned to their open leads any more, so an owner or manager can
+	// choose who takes over. Listings keep their original creatorId: the company
+	// owns its business records, the user account only controls access.
+	const { count: unassignedLeads } = await prisma.lead.updateMany({
+		where: { assignedToId: userId, stage: { notIn: ["WON", "LOST"] } },
+		data: { assignedToId: null },
 	});
-
-	let reassignedLeads = 0;
-	if (owner) {
-		const result = await prisma.lead.updateMany({
-			where: { assignedToId: userId, stage: { notIn: ["WON", "LOST"] } },
-			data: { assignedToId: owner.id },
-		});
-		reassignedLeads = result.count;
-	}
 
 	await prisma.auditLog.create({
 		data: {
@@ -253,11 +243,11 @@ export const deactivateUser = async (companyId: string, userId: string, actorId:
 			entityType: "user",
 			entityId: userId,
 			reason,
-			newValue: { reassignedLeads, reassignedTo: owner?.id },
+			newValue: { unassignedLeads },
 		},
 	});
 
-	return { reassignedLeads };
+	return { unassignedLeads };
 };
 
 export const updateUserPermissions = async (
