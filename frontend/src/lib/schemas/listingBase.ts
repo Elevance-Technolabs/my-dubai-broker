@@ -56,8 +56,10 @@ export const listingBaseShape = {
   ),
   vrTourUrl: urlField("Virtual tour link"),
   qualityNarrative: requiredText("Why this listing deserves to be seen"),
+  primaryName: requiredText("Agent name", { max: 100 }),
   primaryEmail: emailField("Email"),
-  primaryPhone: phoneField("Phone number"),
+  primaryPhone: phoneField("Agent number"),
+  showPrimaryPhone: z.boolean().optional(),
   internalReferenceCode: optionalText("Reference code", 100),
   licenseNumber: requiredText("License number"),
 
@@ -183,8 +185,10 @@ export const toCommonPayload = (data: {
   photos: ListingPhoto[];
   videoUrl?: string;
   vrTourUrl?: string;
+  primaryName: string;
   primaryEmail: string;
   primaryPhone: string;
+  showPrimaryPhone?: boolean;
   internalReferenceCode?: string;
   /** Not for Real Estate, which has a permit instead. */
   licenseNumber?: string;
@@ -203,8 +207,10 @@ export const toCommonPayload = (data: {
   photos: data.photos,
   videoUrl: data.videoUrl ?? "",
   vrTourUrl: data.vrTourUrl ?? "",
+  primaryName: data.primaryName,
   primaryEmail: data.primaryEmail,
   primaryPhone: data.primaryPhone,
+  showPrimaryPhone: !!data.showPrimaryPhone,
   internalReferenceCode: data.internalReferenceCode ?? "",
   licenseNumber: data.licenseNumber,
   ...toLocationPayload(data),

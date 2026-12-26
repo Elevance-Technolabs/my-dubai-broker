@@ -13,6 +13,7 @@ export default function EditListingManager({ dicts, listingId }: { dicts: Listin
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [listing, setListing] = useState<EditableListing | null>(null);
+  const [phoneBlocked, setPhoneBlocked] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,6 +31,7 @@ export default function EditListingManager({ dicts, listingId }: { dicts: Listin
       } else {
         const editable = toEditableListing(res.data);
         setListing(editable);
+        setPhoneBlocked(!!res.data.contact?.phoneBlocked);
         if (!editable) setError(`Editing ${res.data.categoryLabel ?? "this"} listings isn't supported yet`);
       }
       setLoading(false);
@@ -61,13 +63,20 @@ export default function EditListingManager({ dicts, listingId }: { dicts: Listin
   }
 
   return (
-    <ListingFormSwitch
-      form={listing.form}
-      dicts={dicts}
-      categoryId={listing.form}
-      onCategoryChange={() => {}}
-      categories={[LISTING_FORMS[listing.form]]}
-      editing={{ listingId, listing }}
-    />
+    <>
+      {phoneBlocked && (
+        <p className="max-w-6xl mx-auto mb-8 p-4 bg-luxury-gold/5 border-l-2 border-luxury-gold text-sm text-luxury-black">
+          My Dubai Broker keeps the agent number of this listing hidden from visitors.
+        </p>
+      )}
+      <ListingFormSwitch
+        form={listing.form}
+        dicts={dicts}
+        categoryId={listing.form}
+        onCategoryChange={() => {}}
+        categories={[LISTING_FORMS[listing.form]]}
+        editing={{ listingId, listing }}
+      />
+    </>
   );
 }

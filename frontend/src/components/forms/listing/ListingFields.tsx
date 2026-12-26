@@ -133,20 +133,35 @@ export function NarrativeSection({
   );
 }
 
-export function ContactSection({
-  title,
-  email,
-  phone,
-}: {
-  title: string;
-  email: { label: string; placeholder: string };
-  phone: { label: string; placeholder: string };
-}) {
+type ContactText = {
+  sections: { contact: string };
+  fields: { primaryName: string; primaryPhone: string; showPrimaryPhone: string; primaryEmail: string };
+  placeholders: { agentName: string; phone: string; email: string };
+};
+
+/** The listing's agent. Visitors can call the number only when the box is ticked and the platform allows it. */
+export function ContactSection({ text: { sections, fields, placeholders } }: { text: ContactText }) {
   return (
-    <FormSection title={title}>
+    <FormSection title={sections.contact}>
       <FieldRow columns={2} wide>
-        <FormInput id="primaryEmail" type="email" label={email.label} placeholder={email.placeholder} isMandatory />
-        <FormInput id="primaryPhone" type="tel" label={phone.label} placeholder={phone.placeholder} isMandatory />
+        <FormInput id="primaryName" label={fields.primaryName} placeholder={placeholders.agentName} isMandatory />
+        <FormInput
+          id="primaryPhone"
+          type="tel"
+          label={fields.primaryPhone}
+          placeholder={placeholders.phone}
+          isMandatory
+        />
+      </FieldRow>
+      <CheckboxField id="showPrimaryPhone" label={fields.showPrimaryPhone} />
+      <FieldRow columns={2} wide>
+        <FormInput
+          id="primaryEmail"
+          type="email"
+          label={fields.primaryEmail}
+          placeholder={placeholders.email}
+          isMandatory
+        />
       </FieldRow>
     </FormSection>
   );

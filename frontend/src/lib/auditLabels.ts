@@ -13,6 +13,8 @@ const LABELS: Record<string, string> = {
   "listing.changes_approved": "Edits to live listing approved",
   "listing.changes_rejected": "Edits to live listing rejected",
   "listing.changes_submitted": "Edits to live listing sent for review",
+  "listing.agent_phone_blocked": "Agent number hidden from website",
+  "listing.agent_phone_allowed": "Agent number allowed on website",
   "listing.reviewer_assigned": "Listing reviewer assigned",
   "listing.created": "Listing created",
   "listing.updated": "Listing edited",
@@ -87,6 +89,10 @@ const FIELD_LABELS: Record<string, string> = {
   title: "Title",
   description: "Description",
   photos: "Photos",
+  primaryName: "Agent name",
+  primaryPhone: "Agent number",
+  showPrimaryPhone: "Show agent number",
+  primaryPhoneBlocked: "Agent number hidden",
 };
 
 export const fieldLabel = (key: string) => {

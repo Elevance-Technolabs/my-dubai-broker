@@ -38,10 +38,7 @@ export interface BaseListing {
     video?: string;
     vrTour?: string;
   };
-  contact: {
-    email: string;
-    phone: string;
-  };
+  agentPhone: string | null;
   location?: {
     name: string;
     lat: number;
@@ -57,7 +54,6 @@ export interface BaseListing {
   seller?: {
     id: string;
     name: string;
-    email: string;
   };
   company?: {
     id: string;

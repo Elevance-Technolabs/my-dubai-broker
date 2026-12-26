@@ -7,15 +7,7 @@ import { getAuthToken } from "@/lib/auth-token";
  * fire-and-forget; tracking must never break the page.
  */
 
-export type TrackedEvent =
-  | "IMPRESSION"
-  | "LISTING_VIEW"
-  | "PHONE_REVEAL"
-  | "CALL_CLICK"
-  | "WHATSAPP_CLICK"
-  | "EMAIL_CLICK"
-  | "FAVOURITE"
-  | "SHARE";
+export type TrackedEvent = "IMPRESSION" | "LISTING_VIEW" | "PHONE_REVEAL" | "CALL_CLICK" | "FAVOURITE" | "SHARE";
 
 const SESSION_KEY = "mdb_session_ref";
 

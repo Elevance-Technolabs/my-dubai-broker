@@ -185,11 +185,7 @@ export default function YachtListingForm({
       </FormSection>
       <LocationFields baseLabel="Marina / home port" basePlaceholder="e.g. Dubai Harbour Marina" />
       <ListingExtrasFields />
-      <ContactSection
-        title={t.sections.contact}
-        email={{ label: t.fields.primaryEmail, placeholder: t.placeholders.email }}
-        phone={{ label: t.fields.primaryPhone, placeholder: t.placeholders.phone }}
-      />
+      <ContactSection text={t} />
     </ListingFormShell>
   );
 }

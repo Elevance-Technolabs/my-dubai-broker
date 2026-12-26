@@ -244,11 +244,7 @@ export default function RealEstateListingForm({
       />
       <LocationFields />
       <ListingExtrasFields />
-      <ContactSection
-        title={t.sections.contact}
-        email={{ label: t.fields.primaryEmail, placeholder: t.placeholders.email }}
-        phone={{ label: t.fields.primaryPhone, placeholder: t.placeholders.phone }}
-      />
+      <ContactSection text={t} />
     </ListingFormShell>
   );
 }

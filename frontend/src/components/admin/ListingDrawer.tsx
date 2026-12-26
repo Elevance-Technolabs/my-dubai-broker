@@ -5,7 +5,9 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
+import { AgentContactCard } from "@/components/admin/AgentContactCard";
 import { SectionCard } from "@/components/admin/Cards";
+import { DetailRow } from "@/components/admin/DetailRow";
 import { StatusPill } from "@/components/admin/Pill";
 import { Drawer } from "@/components/admin/Popups";
 import { Spinner } from "@/components/admin/Spinner";
@@ -136,29 +138,30 @@ export function ListingDrawer({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <SectionCard title="Listing">
           <dl className="space-y-2 text-sm">
-            <Row label="Reference" value={listing.publicRef} />
-            <Row label="Category" value={listing.categoryLabel} />
-            <Row label="Asset type" value={row.assetTypeLabel} />
-            <Row label="Offering" value={listing.pricing?.offeringLabel} />
-            <Row label="Price" value={fmtMoney(row.price, row.currency, row.priceOnRequest)} />
-            {listing.category !== "REAL_ESTATE" && <Row label="Licence" value={listing.licenseNumber} />}
-            <Row label="Location" value={row.location} />
+            <DetailRow label="Reference" value={listing.publicRef} />
+            <DetailRow label="Category" value={listing.categoryLabel} />
+            <DetailRow label="Asset type" value={row.assetTypeLabel} />
+            <DetailRow label="Offering" value={listing.pricing?.offeringLabel} />
+            <DetailRow label="Price" value={fmtMoney(row.price, row.currency, row.priceOnRequest)} />
+            {listing.category !== "REAL_ESTATE" && <DetailRow label="Licence" value={listing.licenseNumber} />}
+            <DetailRow label="Location" value={row.location} />
           </dl>
         </SectionCard>
         <SectionCard title="Ownership">
           <dl className="space-y-2 text-sm">
-            <Row label="Company" value={listing.company?.name} />
-            <Row label="Owner" value={row.owner} />
-            <Row
+            <DetailRow label="Company" value={listing.company?.name} />
+            <DetailRow label="Owner" value={row.owner} />
+            <DetailRow
               label="Assigned user"
               value={listing.agent ? `${listing.agent.name} (${listing.agent.email})` : null}
             />
-            <Row label="Submitted" value={fmtDate(listing.timestamps?.submittedAt)} />
-            <Row label="Created" value={fmtDate(listing.timestamps?.createdAt)} />
-            <Row label="Updated" value={fmtDate(listing.timestamps?.updatedAt)} />
+            <DetailRow label="Submitted" value={fmtDate(listing.timestamps?.submittedAt)} />
+            <DetailRow label="Created" value={fmtDate(listing.timestamps?.createdAt)} />
+            <DetailRow label="Updated" value={fmtDate(listing.timestamps?.updatedAt)} />
           </dl>
         </SectionCard>
       </div>
+      <AgentContactCard listing={listing} onChanged={setListing} />
       <SectionCard title="Description">
         <p className="text-sm text-slate-700 whitespace-pre-wrap">{listing.description}</p>
       </SectionCard>
@@ -168,7 +171,7 @@ export function ListingDrawer({
             {Object.entries(details)
               .filter(([, v]) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0))
               .map(([k, v]) => (
-                <Row
+                <DetailRow
                   key={k}
                   label={k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())}
                   value={Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v)}
@@ -227,14 +230,5 @@ export function ListingDrawer({
     >
       <ListingInsightsTabs listingId={row.id} viewer="staff" overview={overview} />
     </Drawer>
-  );
-}
-
-function Row({ label, value }: { label: string; value?: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <dt className="text-gray-500">{label}</dt>
-      <dd className="text-luxury-black text-right">{value || "—"}</dd>
-    </div>
   );
 }

@@ -14,6 +14,7 @@ import type {
 } from "@/types/api/admin";
 import type { UserProfile } from "@/types/api/company";
 import type { QueryFilters } from "@/types/api/shared";
+import type { ListingRecord } from "@/types/listingRecord";
 
 /** Drops empty filter values so they are not sent as `?key=`. */
 const clean = (params?: QueryFilters) =>
@@ -86,6 +87,10 @@ export const AdminService = {
       body: JSON.stringify({ status, rejectionReason, internalNote: internalNote || undefined }),
     });
   },
+
+  /** Hides the agent number from the website, or allows it again. */
+  setAgentPhoneBlocked: (id: string, blocked: boolean) =>
+    apiRequest<ListingRecord>(`/listings/${id}/agent-phone`, { method: "PATCH", body: JSON.stringify({ blocked }) }),
 
   setListingReviewer: async (id: string, reviewerId: string | null) => {
     return apiRequest(`/listings/${id}/reviewer`, {

@@ -68,6 +68,5 @@ export const adaptListing = (raw: ListingRecord): Listing => {
       adminRejectionReason: raw.adminRejectionReason,
     },
     seller: raw.agent,
-    contact: raw.contact ?? {},
   } as unknown as Listing;
 };

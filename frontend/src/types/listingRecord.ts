@@ -65,9 +65,19 @@ export type ListingRecord = {
     totalCompeting: number;
     calculatedAt: string;
   } | null;
-  contact: { email: string; phone: string };
+  /** The number visitors can call; null when it is not shown. */
+  agentPhone: string | null;
+  /** The contact details as saved; only the company and platform staff get them. */
+  contact?: {
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    showPhone: boolean;
+    /** The platform keeps the number off the website, whatever the company chose. */
+    phoneBlocked: boolean;
+  };
   company?: { id: string; name: string; slug: string; logoUrl: string | null };
-  agent?: { id: string; name: string; email: string; image: string | null };
+  agent?: { id: string; name: string; email?: string; image: string | null };
   timestamps: {
     createdAt: string;
     updatedAt: string;

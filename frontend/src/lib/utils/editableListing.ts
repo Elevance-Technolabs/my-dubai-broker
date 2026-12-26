@@ -40,8 +40,10 @@ const commonValues = (listing: ListingRecord) => ({
   qualityNarrative: listing.description ?? "",
   internalReferenceCode: listing.internalRef ?? "",
   licenseNumber: listing.licenseNumber ?? "",
-  primaryEmail: listing.contact.email ?? "",
-  primaryPhone: listing.contact.phone ?? "",
+  primaryName: listing.contact?.name ?? "",
+  primaryEmail: listing.contact?.email ?? "",
+  primaryPhone: listing.contact?.phone ?? "",
+  showPrimaryPhone: !!listing.contact?.showPhone,
   ...fromListingLocation(listing),
 });
 
