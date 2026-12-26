@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import RangeSlider from "@/components/ui/RangeSlider";
+import { SelectBox } from "@/components/ui/SelectBox";
 import type { CategorySlug } from "@/data/categories";
 import { ASSET_TYPE_OPTIONS } from "@/data/filterOptions";
 import {
@@ -108,25 +108,20 @@ const SizeFields = ({ filters, onChange }: Pick<FilterFieldsProps, "filters" | "
     <>
       <div className="grid grid-cols-2 gap-4">
         {selects.map(({ key, label, none, options }) => (
-          <div key={key} className="relative">
-            <select
-              aria-label={label}
-              value={filters[key] ?? ""}
-              onChange={(event) => onChange({ ...filters, [key]: Number(event.target.value) || undefined })}
-              className="w-full h-12 px-4 border border-slate-200 rounded text-sm font-sans appearance-none bg-transparent focus:outline-none focus:border-black"
-            >
-              <option value="">{none}</option>
-              {options.map((size) => (
-                <option key={size} value={size}>
-                  {fmtSize(size)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-              size={16}
-            />
-          </div>
+          <SelectBox
+            key={key}
+            aria-label={label}
+            value={filters[key] ?? ""}
+            onChange={(event) => onChange({ ...filters, [key]: Number(event.target.value) || undefined })}
+            className="h-12 border border-slate-200 rounded text-sm font-sans bg-transparent focus:outline-none focus:border-black"
+          >
+            <option value="">{none}</option>
+            {options.map((size) => (
+              <option key={size} value={size}>
+                {fmtSize(size)}
+              </option>
+            ))}
+          </SelectBox>
         ))}
       </div>
       <div className="flex items-center justify-between mt-6">

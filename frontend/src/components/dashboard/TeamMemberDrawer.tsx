@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
 import { ACTIVITY_LABELS } from "@/components/admin/LeadDetailDrawer";
 import { Tabs } from "@/components/admin/Navigation";
+import { PagedList } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
 import { Drawer } from "@/components/admin/Popups";
 import { Spinner } from "@/components/admin/Spinner";
@@ -89,7 +90,7 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
 
           {tab === "overview" && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
+              <StatGrid>
                 <StatTile
                   label="Listings (live)"
                   value={`${data.listings.total} (${data.listings.live})`}
@@ -98,7 +99,7 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
                 <StatTile label="Leads (90 days)" value={data.leads.total} hint={`${data.leads.open} open`} />
                 <StatTile
                   label="Avg first response"
-                  value={<span className="text-2xl">{fmtMinutes(data.leads.avgFirstResponseMinutes)}</span>}
+                  value={fmtMinutes(data.leads.avgFirstResponseMinutes)}
                   hint={`Answered in time ${fmtPercent(data.leads.responseRate)}`}
                 />
                 <StatTile
@@ -107,7 +108,7 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
                   tone={data.leads.overdue + data.leads.followUpsOverdue ? "red" : "slate"}
                   hint={`${data.leads.overdue} responses · ${data.leads.followUpsOverdue} follow-ups`}
                 />
-              </div>
+              </StatGrid>
 
               <SectionCard title="Account">
                 <Row label="Role">{humanize(u.role)}</Row>
@@ -137,31 +138,35 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
           {tab === "listings" && (
             <SectionCard title="Listings">
               {data.listings.rows.length ? (
-                <ul className="divide-y divide-gray-50">
-                  {data.listings.rows.map((l) => (
-                    <li key={l.id}>
-                      <Link
-                        href={`/listings/${l.id}`}
-                        className="flex items-center gap-4 py-3 text-sm hover:text-luxury-gold"
-                      >
-                        <span className="flex-1 min-w-0">
-                          <span className="block truncate text-luxury-black">{l.title}</span>
-                          <span className="block text-xs text-gray-500">
-                            {l.publicRef} · created {fmtDate(l.createdAt)}
-                          </span>
-                        </span>
-                        {l.deletedAt ? (
-                          <StatusPill status="DELETED" />
-                        ) : (
-                          <span className="flex items-center gap-2 shrink-0">
-                            <StatusPill status={l.approvalStatus} />
-                            {l.publicationStatus === "LIVE" && <StatusPill status="LIVE" />}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <PagedList items={data.listings.rows}>
+                  {(shown) => (
+                    <ul className="divide-y divide-gray-50">
+                      {shown.map((l) => (
+                        <li key={l.id}>
+                          <Link
+                            href={`/listings/${l.id}`}
+                            className="flex items-center gap-4 py-3 text-sm hover:text-luxury-gold"
+                          >
+                            <span className="flex-1 min-w-0">
+                              <span className="block truncate text-luxury-black">{l.title}</span>
+                              <span className="block text-xs text-gray-500">
+                                {l.publicRef} · created {fmtDate(l.createdAt)}
+                              </span>
+                            </span>
+                            {l.deletedAt ? (
+                              <StatusPill status="DELETED" />
+                            ) : (
+                              <span className="flex items-center gap-2 shrink-0">
+                                <StatusPill status={l.approvalStatus} />
+                                {l.publicationStatus === "LIVE" && <StatusPill status="LIVE" />}
+                              </span>
+                            )}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </PagedList>
               ) : (
                 <EmptyState message="No listings." />
               )}
@@ -174,37 +179,38 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
           {tab === "leads" && (
             <SectionCard title="Leads assigned">
               {data.leadRows?.length ? (
-                <ul className="divide-y divide-gray-50">
-                  {data.leadRows.map((l) => (
-                    <li key={l.id}>
-                      <Link
-                        href={`/dashboard/leads?lead=${l.id}`}
-                        className="flex items-start gap-4 py-3 text-sm hover:text-luxury-gold"
-                      >
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-luxury-black">{l.customerName}</span>
-                          <span className="block text-xs text-gray-500 truncate">
-                            {l.listing?.title} · {l.listing?.publicRef}
-                          </span>
-                          <span className="block text-xs text-gray-500">
-                            Received {fmtGst(l.createdAt)}
-                            {l.nextFollowUpAt ? ` · next follow-up ${fmtGst(l.nextFollowUpAt)}` : ""}
-                          </span>
-                        </span>
-                        <span className="flex flex-wrap justify-end gap-2 shrink-0">
-                          <StatusPill status={l.stage} />
-                          {l.isDuplicate && <Pill tone="amber">Repeat</Pill>}
-                          {l.overdue && <Pill tone="red">Not answered</Pill>}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <PagedList items={data.leadRows}>
+                  {(shown) => (
+                    <ul className="divide-y divide-gray-50">
+                      {shown.map((l) => (
+                        <li key={l.id}>
+                          <Link
+                            href={`/dashboard/leads?lead=${l.id}`}
+                            className="flex items-start gap-4 py-3 text-sm hover:text-luxury-gold"
+                          >
+                            <span className="flex-1 min-w-0">
+                              <span className="block text-luxury-black">{l.customerName}</span>
+                              <span className="block text-xs text-gray-500 truncate">
+                                {l.listing?.title} · {l.listing?.publicRef}
+                              </span>
+                              <span className="block text-xs text-gray-500">
+                                Received {fmtGst(l.createdAt)}
+                                {l.nextFollowUpAt ? ` · next follow-up ${fmtGst(l.nextFollowUpAt)}` : ""}
+                              </span>
+                            </span>
+                            <span className="flex flex-wrap justify-end gap-2 shrink-0">
+                              <StatusPill status={l.stage} />
+                              {l.isDuplicate && <Pill tone="amber">Repeat</Pill>}
+                              {l.overdue && <Pill tone="red">Not answered</Pill>}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </PagedList>
               ) : (
                 <EmptyState message="No leads assigned." />
-              )}
-              {(data.leadRows?.length ?? 0) >= 30 && (
-                <p className="text-xs text-gray-500 mt-3">Showing the 30 most recent.</p>
               )}
             </SectionCard>
           )}
@@ -212,29 +218,33 @@ export default function TeamMemberDrawer({ userId, onClose }: { userId: string |
           {tab === "activity" && (
             <SectionCard title="Activity">
               {activity.length ? (
-                <ol className="relative border-l border-gray-100 ml-2">
-                  {activity.map((e) => (
-                    <li key={e.key} className="ml-5 pb-5 last:pb-0">
-                      <span
-                        className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${e.highlight ? "bg-luxury-gold" : "bg-gray-300"}`}
-                        aria-hidden="true"
-                      />
-                      <p className="text-sm text-luxury-black">
-                        {e.href ? (
-                          <Link href={e.href} className="hover:text-luxury-gold">
-                            {e.title}
-                          </Link>
-                        ) : (
-                          e.title
-                        )}
-                      </p>
-                      {e.note && (
-                        <p className="text-sm text-gray-600 mt-0.5 whitespace-pre-wrap break-words">{e.note}</p>
-                      )}
-                      <p className="text-xs text-gray-500 mt-0.5">{fmtGst(e.at)}</p>
-                    </li>
-                  ))}
-                </ol>
+                <PagedList items={activity}>
+                  {(shown) => (
+                    <ol className="relative border-l border-gray-100 ml-2">
+                      {shown.map((e) => (
+                        <li key={e.key} className="ml-5 pb-5 last:pb-0">
+                          <span
+                            className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${e.highlight ? "bg-luxury-gold" : "bg-gray-300"}`}
+                            aria-hidden="true"
+                          />
+                          <p className="text-sm text-luxury-black">
+                            {e.href ? (
+                              <Link href={e.href} className="hover:text-luxury-gold">
+                                {e.title}
+                              </Link>
+                            ) : (
+                              e.title
+                            )}
+                          </p>
+                          {e.note && (
+                            <p className="text-sm text-gray-600 mt-0.5 whitespace-pre-wrap break-words">{e.note}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-0.5">{fmtGst(e.at)}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </PagedList>
               ) : (
                 <EmptyState message="No recorded activity yet." />
               )}

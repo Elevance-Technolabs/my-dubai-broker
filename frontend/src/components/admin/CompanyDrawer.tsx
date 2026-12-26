@@ -10,6 +10,7 @@ import { EmptyState, SectionCard } from "@/components/admin/Cards";
 import { DocumentCard } from "@/components/admin/CompanyDocumentCard";
 import { FieldLabel, inputClass } from "@/components/admin/Fields";
 import { Tabs } from "@/components/admin/Navigation";
+import { PagedList } from "@/components/admin/Pagination";
 import { StatusPill } from "@/components/admin/Pill";
 import { Drawer } from "@/components/admin/Popups";
 import { ReviewerSelect } from "@/components/admin/ReviewerSelect";
@@ -182,22 +183,26 @@ export function CompanyDrawer({
           {tab === "history" && (
             <div className="space-y-3">
               {(company.statusHistory ?? []).length === 0 && <EmptyState message="No decisions recorded yet." />}
-              {(company.statusHistory ?? []).map((h) => (
-                <div key={h.id} className="flex gap-4 p-4 border border-gray-100">
-                  <div className="w-2 h-2 rounded-full bg-gold mt-2 shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-luxury-black">
-                      {h.entityType === "document" ? "Document review: " : ""}
-                      {h.fromStatus ? `${humanize(h.fromStatus)} → ` : ""}
-                      {humanize(h.toStatus)}
-                    </p>
-                    {h.reason && <p className="text-sm text-slate-600 mt-0.5">{h.reason}</p>}
-                    <p className="text-xs text-slate-500 mt-1">
-                      {fmtDateTime(h.createdAt)} · {h.actorName ?? "System"}
-                    </p>
-                  </div>
-                </div>
-              ))}
+              <PagedList items={company.statusHistory ?? []}>
+                {(shown) =>
+                  shown.map((h) => (
+                    <div key={h.id} className="flex gap-4 p-4 border border-gray-100">
+                      <div className="w-2 h-2 rounded-full bg-gold mt-2 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-luxury-black">
+                          {h.entityType === "document" ? "Document review: " : ""}
+                          {h.fromStatus ? `${humanize(h.fromStatus)} → ` : ""}
+                          {humanize(h.toStatus)}
+                        </p>
+                        {h.reason && <p className="text-sm text-slate-600 mt-0.5">{h.reason}</p>}
+                        <p className="text-xs text-slate-500 mt-1">
+                          {fmtDateTime(h.createdAt)} · {h.actorName ?? "System"}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                }
+              </PagedList>
             </div>
           )}
         </>

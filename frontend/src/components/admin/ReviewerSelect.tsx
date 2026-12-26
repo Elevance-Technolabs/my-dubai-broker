@@ -1,9 +1,7 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
-import { InlineSpinner } from "@/components/admin/Spinner";
-import { cn } from "@/lib/utils/cn";
+import { SelectBox } from "@/components/ui/SelectBox";
 
 /**
  * Reviewer dropdown that saves on change. The new choice shows immediately
@@ -39,33 +37,20 @@ export function ReviewerSelect({
   };
 
   return (
-    <div className={cn("relative", className)}>
-      <select
-        value={current}
-        disabled={saving}
-        aria-label={ariaLabel}
-        aria-busy={saving}
-        onChange={(e) => change(e.target.value)}
-        className={cn(
-          "w-full h-9 pl-3 pr-9 appearance-none border border-gray-200 bg-white text-sm text-luxury-black focus:outline-none focus:border-luxury-gold transition-colors cursor-pointer disabled:cursor-wait disabled:bg-gray-50",
-          saving ? "text-gray-400" : null,
-        )}
-      >
-        <option value="">Unassigned</option>
-        {reviewers.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </select>
-      {saving ? (
-        <InlineSpinner className="absolute right-3 top-1/2 -translate-y-1/2 text-luxury-gold pointer-events-none" />
-      ) : (
-        <ChevronDown
-          size={14}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-        />
-      )}
-    </div>
+    <SelectBox
+      value={current}
+      saving={saving}
+      aria-label={ariaLabel}
+      onChange={(e) => change(e.target.value)}
+      wrapperClassName={className}
+      className="h-9 border border-gray-200 bg-white text-sm text-luxury-black focus:outline-none focus:border-luxury-gold transition-colors disabled:bg-gray-50 disabled:text-gray-400"
+    >
+      <option value="">Unassigned</option>
+      {reviewers.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.name}
+        </option>
+      ))}
+    </SelectBox>
   );
 }

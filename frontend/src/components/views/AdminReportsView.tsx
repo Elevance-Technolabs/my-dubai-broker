@@ -6,9 +6,10 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
-import { SectionCard, StatTile } from "@/components/admin/Cards";
+import { SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
 import { DateField, FilterBar, FilterSelect } from "@/components/admin/Filters";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { PagedList } from "@/components/admin/Pagination";
 import { Spinner } from "@/components/admin/Spinner";
 import { CATEGORY_OPTIONS } from "@/data/filterOptions";
 import { daysAgo } from "@/lib/utils/dates";
@@ -95,7 +96,7 @@ export default function AdminReportsView() {
           onChange={(v) => setFilters((f) => ({ ...f, companyId: v }))}
           options={companies}
         />
-        <div className="flex flex-wrap gap-1 sm:ml-auto">
+        <div className="col-span-full lg:col-span-2 flex flex-wrap gap-2">
           {[7, 30, 90].map((n) => (
             <ActionButton
               key={n}
@@ -118,7 +119,7 @@ export default function AdminReportsView() {
 
           {data.exceptions && (
             <SectionCard title="Needs attention now">
-              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+              <StatGrid>
                 <ExceptionTile
                   label="Overdue responses"
                   value={data.exceptions.overdueResponses}
@@ -149,11 +150,11 @@ export default function AdminReportsView() {
                   value={data.exceptions.rejectedDeals}
                   href="/admin/deals?status=REJECTED"
                 />
-              </div>
+              </StatGrid>
             </SectionCard>
           )}
 
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+          <StatGrid>
             <StatTile label="Impressions" value={fmtNumber(data.performance.impressions)} />
             <StatTile
               label="Listing views"
@@ -172,7 +173,7 @@ export default function AdminReportsView() {
               hint="Enquiries ÷ views"
             />
             <StatTile label="Qualified rate" value={fmtPercent(data.leads.qualifiedRate)} />
-          </div>
+          </StatGrid>
 
           {data.funnel && (
             <SectionCard title="Enquiry funnel">
@@ -365,20 +366,7 @@ function DrillLink({ href }: { href: string }) {
 }
 
 function ExceptionTile({ label, value, href }: { label: string; value: number; href: string }) {
-  return (
-    <Link
-      href={href}
-      className={
-        "block p-4 border transition-colors hover:border-luxury-gold " +
-        (value > 0 ? "border-rose-200 bg-rose-50/40" : "border-gray-100 bg-white")
-      }
-    >
-      <p className="text-[10px] uppercase tracking-widest text-gray-500">{label}</p>
-      <p className={`text-2xl font-serif mt-1 ${value > 0 ? "text-rose-600" : "text-luxury-black"}`}>
-        {fmtNumber(value)}
-      </p>
-    </Link>
-  );
+  return <StatTile label={label} value={fmtNumber(value)} href={href} tone={value > 0 ? "red" : "slate"} />;
 }
 
 type ComparisonRow = {
@@ -416,40 +404,44 @@ function ComparisonTable({
     "Verified deals",
   ];
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm min-w-[720px]">
-        <thead>
-          <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500">
-            {headers.map((h) => (
-              <th key={h} className="py-2 pr-4 font-bold">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-50">
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td className="py-2 pr-4">
-                <Link href={nameHref(r)} className="hover:text-luxury-gold underline-offset-2 hover:underline">
-                  {r.name}
-                </Link>
-              </td>
-              {extra && <td className="py-2 pr-4">{extra.value(r)}</td>}
-              <td className="py-2 pr-4">
-                <Link href={enquiriesHref(r)} className="hover:text-luxury-gold underline-offset-2 hover:underline">
-                  {fmtNumber(r.enquiries)}
-                </Link>
-              </td>
-              <td className="py-2 pr-4">{fmtPercent(r.responseRate)}</td>
-              <td className="py-2 pr-4">{fmtMinutes(r.avgFirstResponseMinutes)}</td>
-              <td className="py-2 pr-4">{fmtNumber(r.won)}</td>
-              <td className="py-2 pr-4">{fmtNumber(r.verifiedDeals)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <PagedList items={rows}>
+      {(shown) => (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[720px]">
+            <thead>
+              <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500">
+                {headers.map((h) => (
+                  <th key={h} className="py-2 pr-4 font-bold">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {shown.map((r) => (
+                <tr key={r.id}>
+                  <td className="py-2 pr-4">
+                    <Link href={nameHref(r)} className="hover:text-luxury-gold underline-offset-2 hover:underline">
+                      {r.name}
+                    </Link>
+                  </td>
+                  {extra && <td className="py-2 pr-4">{extra.value(r)}</td>}
+                  <td className="py-2 pr-4">
+                    <Link href={enquiriesHref(r)} className="hover:text-luxury-gold underline-offset-2 hover:underline">
+                      {fmtNumber(r.enquiries)}
+                    </Link>
+                  </td>
+                  <td className="py-2 pr-4">{fmtPercent(r.responseRate)}</td>
+                  <td className="py-2 pr-4">{fmtMinutes(r.avgFirstResponseMinutes)}</td>
+                  <td className="py-2 pr-4">{fmtNumber(r.won)}</td>
+                  <td className="py-2 pr-4">{fmtNumber(r.verifiedDeals)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </PagedList>
   );
 }
 

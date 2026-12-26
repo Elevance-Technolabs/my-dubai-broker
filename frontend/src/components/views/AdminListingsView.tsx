@@ -5,19 +5,20 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
-import { EmptyState, StatTile } from "@/components/admin/Cards";
+import { EmptyState, StatGrid, StatTile } from "@/components/admin/Cards";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { ListingCards } from "@/components/admin/ListingCards";
 import { ListingDrawer } from "@/components/admin/ListingDrawer";
 import { emptyListingFilters, ListingFilters } from "@/components/admin/ListingFilters";
 import { ListingTable } from "@/components/admin/ListingTable";
-import { Pagination } from "@/components/admin/Navigation";
 import { overviewBack, PageHeader } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/Pagination";
 import { ReasonModal } from "@/components/admin/ReasonModal";
 import { ReviewerSelect } from "@/components/admin/ReviewerSelect";
 import { Spinner } from "@/components/admin/Spinner";
 import { canDecide, LISTING_DECISIONS, type ListingDecision } from "@/data/listingDecisions";
 import { useCurrentUser } from "@/lib/useCurrentUser";
+import { usePagination } from "@/lib/usePagination";
 import { cn } from "@/lib/utils/cn";
 import { today } from "@/lib/utils/dates";
 import { downloadCsv } from "@/lib/utils/downloadCsv";
@@ -34,7 +35,8 @@ const VIEW_KEY = "mdb_admin_listing_view";
 
 export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
   const isSuperAdmin = useCurrentUser().role === UserRole.SUPER_ADMIN;
-  const [page, setPage] = useState(1);
+  const paging = usePagination();
+  const { page, pageSize, setPage } = paging;
   const [data, setData] = useState<AdminListings | null>(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"table" | "cards">("table");
@@ -96,11 +98,11 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await AdminService.getListingTable({ ...query, page, limit: 25 });
+    const res = await AdminService.getListingTable({ ...query, page, limit: pageSize });
     if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load listings");
     setLoading(false);
-  }, [query, page]);
+  }, [query, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -284,7 +286,7 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <StatGrid className="mb-6">
         <StatTile label={mode === "queue" ? "Waiting for review" : "Listings"} value={data?.pagination?.total ?? "—"} />
         <StatTile
           label="Overdue reviews"
@@ -305,7 +307,7 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
           onClick={() => setFilter("flagged", filters.flagged ? "" : "true")}
           active={!!filters.flagged}
         />
-      </div>
+      </StatGrid>
 
       <ListingFilters
         mode={mode}
@@ -343,12 +345,7 @@ export default function AdminListingsView({ mode = "all" }: { mode?: Mode }) {
           renderReviewer={reviewerSelect}
         />
       )}
-      <Pagination
-        page={page}
-        totalPages={data?.pagination?.totalPages ?? 1}
-        total={data?.pagination?.total}
-        onChange={setPage}
-      />
+      <Pagination paging={paging} total={data?.pagination?.total} />
 
       {selectedRow && (
         <ListingDrawer

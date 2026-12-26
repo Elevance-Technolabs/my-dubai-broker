@@ -5,12 +5,12 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
-import { EmptyState, StatTile } from "@/components/admin/Cards";
+import { EmptyState, StatGrid, StatTile } from "@/components/admin/Cards";
 import { CompanyDrawer } from "@/components/admin/CompanyDrawer";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
-import { Pagination } from "@/components/admin/Navigation";
 import { overviewBack, PageHeader } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
 import { ReasonModal } from "@/components/admin/ReasonModal";
 import { ReviewerSelect } from "@/components/admin/ReviewerSelect";
@@ -19,6 +19,7 @@ import { ACTION_LABEL, actionsFor, DECISIONS, type Decision } from "@/data/compa
 import { CATEGORY_NAMES, CATEGORY_OPTIONS, COMPANY_STATUS_OPTIONS } from "@/data/filterOptions";
 import { type Reviewer, saveCompanyReviewer } from "@/lib/saveCompanyReviewer";
 import { useCurrentUser } from "@/lib/useCurrentUser";
+import { usePagination } from "@/lib/usePagination";
 import { cn } from "@/lib/utils/cn";
 import { today } from "@/lib/utils/dates";
 import { downloadCsv } from "@/lib/utils/downloadCsv";
@@ -38,7 +39,8 @@ export default function AdminCompaniesView() {
   const searchParams = useSearchParams();
   // Opened from an Overview card: start with its filter (e.g. ?status=AWAITING).
   const [filters, setFilters] = useState(() => filtersFromUrl(searchParams, emptyFilters));
-  const [page, setPage] = useState(1);
+  const paging = usePagination();
+  const { page, pageSize, setPage } = paging;
   const [data, setData] = useState<AdminCompanies | null>(null);
   const [loading, setLoading] = useState(true);
   const [reviewers, setReviewers] = useState<Reviewer[]>([]);
@@ -59,11 +61,11 @@ export default function AdminCompaniesView() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await AdminService.getCompanies({ ...filters, page, limit: 20 });
+    const res = await AdminService.getCompanies({ ...filters, page, limit: pageSize });
     if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load companies");
     setLoading(false);
-  }, [filters, page]);
+  }, [filters, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -137,7 +139,7 @@ export default function AdminCompaniesView() {
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <StatGrid className="mb-6">
         <StatTile label="Shown" value={data?.pagination?.total ?? "—"} />
         <StatTile
           label="Overdue reviews"
@@ -159,7 +161,7 @@ export default function AdminCompaniesView() {
         ) : (
           <StatTile label="Assigned to you" value={data?.pagination?.total ?? "—"} />
         )}
-      </div>
+      </StatGrid>
 
       <FilterBar
         onReset={() => {
@@ -315,12 +317,7 @@ export default function AdminCompaniesView() {
           </table>
         </div>
       )}
-      <Pagination
-        page={page}
-        totalPages={data?.pagination?.totalPages ?? 1}
-        total={data?.pagination?.total}
-        onChange={setPage}
-      />
+      <Pagination paging={paging} total={data?.pagination?.total} />
 
       {selectedId && (
         <CompanyDrawer

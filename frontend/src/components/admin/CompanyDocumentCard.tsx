@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
 import { StatusPill } from "@/components/admin/Pill";
+import { SelectBox } from "@/components/ui/SelectBox";
 import { DOCUMENT_LABELS } from "@/data/filterOptions";
 import { toInputDate } from "@/lib/utils/dates";
 import { fmtDate, humanize } from "@/lib/utils/format";
@@ -128,13 +129,13 @@ export function DocumentCard({
         )}
         {field(
           "Review status",
-          <select className={inputClass()} value={form.status} onChange={(e) => set("status", e.target.value)}>
+          <SelectBox className={inputClass()} value={form.status} onChange={(e) => set("status", e.target.value)}>
             {["UPLOADED", "UNDER_REVIEW", "VALID", "MISSING"].map((s) => (
               <option key={s} value={s}>
                 {humanize(s)}
               </option>
             ))}
-          </select>,
+          </SelectBox>,
         )}
         {field(
           "Review note",

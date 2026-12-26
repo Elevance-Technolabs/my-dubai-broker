@@ -3,6 +3,8 @@
 import { Camera } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Spinner } from "@/components/admin/Spinner";
 import Button from "@/components/ui/Button";
 import ImageWithLoader from "@/components/ui/ImageWithLoader";
 import { profileSchema } from "@/lib/schemas/accountSchemas";
@@ -172,21 +174,15 @@ export default function ProfilePage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-24">
-        <div className="w-8 h-8 border-4 border-luxury-gold border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <Spinner />;
   }
 
   return (
-    <div className="animate-fade-in-up max-w-3xl mx-auto">
-      <div className="mb-16 border-b border-gray-100 pb-8">
-        <h2 className="text-3xl font-serif text-luxury-black">{isOwner ? "Company Profile" : "My Profile"}</h2>
-        <p className="text-gray-400 mt-2 font-light text-sm tracking-wide">
-          This is what customers see on your public listings — separate from your login details.
-        </p>
-      </div>
+    <div className="animate-fade-in-up max-w-3xl">
+      <PageHeader
+        title={isOwner ? "Company Profile" : "My Profile"}
+        subtitle="This is what customers see on your public listings — separate from your login details."
+      />
 
       <form onSubmit={handleSave} className="space-y-10" noValidate>
         <div className="flex items-center gap-6">

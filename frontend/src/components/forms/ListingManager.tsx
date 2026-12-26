@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Spinner } from "@/components/admin/Spinner";
 import { CompanyService } from "@/services/company.service";
 import type { ListingFormDicts } from "./listing/dictionaries";
 import {
@@ -13,7 +13,6 @@ import {
 } from "./listing/listingForms";
 
 export default function ListingManager({ dicts }: { dicts: ListingFormDicts }) {
-  const router = useRouter();
   const [form, setForm] = useState<ListingFormId | null>(null);
   const [categories, setCategories] = useState<ListingFormOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,30 +43,10 @@ export default function ListingManager({ dicts }: { dicts: ListingFormDicts }) {
   }, []);
 
   return (
-    <div className="max-w-6xl mx-auto animate-slide-up pb-16">
-      <div className="mb-12 flex items-center justify-between border-b border-gray-100 pb-8">
-        <div>
-          <button
-            type="button"
-            onClick={() => router.push("/dashboard")}
-            className="text-[10px] uppercase tracking-widest text-gray-400 hover:text-luxury-black flex items-center mb-4 transition-colors"
-          >
-            <ArrowLeft size={12} className="mr-2" /> Back to Overview
-          </button>
-          <h2 className="text-3xl font-serif text-luxury-black">Listing</h2>
-        </div>
-        <div className="hidden md:block">
-          <span className="text-[9px] uppercase tracking-widest text-gray-400 border border-gray-200 px-4 py-2 bg-white">
-            Create Listing
-          </span>
-        </div>
-      </div>
+    <div className="max-w-6xl animate-slide-up pb-16">
+      <PageHeader title="Create Listing" back={{ href: "/dashboard", label: "Back to overview" }} />
 
-      {loading && (
-        <div className="flex items-center justify-center py-24">
-          <div className="w-8 h-8 border-4 border-luxury-gold border-t-transparent rounded-full animate-spin" />
-        </div>
-      )}
+      {loading && <Spinner />}
 
       {!loading && error && (
         <p className="mb-8 text-sm text-red-600 bg-red-50 border border-red-100 px-4 py-3">{error}</p>

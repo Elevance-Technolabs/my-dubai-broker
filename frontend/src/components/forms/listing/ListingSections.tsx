@@ -268,7 +268,7 @@ export function DeveloperField({
         allLabel={value || other ? "None" : null}
         searchPlaceholder="Search developers"
         invalid={!!error && !other}
-        triggerClassName="h-[42px] px-4 min-w-0"
+        triggerClassName="h-[42px]"
       />
       {other && (
         <input

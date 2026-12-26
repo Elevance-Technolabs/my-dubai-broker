@@ -6,10 +6,12 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { EmptyState } from "@/components/admin/Cards";
-import { Pagination, Tabs } from "@/components/admin/Navigation";
+import { Tabs } from "@/components/admin/Navigation";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/Pagination";
 import { Pill } from "@/components/admin/Pill";
 import { Spinner } from "@/components/admin/Spinner";
+import { usePagination } from "@/lib/usePagination";
 import { cn } from "@/lib/utils/cn";
 import { fmtGst } from "@/lib/utils/format";
 import {
@@ -89,17 +91,18 @@ function NotificationRow({ notification: n, onRead }: { notification: AppNotific
 /** Notification centre (PDF Change 21): every role sees only its own. Read is not the same as resolved. */
 export default function NotificationsView() {
   const [filter, setFilter] = useState<NotificationFilter>("all");
-  const [page, setPage] = useState(1);
+  const paging = usePagination();
+  const { page, pageSize, setPage } = paging;
   const [data, setData] = useState<NotificationPage | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await NotificationService.list({ page, limit: 20, filter });
+    const res = await NotificationService.list({ page, limit: pageSize, filter });
     if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load notifications");
     setLoading(false);
-  }, [page, filter]);
+  }, [page, pageSize, filter]);
 
   useEffect(() => {
     load();
@@ -137,7 +140,7 @@ export default function NotificationsView() {
   const counts = data?.counts;
 
   return (
-    <div className="animate-fade-in-up max-w-4xl">
+    <div className="animate-fade-in-up">
       <PageHeader
         title="Notifications"
         subtitle={
@@ -175,12 +178,7 @@ export default function NotificationsView() {
           ))}
         </div>
       )}
-      <Pagination
-        page={page}
-        totalPages={data?.pagination?.totalPages ?? 1}
-        total={data?.pagination?.total}
-        onChange={setPage}
-      />
+      <Pagination paging={paging} total={data?.pagination?.total} />
     </div>
   );
 }

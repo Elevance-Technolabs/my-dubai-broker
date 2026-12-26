@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { SectionCard } from "@/components/admin/Cards";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { PagedList } from "@/components/admin/Pagination";
 import { Pill } from "@/components/admin/Pill";
 import { ReasonModal } from "@/components/admin/ReasonModal";
 import { Spinner } from "@/components/admin/Spinner";
@@ -433,27 +434,31 @@ export default function AdminConfigurationView() {
         {config.history.length === 0 ? (
           <p className="text-sm text-slate-500">No rule changes yet.</p>
         ) : (
-          <div className="space-y-2">
-            {config.history.map((h) => {
-              const changes = configChanges(h.previousValue, h.newValue);
-              return (
-                <div key={`${h.at}-${h.action}`} className="p-3 bg-slate-50 text-sm">
-                  <p className="font-medium text-luxury-black">{humanize(h.action.replace("config.", ""))}</p>
-                  {changes.length > 0 && (
-                    <ul className="text-xs text-slate-600 mt-1 space-y-0.5">
-                      {changes.map((c) => (
-                        <li key={c}>{c}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {h.reason && <p className="text-slate-700 mt-1">“{h.reason}”</p>}
-                  <p className="text-xs text-slate-500 mt-1">
-                    {fmtGst(h.at)} · {h.actor}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
+          <PagedList items={config.history}>
+            {(shown) => (
+              <div className="space-y-2">
+                {shown.map((h) => {
+                  const changes = configChanges(h.previousValue, h.newValue);
+                  return (
+                    <div key={`${h.at}-${h.action}`} className="p-3 bg-slate-50 text-sm">
+                      <p className="font-medium text-luxury-black">{humanize(h.action.replace("config.", ""))}</p>
+                      {changes.length > 0 && (
+                        <ul className="text-xs text-slate-600 mt-1 space-y-0.5">
+                          {changes.map((c) => (
+                            <li key={c}>{c}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {h.reason && <p className="text-slate-700 mt-1">“{h.reason}”</p>}
+                      <p className="text-xs text-slate-500 mt-1">
+                        {fmtGst(h.at)} · {h.actor}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </PagedList>
         )}
       </SectionCard>
 

@@ -6,16 +6,17 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
-import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
 import { FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
-import { Pagination } from "@/components/admin/Navigation";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/Pagination";
 import { Pill } from "@/components/admin/Pill";
 import { Drawer } from "@/components/admin/Popups";
 import { ReasonModal } from "@/components/admin/ReasonModal";
 import { Spinner } from "@/components/admin/Spinner";
 import { CATEGORY_OPTIONS } from "@/data/filterOptions";
+import { usePagination } from "@/lib/usePagination";
 import { filtersFromUrl } from "@/lib/utils/filtersFromUrl";
 import { fmtDate, fmtGst, fmtMoney } from "@/lib/utils/format";
 import { onRowKey } from "@/lib/utils/rowKey";
@@ -46,7 +47,8 @@ export default function AdminDealsView() {
   const searchParams = useSearchParams();
   // A Reports link can open a status straight away (e.g. ?status=APPROVED).
   const [filters, setFilters] = useState(() => filtersFromUrl(searchParams, emptyFilters));
-  const [page, setPage] = useState(1);
+  const paging = usePagination();
+  const { page, pageSize, setPage } = paging;
   const [data, setData] = useState<DealQueue | null>(null);
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId] = useState<string | null>(searchParams.get("deal"));
@@ -58,11 +60,11 @@ export default function AdminDealsView() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await DealService.reviewQueue({ ...filters, page, limit: 25 });
+    const res = await DealService.reviewQueue({ ...filters, page, limit: pageSize });
     if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load deals");
     setLoading(false);
-  }, [filters, page]);
+  }, [filters, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -78,7 +80,7 @@ export default function AdminDealsView() {
         subtitle="Closed deals reported by companies. Only deals from My Dubai Broker enquiries, approved here, count as verified."
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <StatGrid className="mb-6">
         {(["SUBMITTED", "MORE_INFO_REQUIRED", "APPROVED", "REJECTED"] as DealStatus[]).map((st) => (
           <StatTile
             key={st}
@@ -89,7 +91,7 @@ export default function AdminDealsView() {
             active={filters.status === st}
           />
         ))}
-      </div>
+      </StatGrid>
 
       <FilterBar
         onReset={() => {
@@ -165,12 +167,7 @@ export default function AdminDealsView() {
           </table>
         </div>
       )}
-      <Pagination
-        page={page}
-        totalPages={data?.pagination?.totalPages ?? 1}
-        total={data?.pagination?.total}
-        onChange={setPage}
-      />
+      <Pagination paging={paging} total={data?.pagination?.total} />
 
       <DealDrawer id={openId} onClose={() => setOpenId(null)} onDecided={load} />
     </div>

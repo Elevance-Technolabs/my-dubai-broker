@@ -4,15 +4,16 @@ import { AlertTriangle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, StatTile } from "@/components/admin/Cards";
+import { EmptyState, StatGrid, StatTile } from "@/components/admin/Cards";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
-import { Pagination } from "@/components/admin/Navigation";
 import { overviewBack, PageHeader } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
 import { Spinner } from "@/components/admin/Spinner";
 import { CATEGORY_OPTIONS, LEAD_STAGE_OPTIONS } from "@/data/filterOptions";
+import { usePagination } from "@/lib/usePagination";
 import { cn } from "@/lib/utils/cn";
 import { today } from "@/lib/utils/dates";
 import { downloadCsv } from "@/lib/utils/downloadCsv";
@@ -40,7 +41,8 @@ export default function AdminLeadsView() {
   const searchParams = useSearchParams();
   // Opened from an Overview card: start with its filter (e.g. ?response=unanswered).
   const [filters, setFilters] = useState(() => filtersFromUrl(searchParams, emptyFilters));
-  const [page, setPage] = useState(1);
+  const paging = usePagination();
+  const { page, pageSize, setPage } = paging;
   const [data, setData] = useState<AdminLeads | null>(null);
   const [loading, setLoading] = useState(true);
   const [companies, setCompanies] = useState<{ value: string; label: string }[]>([]);
@@ -54,11 +56,11 @@ export default function AdminLeadsView() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await AdminService.getLeads({ ...filters, page, limit: 25 });
+    const res = await AdminService.getLeads({ ...filters, page, limit: pageSize });
     if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load leads");
     setLoading(false);
-  }, [filters, page]);
+  }, [filters, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -92,7 +94,7 @@ export default function AdminLeadsView() {
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
+      <StatGrid className="mb-6">
         <StatTile label="Total enquiries" value={s?.total ?? "—"} />
         <StatTile
           label="New"
@@ -116,11 +118,8 @@ export default function AdminLeadsView() {
           hint="No response within the company window"
         />
         <StatTile label="Response rate" value={fmtPercent(s?.responseRate)} hint="Answered within the window" />
-        <StatTile
-          label="Avg first response"
-          value={<span className="text-2xl">{fmtMinutes(s?.avgFirstResponseMinutes)}</span>}
-        />
-      </div>
+        <StatTile label="Avg first response" value={fmtMinutes(s?.avgFirstResponseMinutes)} />
+      </StatGrid>
 
       <FilterBar
         onReset={() => {
@@ -309,12 +308,7 @@ export default function AdminLeadsView() {
           </table>
         </div>
       )}
-      <Pagination
-        page={page}
-        totalPages={data?.pagination?.totalPages ?? 1}
-        total={data?.pagination?.total}
-        onChange={setPage}
-      />
+      <Pagination paging={paging} total={data?.pagination?.total} />
       <LeadDetailDrawer leadId={openLeadId} onClose={() => setOpenLeadId(null)} />
     </div>
   );

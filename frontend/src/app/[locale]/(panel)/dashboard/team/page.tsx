@@ -1,24 +1,17 @@
 "use client";
 
-import {
-  Ban,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Copy,
-  Mail,
-  ShieldCheck,
-  ShieldOff,
-  UserPlus,
-  XCircle,
-} from "lucide-react";
+import { Ban, CheckCircle2, Clock, Copy, Mail, ShieldCheck, ShieldOff, UserPlus, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
+import { EmptyState } from "@/components/admin/Cards";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { PagedList } from "@/components/admin/Pagination";
 import { ReasonModal } from "@/components/admin/ReasonModal";
-import { InlineSpinner } from "@/components/admin/Spinner";
+import { InlineSpinner, Spinner } from "@/components/admin/Spinner";
 import TeamMemberDrawer from "@/components/dashboard/TeamMemberDrawer";
 import Button from "@/components/ui/Button";
+import { SelectBox } from "@/components/ui/SelectBox";
 import { inviteSchema } from "@/lib/schemas/accountSchemas";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { cn } from "@/lib/utils/cn";
@@ -244,17 +237,12 @@ export default function TeamPage() {
   }
 
   return (
-    <div className="animate-fade-in-up max-w-5xl mx-auto">
-      <div className="mb-16 border-b border-gray-100 pb-8">
-        <h2 className="text-3xl font-serif text-luxury-black">Team</h2>
-        <p className="text-gray-400 mt-2 font-light text-sm tracking-wide">
-          Invite colleagues and manage their access.
-        </p>
-      </div>
+    <div className="animate-fade-in-up">
+      <PageHeader title="Team" subtitle="Invite colleagues and manage their access." />
 
       {/* Invite form: three columns that share the same label line and
           control height, so the field, the role and the button line up. */}
-      <form onSubmit={handleInvite} className="mb-4 p-8 border border-gray-100">
+      <form onSubmit={handleInvite} className="mb-4 p-6 bg-white border border-gray-100">
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_14rem_auto] gap-x-6 gap-y-4 items-start">
           <div>
             <label
@@ -288,24 +276,18 @@ export default function TeamPage() {
             >
               Role
             </label>
-            <div className="relative">
-              <select
-                id="invite-role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full h-12 pl-4 pr-10 appearance-none border border-gray-200 text-sm bg-white focus:outline-none focus:border-luxury-gold transition-colors cursor-pointer"
-              >
-                {INVITABLE_ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={16}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-              />
-            </div>
+            <SelectBox
+              id="invite-role"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="h-12 border border-gray-200 text-sm bg-white focus:outline-none focus:border-luxury-gold transition-colors"
+            >
+              {INVITABLE_ROLES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </SelectBox>
             {inviteErrors.role && <p className="text-xs text-red-500 mt-1.5">{inviteErrors.role}</p>}
           </div>
 
@@ -349,104 +331,109 @@ export default function TeamPage() {
         <div className="mb-16">
           <h3 className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold mb-4">Active Members</h3>
           {members.length === 0 ? (
-            <div className="py-10 text-center text-gray-400 text-xs uppercase tracking-widest border border-gray-100">
-              No team members yet
-            </div>
+            <EmptyState message="No team members yet." />
           ) : (
-            <div className="border border-gray-100 divide-y divide-gray-100">
-              {members.map((member) => {
-                const canSubmitDirectly = member.permissions?.[SUBMIT_CAPABILITY] === true;
-                return (
-                  <div
-                    key={member.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setProfileId(member.id)}
-                      className="group text-left min-w-0 cursor-pointer"
-                      aria-label={`Open ${member.name}'s profile`}
-                    >
-                      <p className="text-sm font-medium text-luxury-black flex items-center gap-2 group-hover:text-luxury-gold transition-colors">
-                        {member.name}
-                        {member.banned && (
-                          <span className="text-[9px] uppercase tracking-widest text-rose-600 border border-rose-100 bg-rose-50 px-2 py-0.5 rounded-full">
-                            Deactivated
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-1">
-                        {member.role.replace("_", " ")} &middot; {member.email}
-                      </p>
-                      <p className="text-[10px] uppercase tracking-widest text-luxury-gold mt-2">View profile →</p>
-                    </button>
-                    <div className="flex items-center gap-4">
-                      {isOwner && member.role === UserRole.AGENT && !member.banned && (
+            <PagedList items={members}>
+              {(shown) => (
+                <div className="bg-white border border-gray-100 divide-y divide-gray-100">
+                  {shown.map((member) => {
+                    const canSubmitDirectly = member.permissions?.[SUBMIT_CAPABILITY] === true;
+                    return (
+                      <div
+                        key={member.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5"
+                      >
                         <button
                           type="button"
-                          role="switch"
-                          aria-checked={canSubmitDirectly}
-                          disabled={busy[member.id] === "submit"}
-                          onClick={() => toggleDirectSubmit(member)}
-                          title={
-                            canSubmitDirectly
-                              ? "On: this agent's listings go straight to platform review. Click to turn off."
-                              : "Off: this agent's listings need a manager first. Click to turn on."
-                          }
-                          className={cn(
-                            "flex items-center gap-2.5 h-9 px-3 border text-[10px] uppercase tracking-[0.15em] font-medium transition-colors cursor-pointer disabled:cursor-wait",
-                            canSubmitDirectly
-                              ? "border-luxury-gold text-luxury-black"
-                              : "border-gray-200 text-gray-400 hover:text-luxury-black",
-                          )}
+                          onClick={() => setProfileId(member.id)}
+                          className="group text-left min-w-0 cursor-pointer"
+                          aria-label={`Open ${member.name}'s profile`}
                         >
-                          {busy[member.id] === "submit" ? (
-                            <InlineSpinner className="text-luxury-gold" />
-                          ) : canSubmitDirectly ? (
-                            <ShieldCheck size={14} className="text-luxury-gold" />
-                          ) : (
-                            <ShieldOff size={14} />
-                          )}
-                          Direct submit
-                          <span
-                            className={cn(
-                              "relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors",
-                              canSubmitDirectly ? "bg-luxury-gold" : "bg-gray-200",
+                          <p className="text-sm font-medium text-luxury-black flex items-center gap-2 group-hover:text-luxury-gold transition-colors">
+                            {member.name}
+                            {member.banned && (
+                              <span className="text-[9px] uppercase tracking-widest text-rose-600 border border-rose-100 bg-rose-50 px-2 py-0.5 rounded-full">
+                                Deactivated
+                              </span>
                             )}
-                          >
-                            <span
-                              className={cn(
-                                "absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all",
-                                canSubmitDirectly ? "left-3.5" : "left-0.5",
-                              )}
-                            />
-                          </span>
-                          <span
-                            className={cn("w-6 text-left", canSubmitDirectly ? "text-luxury-gold" : "text-gray-400")}
-                          >
-                            {canSubmitDirectly ? "On" : "Off"}
-                          </span>
+                          </p>
+                          <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-1">
+                            {member.role.replace("_", " ")} &middot; {member.email}
+                          </p>
+                          <p className="text-[10px] uppercase tracking-widest text-luxury-gold mt-2">View profile →</p>
                         </button>
-                      )}
-                      {isOwner &&
-                        member.role !== "company_owner" &&
-                        (member.banned ? (
-                          <ActionButton
-                            loading={busy[member.id] === "reactivate"}
-                            onClick={() => handleReactivate(member)}
-                          >
-                            Reactivate
-                          </ActionButton>
-                        ) : (
-                          <ActionButton tone="danger" onClick={() => setDeactivating(member)}>
-                            Deactivate
-                          </ActionButton>
-                        ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                        <div className="flex items-center gap-4">
+                          {isOwner && member.role === UserRole.AGENT && !member.banned && (
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={canSubmitDirectly}
+                              disabled={busy[member.id] === "submit"}
+                              onClick={() => toggleDirectSubmit(member)}
+                              title={
+                                canSubmitDirectly
+                                  ? "On: this agent's listings go straight to platform review. Click to turn off."
+                                  : "Off: this agent's listings need a manager first. Click to turn on."
+                              }
+                              className={cn(
+                                "flex items-center gap-2.5 h-9 px-3 border text-[10px] uppercase tracking-[0.15em] font-medium transition-colors cursor-pointer disabled:cursor-wait",
+                                canSubmitDirectly
+                                  ? "border-luxury-gold text-luxury-black"
+                                  : "border-gray-200 text-gray-400 hover:text-luxury-black",
+                              )}
+                            >
+                              {busy[member.id] === "submit" ? (
+                                <InlineSpinner className="text-luxury-gold" />
+                              ) : canSubmitDirectly ? (
+                                <ShieldCheck size={14} className="text-luxury-gold" />
+                              ) : (
+                                <ShieldOff size={14} />
+                              )}
+                              Direct submit
+                              <span
+                                className={cn(
+                                  "relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors",
+                                  canSubmitDirectly ? "bg-luxury-gold" : "bg-gray-200",
+                                )}
+                              >
+                                <span
+                                  className={cn(
+                                    "absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all",
+                                    canSubmitDirectly ? "left-3.5" : "left-0.5",
+                                  )}
+                                />
+                              </span>
+                              <span
+                                className={cn(
+                                  "w-6 text-left",
+                                  canSubmitDirectly ? "text-luxury-gold" : "text-gray-400",
+                                )}
+                              >
+                                {canSubmitDirectly ? "On" : "Off"}
+                              </span>
+                            </button>
+                          )}
+                          {isOwner &&
+                            member.role !== "company_owner" &&
+                            (member.banned ? (
+                              <ActionButton
+                                loading={busy[member.id] === "reactivate"}
+                                onClick={() => handleReactivate(member)}
+                              >
+                                Reactivate
+                              </ActionButton>
+                            ) : (
+                              <ActionButton tone="danger" onClick={() => setDeactivating(member)}>
+                                Deactivate
+                              </ActionButton>
+                            ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </PagedList>
           )}
         </div>
       )}
@@ -454,61 +441,63 @@ export default function TeamPage() {
       {/* Invitations list */}
       <h3 className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold mb-4">Pending Invitations</h3>
       {isLoading ? (
-        <div className="flex items-center justify-center py-20 text-gray-400">
-          <div className="w-8 h-8 border-4 border-luxury-gold border-t-transparent rounded-full animate-spin" />
-        </div>
+        <Spinner />
       ) : invitations.length === 0 ? (
-        <div className="py-20 text-center text-gray-400 text-sm uppercase tracking-widest">No invitations sent yet</div>
+        <EmptyState message="No invitations sent yet." />
       ) : (
-        <div className="border border-gray-100 divide-y divide-gray-100">
-          {invitations.map((invitation) => {
-            const status = invitationStatus(invitation);
-            const isPending = status.label === "Pending";
-            return (
-              <div key={invitation.id} className="flex items-center justify-between px-6 py-5">
-                <div>
-                  <p className="text-sm font-medium text-luxury-black">{invitation.email}</p>
-                  <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-1">
-                    {invitation.role.replace("_", " ")}
-                  </p>
-                </div>
-                <div className="flex items-center gap-6">
-                  <span
-                    className={cn(
-                      "flex items-center gap-1.5 text-[10px] uppercase tracking-widest font-semibold",
-                      STATUS_TEXT_COLOR[status.tone],
-                    )}
-                  >
-                    {STATUS_ICON[status.tone]} {status.label}
-                  </span>
-                  {isPending && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const link = inviteLinkFor(invitation.token);
-                          navigator.clipboard?.writeText(link).catch(() => {});
-                          toast.success("Invite link copied");
-                        }}
-                        className="text-gray-400 hover:text-luxury-black transition-colors"
-                        title="Copy invite link"
+        <PagedList items={invitations}>
+          {(shown) => (
+            <div className="bg-white border border-gray-100 divide-y divide-gray-100">
+              {shown.map((invitation) => {
+                const status = invitationStatus(invitation);
+                const isPending = status.label === "Pending";
+                return (
+                  <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+                    <div>
+                      <p className="text-sm font-medium text-luxury-black">{invitation.email}</p>
+                      <p className="text-[10px] uppercase tracking-widest text-gray-400 mt-1">
+                        {invitation.role.replace("_", " ")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-6">
+                      <span
+                        className={cn(
+                          "flex items-center gap-1.5 text-[10px] uppercase tracking-widest font-semibold",
+                          STATUS_TEXT_COLOR[status.tone],
+                        )}
                       >
-                        <Copy size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRevoke(invitation.id)}
-                        className="text-[10px] uppercase tracking-widest text-gray-400 hover:text-red-600 transition-colors"
-                      >
-                        Revoke
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                        {STATUS_ICON[status.tone]} {status.label}
+                      </span>
+                      {isPending && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const link = inviteLinkFor(invitation.token);
+                              navigator.clipboard?.writeText(link).catch(() => {});
+                              toast.success("Invite link copied");
+                            }}
+                            className="text-gray-400 hover:text-luxury-black transition-colors"
+                            title="Copy invite link"
+                          >
+                            <Copy size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRevoke(invitation.id)}
+                            className="text-[10px] uppercase tracking-widest text-gray-400 hover:text-red-600 transition-colors"
+                          >
+                            Revoke
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </PagedList>
       )}
       <ReasonModal
         open={!!deactivating}

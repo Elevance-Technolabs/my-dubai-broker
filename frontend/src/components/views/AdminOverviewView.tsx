@@ -1,9 +1,11 @@
 "use client";
 
-import { AlertCircle, ArrowRight, Building2, Clock, Contact, List, type LucideIcon, Radio } from "lucide-react";
-import Link from "next/link";
+import { AlertCircle, Building2, Clock, Contact, List, Radio } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState, StatTile } from "@/components/admin/Cards";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { Spinner } from "@/components/admin/Spinner";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { AdminService } from "@/services/admin.service";
 import { UserRole } from "@/types/enums";
@@ -14,53 +16,10 @@ type PlatformStats = {
   leads: { total: number; unresolved: number };
 };
 
-/** A count that opens the records behind it, already filtered. */
-function StatTile({
-  icon: Icon,
-  label,
-  value,
-  href,
-  tone = "slate",
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: number;
-  href: string;
-  tone?: "slate" | "amber" | "emerald" | "rose";
-}) {
-  const toneClasses: Record<string, string> = {
-    slate: "bg-slate-50 text-slate-500",
-    amber: "bg-amber-50 text-amber-600",
-    emerald: "bg-emerald-50 text-emerald-600",
-    rose: "bg-rose-50 text-rose-600",
-  };
-
-  return (
-    <Link
-      href={href}
-      aria-label={`${label}: ${value}. Open the list`}
-      className="group bg-white border border-gray-100 p-6 flex items-center gap-4 transition-colors hover:border-luxury-gold/60 focus-visible:outline-none focus-visible:border-luxury-gold"
-    >
-      <div className={`w-12 h-12 flex items-center justify-center shrink-0 ${toneClasses[tone]}`}>
-        <Icon size={20} />
-      </div>
-      <div>
-        <p className="text-2xl font-serif text-slate-900">{value}</p>
-        <p className="text-[10px] uppercase tracking-widest font-medium text-slate-400 mt-1">{label}</p>
-      </div>
-      <ArrowRight
-        size={14}
-        className="ml-auto text-gray-300 transition-colors group-hover:text-luxury-gold rtl:rotate-180"
-        aria-hidden="true"
-      />
-    </Link>
-  );
-}
-
 function StatSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mb-10">
-      <h2 className="text-sm font-bold uppercase tracking-widest text-slate-400 mb-4">{title}</h2>
+      <h2 className="text-[11px] uppercase tracking-widest font-medium text-gray-500 mb-4">{title}</h2>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{children}</div>
     </div>
   );
@@ -87,28 +46,19 @@ export default function AdminOverviewView() {
   }, []);
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
-      <div className="mb-10">
-        <h1 className="text-3xl font-serif text-slate-900 mb-2">
-          {isSuperAdmin ? "Platform Overview" : "Your Overview"}
-        </h1>
-        <p className="text-slate-500 font-satoshi">
-          {isSuperAdmin
-            ? "Live snapshot of companies, listings, and leads across the platform"
-            : "Companies and listings assigned to you for review"}
-        </p>
-      </div>
+    <div className="animate-fade-in-up">
+      <PageHeader
+        title={isSuperAdmin ? "Platform Overview" : "Your Overview"}
+        subtitle={
+          isSuperAdmin
+            ? "Live snapshot of companies, listings, and leads across the platform."
+            : "Companies and listings assigned to you for review."
+        }
+      />
 
-      {loading && (
-        <div className="text-center py-24 text-slate-400 font-satoshi text-sm">Loading platform stats...</div>
-      )}
+      {loading && <Spinner />}
 
-      {!loading && !stats && (
-        <div className="text-center py-24 text-slate-400 font-satoshi text-sm flex flex-col items-center gap-3">
-          <AlertCircle size={24} />
-          Unable to load platform stats.
-        </div>
-      )}
+      {!loading && !stats && <EmptyState message="Unable to load platform stats." />}
 
       {!loading && stats && (
         <>
@@ -135,7 +85,7 @@ export default function AdminOverviewView() {
               label="Live"
               value={stats.listings.live}
               href="/admin/listings?publicationStatus=LIVE&from=overview"
-              tone="emerald"
+              tone="green"
             />
             <StatTile
               icon={Clock}
@@ -154,7 +104,7 @@ export default function AdminOverviewView() {
                 label="Unresolved"
                 value={stats.leads.unresolved}
                 href="/admin/leads?response=unanswered&from=overview"
-                tone="rose"
+                tone="red"
               />
             </StatSection>
           )}

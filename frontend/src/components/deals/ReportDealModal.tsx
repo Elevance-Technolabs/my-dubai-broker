@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
 import { Modal } from "@/components/admin/Popups";
+import { SelectBox } from "@/components/ui/SelectBox";
 import { cn } from "@/lib/utils/cn";
 import { today } from "@/lib/utils/dates";
 import { type DealClaim, DealService, type DealType } from "@/services/deal.service";
@@ -149,11 +150,15 @@ export default function ReportDealModal({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
           <FieldLabel required>Deal type</FieldLabel>
-          <select value={dealType} onChange={(e) => setDealType(e.target.value as DealType)} className={inputClass()}>
+          <SelectBox
+            value={dealType}
+            onChange={(e) => setDealType(e.target.value as DealType)}
+            className={inputClass()}
+          >
             <option value="SALE">Sale</option>
             <option value="RENTAL">Rental</option>
             <option value="CHARTER">Charter</option>
-          </select>
+          </SelectBox>
         </div>
         <div>
           <FieldLabel required>Transaction date</FieldLabel>
@@ -181,13 +186,13 @@ export default function ReportDealModal({
         </div>
         <div>
           <FieldLabel required>Currency</FieldLabel>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputClass()}>
+          <SelectBox value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputClass()}>
             {["AED", "USD", "EUR", "GBP", "SAR", "QAR"].map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
-          </select>
+          </SelectBox>
         </div>
       </div>
 

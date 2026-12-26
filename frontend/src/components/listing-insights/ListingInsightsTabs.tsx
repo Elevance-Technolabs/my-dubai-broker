@@ -5,8 +5,9 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
-import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
 import { Tabs } from "@/components/admin/Navigation";
+import { PagedList } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
 import { Spinner } from "@/components/admin/Spinner";
 import { cn } from "@/lib/utils/cn";
@@ -110,7 +111,7 @@ function QualityTab({ insights }: { insights: ListingInsights }) {
   const delta = q.previousScore != null ? q.score - q.previousScore : null;
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <StatGrid>
         <StatTile
           label="Quality score"
           value={`${q.score}/100`}
@@ -132,7 +133,7 @@ function QualityTab({ insights }: { insights: ListingInsights }) {
               : undefined
           }
         />
-      </div>
+      </StatGrid>
 
       {q.actions.length > 0 && (
         <SectionCard title="Improve this listing">
@@ -225,7 +226,7 @@ function VisibilityTab({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <StatGrid>
         <StatTile
           label="Visibility level"
           value={
@@ -241,7 +242,7 @@ function VisibilityTab({
           hint={v.totalCompeting ? `of ${v.totalCompeting} competing listings` : undefined}
         />
         <StatTile label="Last calculated" value={<span className="text-xl">{fmtDate(v.calculatedAt)}</span>} />
-      </div>
+      </StatGrid>
 
       <p className="text-xs text-slate-500">
         Search results change with each customer&apos;s filters and sorting, so this is an estimate for the
@@ -339,7 +340,7 @@ function PerformanceTab({ insights }: { insights: ListingInsights }) {
   const max = Math.max(1, ...p.daily.map((d) => Math.max(d.views, d.enquiries)));
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <StatGrid>
         <StatTile label="Impressions (30d)" value={fmtNumber(last.impressions)} />
         <StatTile
           label="Views (30d)"
@@ -349,7 +350,7 @@ function PerformanceTab({ insights }: { insights: ListingInsights }) {
         <StatTile label="Contact clicks (30d)" value={fmtNumber(last.contacts)} />
         <StatTile label="Enquiries (30d)" value={fmtNumber(last.enquiries)} />
         <StatTile label="Conversion (30d)" value={fmtPercent(last.conversionRate)} hint="Enquiries ÷ views" />
-      </div>
+      </StatGrid>
       <SectionCard title="Last 30 days">
         <div className="flex items-end gap-1 h-40">
           {p.daily.map((d) => (
@@ -405,40 +406,46 @@ function PerformanceTab({ insights }: { insights: ListingInsights }) {
 function LeadsTab({ leads }: { leads: InsightLead[] }) {
   if (leads.length === 0) return <EmptyState message="No enquiries for this listing yet." />;
   return (
-    <div className="bg-white border border-gray-100 overflow-x-auto">
-      <table className="w-full text-left text-sm min-w-[640px]">
-        <thead>
-          <tr className="bg-slate-50/60 text-[10px] uppercase tracking-widest text-slate-500">
-            <th className="px-4 py-3">Received</th>
-            <th className="px-4 py-3">Customer</th>
-            <th className="px-4 py-3">Stage</th>
-            <th className="px-4 py-3">Assigned to</th>
-            <th className="px-4 py-3">First response</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-50">
-          {leads.map((l) => (
-            <tr key={l.id}>
-              <td className="px-4 py-3">{fmtDateTime(l.createdAt)}</td>
-              <td className="px-4 py-3 font-medium">
-                {l.customerName} {l.isDuplicate && <Pill tone="amber">Duplicate</Pill>}
-              </td>
-              <td className="px-4 py-3">
-                <StatusPill status={l.stage} />
-              </td>
-              <td className="px-4 py-3">{l.assignedTo?.name ?? "Unassigned"}</td>
-              <td className="px-4 py-3">
-                {l.firstRespondedAt
-                  ? fmtMinutes(
-                      Math.round((new Date(l.firstRespondedAt).getTime() - new Date(l.createdAt).getTime()) / 60000),
-                    )
-                  : "Not answered"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <PagedList items={leads}>
+      {(shown) => (
+        <div className="bg-white border border-gray-100 overflow-x-auto">
+          <table className="w-full text-left text-sm min-w-[640px]">
+            <thead>
+              <tr className="bg-slate-50/60 text-[10px] uppercase tracking-widest text-slate-500">
+                <th className="px-4 py-3">Received</th>
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Stage</th>
+                <th className="px-4 py-3">Assigned to</th>
+                <th className="px-4 py-3">First response</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {shown.map((l) => (
+                <tr key={l.id}>
+                  <td className="px-4 py-3">{fmtDateTime(l.createdAt)}</td>
+                  <td className="px-4 py-3 font-medium">
+                    {l.customerName} {l.isDuplicate && <Pill tone="amber">Duplicate</Pill>}
+                  </td>
+                  <td className="px-4 py-3">
+                    <StatusPill status={l.stage} />
+                  </td>
+                  <td className="px-4 py-3">{l.assignedTo?.name ?? "Unassigned"}</td>
+                  <td className="px-4 py-3">
+                    {l.firstRespondedAt
+                      ? fmtMinutes(
+                          Math.round(
+                            (new Date(l.firstRespondedAt).getTime() - new Date(l.createdAt).getTime()) / 60000,
+                          ),
+                        )
+                      : "Not answered"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </PagedList>
   );
 }
 
@@ -511,21 +518,25 @@ function HistoryTab({
         </div>
       )}
       {history.length === 0 && <EmptyState message="No history recorded yet." />}
-      {history.map((h) => (
-        <div
-          key={`${h.at}-${h.type}-${h.title}`}
-          className={cn("p-4 border", HISTORY_STYLE[h.type] ?? HISTORY_STYLE.status)}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium text-luxury-black">{humanizeArrow(h.title)}</p>
-            {h.type === "internal_note" && <Pill>Internal</Pill>}
-          </div>
-          {h.detail && <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">{h.detail}</p>}
-          <p className="text-xs text-slate-500 mt-1">
-            {fmtDateTime(h.at)} · {h.actor}
-          </p>
-        </div>
-      ))}
+      <PagedList items={history}>
+        {(shown) =>
+          shown.map((h) => (
+            <div
+              key={`${h.at}-${h.type}-${h.title}`}
+              className={cn("p-4 border", HISTORY_STYLE[h.type] ?? HISTORY_STYLE.status)}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-luxury-black">{humanizeArrow(h.title)}</p>
+                {h.type === "internal_note" && <Pill>Internal</Pill>}
+              </div>
+              {h.detail && <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">{h.detail}</p>}
+              <p className="text-xs text-slate-500 mt-1">
+                {fmtDateTime(h.at)} · {h.actor}
+              </p>
+            </div>
+          ))
+        }
+      </PagedList>
     </div>
   );
 }

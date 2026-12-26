@@ -3,21 +3,22 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { SearchableSelect } from "@/components/admin/SearchableSelect";
+import { SelectBox } from "@/components/ui/SelectBox";
 import { cn } from "@/lib/utils/cn";
 
 export const fieldClass =
-  "h-10 px-3 border border-gray-200 bg-white text-sm text-luxury-black focus:outline-none focus:border-luxury-gold transition-colors";
+  "w-full h-10 px-4 border border-gray-200 bg-white text-sm text-luxury-black focus:outline-none focus:border-luxury-gold transition-colors";
 
 export function FilterBar({ children, onReset }: { children: React.ReactNode; onReset?: () => void }) {
   return (
     <div className="bg-white border border-gray-100 p-5 mb-6">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(11rem,100%),1fr))] items-end gap-x-3 gap-y-4">
         {children}
         {onReset && (
           <button
             type="button"
             onClick={onReset}
-            className="h-10 px-4 text-[10px] font-medium uppercase tracking-[0.15em] text-gray-500 hover:text-luxury-gold transition-colors cursor-pointer"
+            className="justify-self-start h-10 px-4 text-[10px] font-medium uppercase tracking-[0.15em] text-gray-500 hover:text-luxury-gold transition-colors cursor-pointer"
           >
             Reset
           </button>
@@ -38,7 +39,7 @@ export function FilterField({
 }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children
-    <label className={cn("flex flex-col gap-1.5", className)}>
+    <label className={cn("flex flex-col gap-1.5 min-w-0", className)}>
       <span className="text-[10px] uppercase tracking-widest text-gray-500">{label}</span>
       {children}
     </label>
@@ -62,14 +63,14 @@ export function FilterSelect({
 }) {
   return (
     <FilterField label={label} className={className}>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={cn(fieldClass, "min-w-[150px]")}>
+      <SelectBox value={value} onChange={(e) => onChange(e.target.value)} className={fieldClass}>
         {allLabel !== null && <option value="">{allLabel}</option>}
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
-      </select>
+      </SelectBox>
     </FilterField>
   );
 }
@@ -80,7 +81,7 @@ export function FilterSearchSelect({
   ...props
 }: { label: string } & React.ComponentProps<typeof SearchableSelect>) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 min-w-0">
       <span className="text-[10px] uppercase tracking-widest text-gray-500">{label}</span>
       <SearchableSelect ariaLabel={label} {...props} />
     </div>
@@ -111,13 +112,13 @@ export function SearchField({
     return () => clearTimeout(t);
   }, [draft]);
   return (
-    <FilterField label={label} className={className}>
+    <FilterField label={label} className={cn("sm:col-span-2", className)}>
       <input
         type="search"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         placeholder={placeholder}
-        className={cn(fieldClass, "min-w-[220px]")}
+        className={fieldClass}
       />
     </FilterField>
   );
@@ -155,7 +156,7 @@ export function NumberField({
         max={max}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(fieldClass, "w-24")}
+        className={fieldClass}
       />
     </FilterField>
   );

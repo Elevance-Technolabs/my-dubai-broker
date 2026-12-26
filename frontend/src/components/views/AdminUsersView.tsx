@@ -8,13 +8,16 @@ import { ActionButton } from "@/components/admin/ActionButton";
 import { EmptyState } from "@/components/admin/Cards";
 import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
 import { FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
-import { Pagination, Tabs } from "@/components/admin/Navigation";
+import { Tabs } from "@/components/admin/Navigation";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/Pagination";
 import { Pill } from "@/components/admin/Pill";
 import { Modal } from "@/components/admin/Popups";
 import { ReasonModal } from "@/components/admin/ReasonModal";
 import { Spinner } from "@/components/admin/Spinner";
+import { SelectBox } from "@/components/ui/SelectBox";
 import { useCurrentUser } from "@/lib/useCurrentUser";
+import { usePagination } from "@/lib/usePagination";
 import { cn } from "@/lib/utils/cn";
 import { fmtDate } from "@/lib/utils/format";
 import { AdminService } from "@/services/admin.service";
@@ -41,7 +44,8 @@ export default function AdminUsersView() {
   const me = useCurrentUser().user?.id;
   const [type, setType] = useState<UserType>("partner");
   const [filters, setFilters] = useState(emptyFilters);
-  const [page, setPage] = useState(1);
+  const paging = usePagination();
+  const { page, pageSize, setPage } = paging;
   const [data, setData] = useState<AdminUsers | null>(null);
   const [loading, setLoading] = useState(true);
   const [companies, setCompanies] = useState<{ value: string; label: string; status?: string }[]>([]);
@@ -56,11 +60,11 @@ export default function AdminUsersView() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await AdminService.getAllUsers({ ...filters, type, page, limit: 25 });
+    const res = await AdminService.getAllUsers({ ...filters, type, page, limit: pageSize });
     if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load users");
     setLoading(false);
-  }, [filters, type, page]);
+  }, [filters, type, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -188,19 +192,20 @@ export default function AdminUsersView() {
                     </td>
                   )}
                   <td className="px-5 py-4">
-                    <select
+                    <SelectBox
                       value={u.role}
                       disabled={u.id === me}
                       title={u.id === me ? "You cannot change your own role" : undefined}
                       onChange={(e) => e.target.value !== u.role && setRoleChange({ user: u, role: e.target.value })}
-                      className="h-9 px-2 border border-gray-200 text-sm bg-white focus:outline-none focus:border-luxury-gold disabled:opacity-50"
+                      wrapperClassName="min-w-[11rem]"
+                      className="h-9 border border-gray-200 text-sm bg-white focus:outline-none focus:border-luxury-gold disabled:opacity-50"
                     >
                       {roleOptions.map((r) => (
                         <option key={r} value={r}>
                           {ROLE_LABELS[r]}
                         </option>
                       ))}
-                    </select>
+                    </SelectBox>
                   </td>
                   <td className="px-5 py-4">
                     {u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}
@@ -232,12 +237,7 @@ export default function AdminUsersView() {
           </table>
         </div>
       )}
-      <Pagination
-        page={page}
-        totalPages={data?.pagination?.totalPages ?? 1}
-        total={data?.pagination?.total}
-        onChange={setPage}
-      />
+      <Pagination paging={paging} total={data?.pagination?.total} />
 
       <ReasonModal
         open={!!roleChange}
@@ -422,7 +422,7 @@ function InviteModal({
         {!isStaff && (
           <div>
             <FieldLabel required>Company</FieldLabel>
-            <select
+            <SelectBox
               value={form.companyId}
               onChange={(e) => set("companyId", e.target.value)}
               className={inputClass(!!errors.companyId)}
@@ -433,7 +433,7 @@ function InviteModal({
                   {c.label}
                 </option>
               ))}
-            </select>
+            </SelectBox>
             <FieldError message={errors.companyId} />
           </div>
         )}
@@ -450,13 +450,17 @@ function InviteModal({
         </div>
         <div>
           <FieldLabel required>Role</FieldLabel>
-          <select value={form.role} onChange={(e) => set("role", e.target.value)} className={inputClass(!!errors.role)}>
+          <SelectBox
+            value={form.role}
+            onChange={(e) => set("role", e.target.value)}
+            className={inputClass(!!errors.role)}
+          >
             {roles.map((r) => (
               <option key={r} value={r}>
                 {ROLE_LABELS[r]}
               </option>
             ))}
-          </select>
+          </SelectBox>
           <FieldError message={errors.role} />
           {isStaff && (
             <p className="text-xs text-gray-400 mt-2">

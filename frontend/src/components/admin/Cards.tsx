@@ -1,14 +1,42 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
 import type React from "react";
+import { Children } from "react";
 import type { Tone } from "@/components/admin/Pill";
 import { cn } from "@/lib/utils/cn";
 
+const VALUE_TONE: Partial<Record<Tone, string>> = {
+  red: "text-rose-600",
+  amber: "text-amber-600",
+  green: "text-emerald-600",
+};
+
+/** Columns for a number of tiles, so that no tile is left alone on a line. */
+const STAT_COLUMNS: Record<number, string> = {
+  3: "sm:grid-cols-3",
+  5: "md:grid-cols-5",
+  6: "md:grid-cols-3 xl:grid-cols-6",
+  7: "md:grid-cols-4 2xl:grid-cols-7",
+};
+
+/** Lays stat tiles out in equal columns. */
+export function StatGrid({ children, className }: { children: React.ReactNode; className?: string }) {
+  const count = Children.toArray(children).length;
+  return (
+    <div className={cn("grid grid-cols-2 gap-4", STAT_COLUMNS[count] ?? "md:grid-cols-4", className)}>{children}</div>
+  );
+}
+
+/** One figure. With `href` it opens the records behind it, with `onClick` it filters the page. */
 export function StatTile({
   label,
   value,
   hint,
   tone = "slate",
+  icon: Icon,
+  href,
   onClick,
   active,
 }: {
@@ -16,36 +44,44 @@ export function StatTile({
   value: React.ReactNode;
   hint?: React.ReactNode;
   tone?: Tone;
+  icon?: LucideIcon;
+  href?: string;
   onClick?: () => void;
   active?: boolean;
 }) {
-  const Tag = onClick ? "button" : "div";
-  return (
-    <Tag
-      onClick={onClick}
-      className={cn(
-        "text-left bg-white border p-6 transition-colors",
-        active ? "border-luxury-gold" : "border-gray-100",
-        onClick && "hover:border-luxury-gold/60 cursor-pointer",
-      )}
-    >
-      <p className="text-[10px] uppercase tracking-widest font-medium text-gray-500 mb-3">{label}</p>
-      <p
-        className={cn(
-          "text-3xl font-serif",
-          tone === "red"
-            ? "text-rose-600"
-            : tone === "amber"
-              ? "text-amber-600"
-              : tone === "green"
-                ? "text-emerald-600"
-                : "text-slate-900",
-        )}
-      >
-        {value}
-      </p>
-      {hint && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
-    </Tag>
+  // The label and the figure sit on the rows of the grid around the tiles, so
+  // they line up across a line of tiles even when one label needs two lines.
+  const className = cn(
+    "row-span-2 grid grid-rows-subgrid text-left bg-white border p-5 transition-colors focus-visible:outline-none focus-visible:border-luxury-gold",
+    active ? "border-luxury-gold" : "border-gray-100",
+    (href || onClick) && "hover:border-luxury-gold/60 cursor-pointer",
+  );
+  const content = (
+    <>
+      <span className="flex items-start justify-between gap-3 text-[10px] leading-4 uppercase tracking-widest font-medium text-gray-500">
+        {label}
+        {Icon && <Icon size={16} className="shrink-0 text-luxury-gold" aria-hidden="true" />}
+      </span>
+      <span className="min-w-0">
+        <span className={cn("block text-3xl font-serif", VALUE_TONE[tone] ?? "text-slate-900")}>{value}</span>
+        {hint && <span className="block text-xs text-gray-400 mt-1">{hint}</span>}
+      </span>
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link href={href} className={className}>
+        {content}
+      </Link>
+    );
+  }
+  return onClick ? (
+    <button type="button" onClick={onClick} aria-pressed={active} className={className}>
+      {content}
+    </button>
+  ) : (
+    <div className={className}>{content}</div>
   );
 }
 

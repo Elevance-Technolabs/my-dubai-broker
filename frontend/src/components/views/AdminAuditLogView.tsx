@@ -7,13 +7,14 @@ import { toast } from "sonner";
 import { EmptyState, SectionCard } from "@/components/admin/Cards";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
-import { Pagination } from "@/components/admin/Navigation";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { Pagination } from "@/components/admin/Pagination";
 import { Pill } from "@/components/admin/Pill";
 import { Drawer } from "@/components/admin/Popups";
 import { Spinner } from "@/components/admin/Spinner";
 import { CATEGORY_OPTIONS } from "@/data/filterOptions";
 import { auditChanges, auditLabel } from "@/lib/auditLabels";
+import { usePagination } from "@/lib/usePagination";
 import { cn } from "@/lib/utils/cn";
 import { today } from "@/lib/utils/dates";
 import { downloadCsv } from "@/lib/utils/downloadCsv";
@@ -85,7 +86,8 @@ const recordHref = (e: Pick<AuditEntry, "entityType" | "entityId" | "companyId">
 export default function AdminAuditLogView() {
   const searchParams = useSearchParams();
   const [filters, setFilters] = useState(() => filtersFromUrl(searchParams, emptyFilters));
-  const [page, setPage] = useState(1);
+  const paging = usePagination();
+  const { page, pageSize, setPage } = paging;
   const [data, setData] = useState<AuditLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [companies, setCompanies] = useState<{ value: string; label: string }[]>([]);
@@ -98,11 +100,11 @@ export default function AdminAuditLogView() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await AdminService.getAuditLog({ ...filters, page, limit: 50 });
+    const res = await AdminService.getAuditLog({ ...filters, page, limit: pageSize });
     if (res.success && res.data) setData(res.data);
     else toast.error(res.error || "Failed to load the audit log");
     setLoading(false);
-  }, [filters, page]);
+  }, [filters, page, pageSize]);
 
   useEffect(() => {
     // Typing in the search box waits for a pause before asking the server.
@@ -242,12 +244,7 @@ export default function AdminAuditLogView() {
           </table>
         </div>
       )}
-      <Pagination
-        page={page}
-        totalPages={data?.pagination?.totalPages ?? 1}
-        total={data?.pagination?.total}
-        onChange={setPage}
-      />
+      <Pagination paging={paging} total={data?.pagination?.total} />
 
       <Drawer
         open={!!open}

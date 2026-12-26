@@ -1,25 +1,26 @@
 "use client";
 
-import { ArrowRight, Loader2, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { SectionCard, StatTile } from "@/components/admin/Cards";
+import { SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
 import { DateField, FilterBar, FilterSearchSelect } from "@/components/admin/Filters";
 import { Tabs } from "@/components/admin/Navigation";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { PagedList } from "@/components/admin/Pagination";
 import { Pill } from "@/components/admin/Pill";
-import AssetCard from "@/components/dashboard/AssetCard";
+import { Spinner } from "@/components/admin/Spinner";
+import { ListingCards } from "@/components/dashboard/ListingCards";
 import Button from "@/components/ui/Button";
+import { useCompanyListings } from "@/lib/useCompanyListings";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { cn } from "@/lib/utils/cn";
 import { daysAgo } from "@/lib/utils/dates";
 import { fmtDate, fmtDateTime, fmtMinutes, fmtNumber, fmtPercent, humanize } from "@/lib/utils/format";
-import { fmtListingPrice } from "@/lib/utils/listingPrice";
 import { CompanyService } from "@/services/company.service";
-import { listingService } from "@/services/listing.service";
 import type { CompanyDashboard, DashboardMetric } from "@/types/api/company";
 import { COMPANY_MANAGEMENT_ROLES, LEAD_ROLES, LISTING_CREATE_ROLES } from "@/types/enums";
-import type { ListingRecord } from "@/types/listingRecord";
 
 /**
  * Company dashboard (plan Sections 5–6). Owners and managers get the full
@@ -36,10 +37,10 @@ export default function DashboardPage() {
   const [dashboard, setDashboard] = useState<CompanyDashboard | null>(null);
   // Team members for the Agent filter (owners, managers, viewers); kept while the dashboard reloads.
   const [team, setTeam] = useState<{ id: string; name: string; role: string; active: boolean }[]>([]);
-  const [listings, setListings] = useState<ListingRecord[]>([]);
   // Deleted listings stay on record; they are shown under their own tab.
-  const [listingTab, setListingTab] = useState<"active" | "deleted">("active");
-  const [isLoading, setIsLoading] = useState(true);
+  const [listingTab, setListingTab] = useState<"ACTIVE" | "DELETED">("ACTIVE");
+  const listings = useCompanyListings({ state: listingTab, creatorId: filters.agentId });
+  const { setPage } = listings.paging;
 
   const loadDashboard = useCallback(async () => {
     if (!userRole) return;
@@ -58,59 +59,28 @@ export default function DashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
-  useEffect(() => {
-    if (!userRole) return;
-    const fetchListings = async () => {
-      try {
-        setIsLoading(true);
-        // Owners/managers run the whole company's book; everyone else
-        // (agents, viewers) sees only what's assigned to them.
-        const response = canManageCompany
-          ? await listingService.getListings({ limit: 100 })
-          : await listingService.getMyListings({ limit: 100 });
-
-        if (response?.success && response?.data) {
-          setListings(response.data.listings);
-        }
-      } catch (error) {
-        console.error("Error fetching listings:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchListings();
-  }, [userRole, canManageCompany]);
-
-  // With an agent selected, the listings are that agent's (the agent who created them).
-  const agentListings = filters.agentId ? listings.filter((l) => l.agent?.id === filters.agentId) : listings;
-  const activeListings = agentListings.filter((l) => l.publicationStatus !== "DELETED");
-  const deletedListings = agentListings.filter((l) => l.publicationStatus === "DELETED");
-  const shownListings = listingTab === "deleted" ? deletedListings : activeListings;
-
   const d = dashboard;
   const ownScope = d?.scope === "own";
 
   return (
     <div className="animate-fade-in-up">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 border-b border-gray-100 pb-8">
-        <div>
-          <h2 className="text-3xl font-serif text-luxury-black">{canManageCompany ? "Overview" : "My Overview"}</h2>
-          <p className="text-gray-500 mt-2 font-light text-sm tracking-wide">
-            {canManageCompany
-              ? "What is live, what needs attention and how your listings perform."
-              : "Your listings, leads and next actions."}
-          </p>
-        </div>
-
-        {canCreateListing && (
-          <Link href="/listings">
-            <Button variant="dark" className="h-10 px-6 text-[10px] tracking-widest shadow-md hover:shadow-lg">
-              <Plus className="w-3 h-3 mr-2" /> NEW LISTING
-            </Button>
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        title={canManageCompany ? "Overview" : "My Overview"}
+        subtitle={
+          canManageCompany
+            ? "What is live, what needs attention and how your listings perform."
+            : "Your listings, leads and next actions."
+        }
+        actions={
+          canCreateListing && (
+            <Link href="/listings">
+              <Button variant="dark" className="h-10 px-6 text-[10px] tracking-widest">
+                <Plus className="w-3 h-3 mr-2" /> Create Listing
+              </Button>
+            </Link>
+          )
+        }
+      />
 
       <FilterBar>
         <DateField label="From" value={filters.from} onChange={(v) => setFilters((f) => ({ ...f, from: v }))} />
@@ -119,7 +89,10 @@ export default function DashboardPage() {
           <FilterSearchSelect
             label="Agent"
             value={filters.agentId}
-            onChange={(v) => setFilters((f) => ({ ...f, agentId: v }))}
+            onChange={(v) => {
+              setFilters((f) => ({ ...f, agentId: v }));
+              setPage(1);
+            }}
             allLabel="All agents"
             searchPlaceholder="Search agents"
             options={team.map((m) => ({
@@ -138,13 +111,11 @@ export default function DashboardPage() {
       )}
 
       {!d ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
-        </div>
+        <Spinner />
       ) : (
         <div className="space-y-6 mb-10">
           {/* Listing state */}
-          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4">
+          <StatGrid>
             <StatTile label={ownScope ? "My live listings" : "Live listings"} value={d.counts.live} tone="green" />
             <StatTile label="Drafts" value={d.counts.draft} />
             <StatTile label="Pending review" value={d.counts.pendingReview} />
@@ -166,10 +137,10 @@ export default function DashboardPage() {
                 tone={d.counts.newEnquiries ? "amber" : "slate"}
               />
             )}
-          </div>
+          </StatGrid>
 
           {/* Performance */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <StatGrid>
             <StatTile
               label="Views"
               value={fmtNumber(d.performance.views)}
@@ -183,10 +154,10 @@ export default function DashboardPage() {
             />
             <StatTile
               label="Avg first response"
-              value={<span className="text-2xl">{fmtMinutes(d.performance.avgFirstResponseMinutes)}</span>}
+              value={fmtMinutes(d.performance.avgFirstResponseMinutes)}
               hint={`Response window ${fmtMinutes(d.company.leadSlaMinutes)}`}
             />
-          </div>
+          </StatGrid>
 
           {/* Action required */}
           <SectionCard title="Action required">
@@ -195,7 +166,7 @@ export default function DashboardPage() {
                 <div
                   key={a.key}
                   className={cn(
-                    "p-4 rounded-2xl border",
+                    "p-4 border",
                     a.count > 0 ? "border-amber-200 bg-amber-50/40" : "border-slate-100 bg-slate-50/40",
                   )}
                 >
@@ -232,51 +203,28 @@ export default function DashboardPage() {
         <h3 className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
           {canManageCompany ? "Company listings" : "My listings"}
         </h3>
-        <Tabs<"active" | "deleted">
+        <Tabs<"ACTIVE" | "DELETED">
           active={listingTab}
-          onChange={setListingTab}
+          onChange={(next) => {
+            setListingTab(next);
+            setPage(1);
+          }}
           tabs={[
-            { key: "active", label: "Active", count: activeListings.length },
-            { key: "deleted", label: "Deleted", count: deletedListings.length },
+            { key: "ACTIVE", label: "Active", count: listings.data?.counts.ACTIVE ?? 0 },
+            { key: "DELETED", label: "Deleted", count: listings.data?.counts.DELETED ?? 0 },
           ]}
         />
       </div>
-      {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-          <Loader2 className="w-8 h-8 animate-spin mb-4" />
-          <p className="text-sm">Refining your collection...</p>
-        </div>
-      ) : shownListings.length === 0 ? (
-        <div className="text-center py-20">
-          <p className="text-gray-400 text-sm">
-            {listingTab === "deleted"
-              ? "No deleted listings. Listings you delete stay here as history."
-              : canCreateListing
-                ? "No listings found. Create your first listing!"
-                : "No listings found."}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-8">
-          {shownListings.map((listing) => (
-            <AssetCard
-              key={listing.id}
-              id={listing.id}
-              categoryLabel={listing.categoryLabel}
-              title={listing.title}
-              price={fmtListingPrice(listing.pricing)}
-              image={
-                listing.media?.photos?.[0] ||
-                "https://images.unsplash.com/photo-1613490493576-7fde63acd811?q=80&w=1920&auto=format&fit=crop"
-              }
-              approvalStatus={listing.publicationStatus === "DELETED" ? "DELETED" : listing.approvalStatus}
-              statusLabel={listing.publicationStatus === "DELETED" ? "Deleted" : listing.approvalLabel}
-              date={fmtDate(listing.deleted?.at ?? listing.timestamps.createdAt)}
-              rejectionReason={listing.adminRejectionReason}
-            />
-          ))}
-        </div>
-      )}
+      <ListingCards
+        {...listings}
+        emptyMessage={
+          listingTab === "DELETED"
+            ? "No deleted listings. Listings you delete stay here as history."
+            : canCreateListing
+              ? "No listings yet. Create your first listing."
+              : "No listings yet."
+        }
+      />
 
       {d && (
         <div className="space-y-6 mt-10">
@@ -316,26 +264,30 @@ export default function DashboardPage() {
               {d.agentResponse.length === 0 ? (
                 <p className="text-sm text-slate-500">No enquiries in this period.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500">
-                      <th className="py-2">Agent</th>
-                      <th className="py-2">Leads</th>
-                      <th className="py-2">Answered in time</th>
-                      <th className="py-2">Avg first response</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-50">
-                    {d.agentResponse.map((a) => (
-                      <tr key={a.id}>
-                        <td className="py-2 font-medium">{a.name}</td>
-                        <td className="py-2">{a.leads}</td>
-                        <td className="py-2">{fmtPercent(a.responseRate)}</td>
-                        <td className="py-2">{fmtMinutes(a.avgFirstResponseMinutes)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <PagedList items={d.agentResponse}>
+                  {(shown) => (
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500">
+                          <th className="py-2">Agent</th>
+                          <th className="py-2">Leads</th>
+                          <th className="py-2">Answered in time</th>
+                          <th className="py-2">Avg first response</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {shown.map((a) => (
+                          <tr key={a.id}>
+                            <td className="py-2 font-medium">{a.name}</td>
+                            <td className="py-2">{a.leads}</td>
+                            <td className="py-2">{fmtPercent(a.responseRate)}</td>
+                            <td className="py-2">{fmtMinutes(a.avgFirstResponseMinutes)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </PagedList>
               )}
             </SectionCard>
           )}

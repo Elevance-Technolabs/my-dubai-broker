@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { actionLinkClass } from "@/components/admin/ActionButton";
-import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
 import { Tabs } from "@/components/admin/Navigation";
 import { BackLink } from "@/components/admin/PageHeader";
+import { PagedList } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
 import { Spinner } from "@/components/admin/Spinner";
 import { auditChanges, auditLabel, auditSeverity } from "@/lib/auditLabels";
@@ -122,7 +123,7 @@ export default function AdminCompany360View({ id }: { id: string }) {
 
       {tab === "overview" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatGrid>
             <StatTile
               label="Live listings"
               value={data.listings.counts.live}
@@ -135,7 +136,7 @@ export default function AdminCompany360View({ id }: { id: string }) {
             <StatTile label="Enquiries (90 days)" value={data.leads.total} onClick={() => setTab("leads")} />
             <StatTile
               label="Avg first response"
-              value={<span className="text-2xl">{fmtMinutes(data.leads.avgFirstResponseMinutes)}</span>}
+              value={fmtMinutes(data.leads.avgFirstResponseMinutes)}
               hint={`Window ${fmtMinutes(data.leads.slaMinutes)} · answered in time ${fmtPercent(data.leads.responseRate)}`}
             />
             <StatTile
@@ -144,7 +145,7 @@ export default function AdminCompany360View({ id }: { id: string }) {
               tone={data.leads.overdue ? "red" : "slate"}
               onClick={() => setTab("leads")}
             />
-          </div>
+          </StatGrid>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <SectionCard title="Identity">
               <Row label="Email">{c.contactEmail ?? "—"}</Row>
@@ -235,50 +236,54 @@ export default function AdminCompany360View({ id }: { id: string }) {
       )}
 
       {tab === "team" && (
-        <div className="bg-white border border-gray-100 overflow-x-auto">
-          <table className="w-full text-left text-sm min-w-[820px]">
-            <thead>
-              <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
-                {["Member", "Role", "Status", "Listings (live)", "Enquiries (open)", "Avg first response", ""].map(
-                  (h) => (
-                    <th key={h} className="px-4 py-3 font-bold">
-                      {h}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {data.team.map((u) => (
-                <tr key={u.id}>
-                  <td className="px-4 py-3">
-                    <p className="text-luxury-black">{u.name}</p>
-                    <p className="text-xs text-slate-500">{u.email}</p>
-                  </td>
-                  <td className="px-4 py-3">{humanize(u.role)}</td>
-                  <td className="px-4 py-3">
-                    {u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}
-                  </td>
-                  <td className="px-4 py-3">
-                    {u.listings.total} ({u.listings.live})
-                  </td>
-                  <td className="px-4 py-3">
-                    {u.leads.total} ({u.leads.open})
-                  </td>
-                  <td className="px-4 py-3">{fmtMinutes(u.leads.avgFirstResponseMinutes)}</td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/admin/users/${u.id}`}
-                      className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold"
-                    >
-                      Profile
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <PagedList items={data.team}>
+          {(shown) => (
+            <div className="bg-white border border-gray-100 overflow-x-auto">
+              <table className="w-full text-left text-sm min-w-[820px]">
+                <thead>
+                  <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
+                    {["Member", "Role", "Status", "Listings (live)", "Enquiries (open)", "Avg first response", ""].map(
+                      (h) => (
+                        <th key={h} className="px-4 py-3 font-bold">
+                          {h}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {shown.map((u) => (
+                    <tr key={u.id}>
+                      <td className="px-4 py-3">
+                        <p className="text-luxury-black">{u.name}</p>
+                        <p className="text-xs text-slate-500">{u.email}</p>
+                      </td>
+                      <td className="px-4 py-3">{humanize(u.role)}</td>
+                      <td className="px-4 py-3">
+                        {u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}
+                      </td>
+                      <td className="px-4 py-3">
+                        {u.listings.total} ({u.listings.live})
+                      </td>
+                      <td className="px-4 py-3">
+                        {u.leads.total} ({u.leads.open})
+                      </td>
+                      <td className="px-4 py-3">{fmtMinutes(u.leads.avgFirstResponseMinutes)}</td>
+                      <td className="px-4 py-3 text-right">
+                        <Link
+                          href={`/admin/users/${u.id}`}
+                          className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold"
+                        >
+                          Profile
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </PagedList>
       )}
 
       {tab === "listings" && (
@@ -292,39 +297,43 @@ export default function AdminCompany360View({ id }: { id: string }) {
           {rows.length === 0 ? (
             <EmptyState message="No listings here." />
           ) : (
-            <div className="bg-white border border-gray-100 divide-y divide-slate-50">
-              {rows.map((l) => (
-                <Link
-                  key={l.id}
-                  href={`/admin/listings?listing=${l.id}`}
-                  className="flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm"
-                >
-                  {l.photo ? (
-                    <img src={l.photo} alt="" loading="lazy" className="w-16 h-12 object-cover bg-gray-100" />
-                  ) : (
-                    <div className="w-16 h-12 bg-gray-100" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="truncate text-luxury-black">{l.title}</p>
-                    <p className="text-xs text-slate-500">
-                      {l.publicRef} · {l.agent?.name} · {l.leads} enquiries
-                    </p>
-                  </div>
-                  {l.hasPendingChanges && <Pill tone="amber">Edits waiting</Pill>}
-                  <StatusPill status={l.approvalStatus} />
-                  <span className="w-32 text-right whitespace-nowrap">
-                    {l.price != null ? fmtMoney(l.price, l.currency) : "—"}
-                  </span>
-                </Link>
-              ))}
-            </div>
+            <PagedList key={listingTab} items={rows}>
+              {(shown) => (
+                <div className="bg-white border border-gray-100 divide-y divide-slate-50">
+                  {shown.map((l) => (
+                    <Link
+                      key={l.id}
+                      href={`/admin/listings?listing=${l.id}`}
+                      className="flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm"
+                    >
+                      {l.photo ? (
+                        <img src={l.photo} alt="" loading="lazy" className="w-16 h-12 object-cover bg-gray-100" />
+                      ) : (
+                        <div className="w-16 h-12 bg-gray-100" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="truncate text-luxury-black">{l.title}</p>
+                        <p className="text-xs text-slate-500">
+                          {l.publicRef} · {l.agent?.name} · {l.leads} enquiries
+                        </p>
+                      </div>
+                      {l.hasPendingChanges && <Pill tone="amber">Edits waiting</Pill>}
+                      <StatusPill status={l.approvalStatus} />
+                      <span className="w-32 text-right whitespace-nowrap">
+                        {l.price != null ? fmtMoney(l.price, l.currency) : "—"}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </PagedList>
           )}
         </>
       )}
 
       {tab === "leads" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatGrid>
             <StatTile label="Open enquiries" value={data.leads.open} />
             <StatTile
               label="Answered in time"
@@ -341,7 +350,7 @@ export default function AdminCompany360View({ id }: { id: string }) {
               value={data.leads.followUpsOverdue}
               tone={data.leads.followUpsOverdue ? "amber" : "slate"}
             />
-          </div>
+          </StatGrid>
           <div className="flex justify-end">
             <Link
               href={`/admin/leads?companyId=${c.id}`}
@@ -353,25 +362,29 @@ export default function AdminCompany360View({ id }: { id: string }) {
           {data.leads.recent.length === 0 ? (
             <EmptyState message="No enquiries yet." />
           ) : (
-            <div className="bg-white border border-gray-100 divide-y divide-slate-50">
-              {data.leads.recent.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => setOpenLeadId(l.id)}
-                  className="w-full text-left flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-luxury-black">{l.customerName}</p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {l.listing.title} · {l.listing.publicRef} · {l.assignedTo?.name ?? "Unassigned"}
-                    </p>
-                  </div>
-                  <span className="text-xs text-gray-400 whitespace-nowrap">{fmtGst(l.createdAt)}</span>
-                  <StatusPill status={l.stage} />
-                </button>
-              ))}
-            </div>
+            <PagedList items={data.leads.recent}>
+              {(shown) => (
+                <div className="bg-white border border-gray-100 divide-y divide-slate-50">
+                  {shown.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => setOpenLeadId(l.id)}
+                      className="w-full text-left flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-luxury-black">{l.customerName}</p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {l.listing.title} · {l.listing.publicRef} · {l.assignedTo?.name ?? "Unassigned"}
+                        </p>
+                      </div>
+                      <span className="text-xs text-gray-400 whitespace-nowrap">{fmtGst(l.createdAt)}</span>
+                      <StatusPill status={l.stage} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </PagedList>
           )}
         </div>
       )}
@@ -380,27 +393,31 @@ export default function AdminCompany360View({ id }: { id: string }) {
         (data.deals.claims.length === 0 ? (
           <EmptyState message="No closed deals reported yet." />
         ) : (
-          <div className="bg-white border border-gray-100 divide-y divide-slate-50">
-            {data.deals.claims.map((d) => (
-              <Link
-                key={d.id}
-                href={`/admin/deals?deal=${d.id}`}
-                className="flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="truncate text-luxury-black">{d.listing.title}</p>
-                  <p className="text-xs text-slate-500">
-                    {DEAL_TYPE_LABELS[d.dealType as keyof typeof DEAL_TYPE_LABELS]} · {d.agent.name} ·{" "}
-                    {fmtDate(d.createdAt)}
-                  </p>
-                </div>
-                <span className="whitespace-nowrap">{fmtMoney(d.value, d.currency)}</span>
-                <Pill tone={d.status === "APPROVED" ? "green" : d.status === "REJECTED" ? "red" : "amber"}>
-                  {DEAL_STATUS_LABELS[d.status as keyof typeof DEAL_STATUS_LABELS]}
-                </Pill>
-              </Link>
-            ))}
-          </div>
+          <PagedList items={data.deals.claims}>
+            {(shown) => (
+              <div className="bg-white border border-gray-100 divide-y divide-slate-50">
+                {shown.map((d) => (
+                  <Link
+                    key={d.id}
+                    href={`/admin/deals?deal=${d.id}`}
+                    className="flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 text-sm"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="truncate text-luxury-black">{d.listing.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {DEAL_TYPE_LABELS[d.dealType as keyof typeof DEAL_TYPE_LABELS]} · {d.agent.name} ·{" "}
+                        {fmtDate(d.createdAt)}
+                      </p>
+                    </div>
+                    <span className="whitespace-nowrap">{fmtMoney(d.value, d.currency)}</span>
+                    <Pill tone={d.status === "APPROVED" ? "green" : d.status === "REJECTED" ? "red" : "amber"}>
+                      {DEAL_STATUS_LABELS[d.status as keyof typeof DEAL_STATUS_LABELS]}
+                    </Pill>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </PagedList>
         ))}
 
       {tab === "timeline" && (
@@ -408,33 +425,37 @@ export default function AdminCompany360View({ id }: { id: string }) {
           {data.timeline.length === 0 ? (
             <EmptyState message="No activity recorded yet." />
           ) : (
-            <ol className="relative border-l border-gray-100 ml-2">
-              {data.timeline.map((e, i) => {
-                const changes = auditChanges(e.previousValue, e.newValue);
-                return (
-                  <li key={`${e.at}-${e.action}-${i}`} className="ml-5 pb-5 last:pb-0">
-                    <span
-                      className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${auditSeverity(e.action) === "major" ? "bg-luxury-gold" : "bg-gray-300"}`}
-                      aria-hidden="true"
-                    />
-                    <p className="text-sm text-luxury-black">
-                      {e.kind === "status"
-                        ? e.action.replace("company.status", "Company status")
-                        : auditLabel(e.action)}
-                    </p>
-                    {changes.length > 0 && (
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        {changes.map((ch) => `${ch.label}: ${ch.from} → ${ch.to}`).join(" · ")}
-                      </p>
-                    )}
-                    {e.reason && <p className="text-xs text-gray-500 mt-0.5">“{e.reason}”</p>}
-                    <p className="text-xs text-gray-400 mt-0.5">
-                      {e.actor ?? "System"} · {fmtGst(e.at)}
-                    </p>
-                  </li>
-                );
-              })}
-            </ol>
+            <PagedList items={data.timeline}>
+              {(shown) => (
+                <ol className="relative border-l border-gray-100 ml-2">
+                  {shown.map((e, i) => {
+                    const changes = auditChanges(e.previousValue, e.newValue);
+                    return (
+                      <li key={`${e.at}-${e.action}-${i}`} className="ml-5 pb-5 last:pb-0">
+                        <span
+                          className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${auditSeverity(e.action) === "major" ? "bg-luxury-gold" : "bg-gray-300"}`}
+                          aria-hidden="true"
+                        />
+                        <p className="text-sm text-luxury-black">
+                          {e.kind === "status"
+                            ? e.action.replace("company.status", "Company status")
+                            : auditLabel(e.action)}
+                        </p>
+                        {changes.length > 0 && (
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {changes.map((ch) => `${ch.label}: ${ch.from} → ${ch.to}`).join(" · ")}
+                          </p>
+                        )}
+                        {e.reason && <p className="text-xs text-gray-500 mt-0.5">“{e.reason}”</p>}
+                        <p className="text-xs text-gray-400 mt-0.5">
+                          {e.actor ?? "System"} · {fmtGst(e.at)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </PagedList>
           )}
         </SectionCard>
       )}

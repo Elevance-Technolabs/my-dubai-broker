@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, SectionCard, StatTile } from "@/components/admin/Cards";
+import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
 import { BackLink } from "@/components/admin/PageHeader";
+import { PagedList } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
 import { Spinner } from "@/components/admin/Spinner";
 import { auditChanges, auditLabel, auditSeverity } from "@/lib/auditLabels";
@@ -69,7 +70,7 @@ export default function AdminUserProfileView({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <StatGrid className="mb-6">
         {staff ? (
           <StatTile label="Review decisions" value={data.reviewsDone} />
         ) : (
@@ -78,7 +79,7 @@ export default function AdminUserProfileView({ id }: { id: string }) {
             <StatTile label="Enquiries (90 days)" value={data.leads.total} hint={`${data.leads.open} open`} />
             <StatTile
               label="Avg first response"
-              value={<span className="text-2xl">{fmtMinutes(data.leads.avgFirstResponseMinutes)}</span>}
+              value={fmtMinutes(data.leads.avgFirstResponseMinutes)}
               hint={`Answered in time ${fmtPercent(data.leads.responseRate)}`}
             />
             <StatTile
@@ -89,7 +90,7 @@ export default function AdminUserProfileView({ id }: { id: string }) {
             />
           </>
         )}
-      </div>
+      </StatGrid>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <SectionCard title="Account">
@@ -134,20 +135,24 @@ export default function AdminUserProfileView({ id }: { id: string }) {
       {!staff && (
         <SectionCard title="Listings" className="mb-6">
           {data.listings.rows.length ? (
-            <ul className="divide-y divide-gray-50">
-              {data.listings.rows.map((l) => (
-                <li key={l.id}>
-                  <Link
-                    href={`/admin/listings?listing=${l.id}`}
-                    className="flex items-center gap-4 py-2 text-sm hover:text-luxury-gold"
-                  >
-                    <span className="flex-1 truncate">{l.title}</span>
-                    <span className="text-xs text-gray-400">{l.publicRef}</span>
-                    <StatusPill status={l.deletedAt ? "DELETED" : l.approvalStatus} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <PagedList items={data.listings.rows}>
+              {(shown) => (
+                <ul className="divide-y divide-gray-50">
+                  {shown.map((l) => (
+                    <li key={l.id}>
+                      <Link
+                        href={`/admin/listings?listing=${l.id}`}
+                        className="flex items-center gap-4 py-2 text-sm hover:text-luxury-gold"
+                      >
+                        <span className="flex-1 truncate">{l.title}</span>
+                        <span className="text-xs text-gray-400">{l.publicRef}</span>
+                        <StatusPill status={l.deletedAt ? "DELETED" : l.approvalStatus} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PagedList>
           ) : (
             <EmptyState message="No listings." />
           )}
@@ -164,29 +169,33 @@ export default function AdminUserProfileView({ id }: { id: string }) {
 
       <SectionCard title="Account activity">
         {data.activity.length ? (
-          <ol className="relative border-l border-gray-100 ml-2">
-            {data.activity.map((e, i) => {
-              const changes = auditChanges(e.previousValue, e.newValue);
-              return (
-                <li key={`${e.at}-${e.action}-${i}`} className="ml-5 pb-5 last:pb-0">
-                  <span
-                    className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${auditSeverity(e.action) === "major" ? "bg-luxury-gold" : "bg-gray-300"}`}
-                    aria-hidden="true"
-                  />
-                  <p className="text-sm text-luxury-black">{auditLabel(e.action)}</p>
-                  {changes.length > 0 && (
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      {changes.map((c) => `${c.label}: ${c.from} → ${c.to}`).join(" · ")}
-                    </p>
-                  )}
-                  {e.reason && <p className="text-xs text-gray-500 mt-0.5">“{e.reason}”</p>}
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    {e.actor ?? "System"} · {fmtGst(e.at)}
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
+          <PagedList items={data.activity}>
+            {(shown) => (
+              <ol className="relative border-l border-gray-100 ml-2">
+                {shown.map((e, i) => {
+                  const changes = auditChanges(e.previousValue, e.newValue);
+                  return (
+                    <li key={`${e.at}-${e.action}-${i}`} className="ml-5 pb-5 last:pb-0">
+                      <span
+                        className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ${auditSeverity(e.action) === "major" ? "bg-luxury-gold" : "bg-gray-300"}`}
+                        aria-hidden="true"
+                      />
+                      <p className="text-sm text-luxury-black">{auditLabel(e.action)}</p>
+                      {changes.length > 0 && (
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          {changes.map((c) => `${c.label}: ${c.from} → ${c.to}`).join(" · ")}
+                        </p>
+                      )}
+                      {e.reason && <p className="text-xs text-gray-500 mt-0.5">“{e.reason}”</p>}
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {e.actor ?? "System"} · {fmtGst(e.at)}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </PagedList>
         ) : (
           <EmptyState message="No recorded activity yet." />
         )}

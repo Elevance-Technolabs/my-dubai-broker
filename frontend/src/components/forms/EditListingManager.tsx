@@ -65,7 +65,7 @@ export default function EditListingManager({ dicts, listingId }: { dicts: Listin
   return (
     <>
       {phoneBlocked && (
-        <p className="max-w-6xl mx-auto mb-8 p-4 bg-luxury-gold/5 border-l-2 border-luxury-gold text-sm text-luxury-black">
+        <p className="max-w-6xl mb-8 p-4 bg-luxury-gold/5 border-l-2 border-luxury-gold text-sm text-luxury-black">
           My Dubai Broker keeps the agent number of this listing hidden from visitors.
         </p>
       )}

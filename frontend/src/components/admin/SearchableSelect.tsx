@@ -106,7 +106,7 @@ export function SearchableSelect({
         onClick={() => setOpen((o) => !o)}
         className={cn(
           fieldClass,
-          "w-full min-w-[180px] flex items-center justify-between gap-2 text-left cursor-pointer",
+          "flex items-center justify-between gap-2 text-left cursor-pointer",
           invalid ? "border-red-400" : "",
           triggerClassName,
         )}

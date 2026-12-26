@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import type React from "react";
 import { cn } from "@/lib/utils/cn";
 import { FIELD_LABEL_CLASS, type RegisterField, useFieldError } from "./formField";
+import { SelectBox } from "./SelectBox";
 
 export type SelectOption = {
   label: string;
@@ -43,9 +43,9 @@ const Select: React.FC<SelectProps> = ({
   const fieldError = useFieldError(id);
 
   const baseSelectClasses =
-    "w-full border border-gray-200 px-4 py-3 text-sm font-sans focus:outline-none focus:border-gold transition-colors appearance-none bg-white placeholder:text-gray-300";
+    "border border-gray-200 py-3 text-sm font-sans focus:outline-none focus:border-gold transition-colors bg-white";
 
-  const disabledSelectClasses = "bg-gray-100 text-gray-400 cursor-not-allowed";
+  const disabledSelectClasses = "bg-gray-100 text-gray-400";
 
   const mergedClasses = cn(
     baseSelectClasses,
@@ -62,33 +62,27 @@ const Select: React.FC<SelectProps> = ({
         {label} {isMandatory && <span className="text-red-500">*</span>}
       </label>
 
-      <div className="relative">
-        <select
-          id={id}
-          className={mergedClasses}
-          {...(register
-            ? register(id as never)
-            : {
-                value: value ?? "",
-                onChange,
-              })}
-          disabled={disabled}
-          {...props}
-        >
-          <option value="" disabled>
-            {placeholder}
+      <SelectBox
+        id={id}
+        className={mergedClasses}
+        {...(register
+          ? register(id as never)
+          : {
+              value: value ?? "",
+              onChange,
+            })}
+        disabled={disabled}
+        {...props}
+      >
+        <option value="" disabled>
+          {placeholder}
+        </option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
           </option>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-
-        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">
-          <ChevronDown className="h-4 w-4" />
-        </div>
-      </div>
+        ))}
+      </SelectBox>
 
       <p className="text-sm text-red-500 mt-0.5 sm:h-1">{fieldError}</p>
     </div>

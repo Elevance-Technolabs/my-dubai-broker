@@ -1,6 +1,7 @@
 import { type ApiResponse, apiRequest } from "@/core/api";
 import type { ListingFilter } from "@/data/categories";
 import type { VisitorFilters } from "@/lib/listingFilters";
+import type { ListingStateFilter } from "@/lib/listingState";
 import { adaptListing } from "@/lib/utils/adaptListing";
 import type { ListingInsights } from "@/types/api/listing";
 import type { Pagination } from "@/types/api/shared";
@@ -13,7 +14,11 @@ interface ListingsResult<T> {
   pagination: Pagination;
 }
 
+/** A page of the company's own listings, with the number in each state. */
+export type CompanyListings = ListingsResult<ListingRecord> & { counts: Record<ListingStateFilter, number> };
+
 type PageParams = { page?: number; limit?: number };
+type CompanyListingParams = PageParams & { state?: ListingStateFilter; search?: string; creatorId?: string };
 type PublicListingParams = PageParams & ListingFilter & VisitorFilters & { excludeId?: string };
 
 /** POST /listings/:id/<action>: the company's actions on its own listing. */
@@ -22,11 +27,10 @@ const listingAction = (id: string, action: string, body?: Record<string, unknown
 
 export const listingService = {
   /** Every listing of the company. */
-  getListings: (params?: PageParams) => apiRequest<ListingsResult<ListingRecord>>("/listings", { params }),
+  getListings: (params?: CompanyListingParams) => apiRequest<CompanyListings>("/listings", { params }),
 
   /** The listings the signed-in user created. */
-  getMyListings: (params?: PageParams) =>
-    apiRequest<ListingsResult<ListingRecord>>("/listings/my-listings", { params }),
+  getMyListings: (params?: CompanyListingParams) => apiRequest<CompanyListings>("/listings/my-listings", { params }),
 
   /** Property developers for the Real Estate Developer dropdown (maintained by the Super Admin). */
   getDevelopers: () => apiRequest<string[]>("/listings/developers"),
