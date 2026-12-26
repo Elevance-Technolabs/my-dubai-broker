@@ -15,8 +15,8 @@ function Facts({ items }: { items: Record<string, React.ReactNode> }) {
     <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
       {Object.entries(items).map(([name, value]) => (
         <div key={name} className="contents">
-          <dt className="text-slate-500">{name}</dt>
-          <dd className="text-slate-800">{value ?? "—"}</dd>
+          <dt className="whitespace-nowrap text-slate-500">{name}</dt>
+          <dd className="whitespace-nowrap text-slate-800">{value ?? "—"}</dd>
         </div>
       ))}
     </dl>
@@ -62,11 +62,19 @@ export function ListingTable({
                   />
                 )}
               </div>
-              <div className="min-w-32 space-y-0.5 text-xs text-slate-500">
+              <div className="min-w-28 space-y-0.5 text-xs text-slate-500">
                 <p className="text-sm font-medium text-luxury-black line-clamp-2" title={row.title}>
                   {row.title}
                 </p>
-                <p>{[row.publicRef, row.internalRef].filter(Boolean).join(" · ")}</p>
+                <p>
+                  <span className="whitespace-nowrap">{row.publicRef}</span>
+                  {row.internalRef && (
+                    <>
+                      {" · "}
+                      <span className="whitespace-nowrap">{row.internalRef}</span>
+                    </>
+                  )}
+                </p>
                 <p className="text-sm text-slate-800">{fmtMoney(row.price, row.currency, row.priceOnRequest)}</p>
                 <p>{[row.categoryLabel, row.offeringLabel, row.assetTypeLabel].join(" · ")}</p>
                 <p>{row.location ?? "—"}</p>
@@ -79,7 +87,7 @@ export function ListingTable({
             <div className="mt-2">{renderReviewer(row, "w-36")}</div>
           </td>
           <td>
-            <div className="flex flex-col items-start gap-1">
+            <div className="flex flex-col items-start gap-1 @max-[1100px]:*:whitespace-normal">
               <StatusPill status={row.approvalStatus} label={row.approvalLabel} />
               <StatusPill status={row.publicationStatus} label={row.publicationLabel} />
               {row.pendingChanges && <Pill tone="gold">Changes pending</Pill>}
@@ -113,8 +121,12 @@ export function ListingTable({
                   row.qualityScore != null ? (
                     <span title={row.qualityRating ?? undefined}>{row.qualityScore}/100</span>
                   ) : null,
-                Visibility: [row.visibilityLevel, row.visibilityBand].filter(Boolean).join(" · ") || null,
-                Calculated: fmtDate(row.lastCalculatedAt),
+                Visibility: row.visibilityLevel && (
+                  <>
+                    {row.visibilityLevel}
+                    {row.visibilityBand && <span className="block text-slate-500">{row.visibilityBand}</span>}
+                  </>
+                ),
               }}
             />
           </td>
@@ -123,6 +135,7 @@ export function ListingTable({
               items={{
                 Created: fmtDate(row.createdAt),
                 Updated: fmtDate(row.updatedAt),
+                Calculated: fmtDate(row.lastCalculatedAt),
                 Expires: fmtDate(row.expiresAt),
                 Available: row.availability && (row.availability.isAvailable ? "Yes" : "No"),
                 "Confirm by": fmtDate(row.availability?.nextConfirmDue),

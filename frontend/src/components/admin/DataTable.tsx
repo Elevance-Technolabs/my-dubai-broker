@@ -10,7 +10,8 @@ type Column = string | { label: string; align: "right" };
 /**
  * The panel's table. The cells are compact and long text wraps, so every
  * column fits beside the sidebar on a laptop; only tablets and phones scroll
- * inside the box. The spacing is set here, not on the cells.
+ * inside the box. The spacing is set here, not on the cells, and a cell can
+ * adapt to the width of the box with a container query (`@max-…:`).
  */
 export function DataTable({
   columns,
@@ -23,10 +24,10 @@ export function DataTable({
   className?: string;
 }) {
   return (
-    <div className={cn("bg-white border border-gray-100 overflow-x-auto", className)}>
+    <div className={cn("@container bg-white border border-gray-100 overflow-x-auto", className)}>
       <table
         style={{ minWidth: Math.min(columns.length * COLUMN_WIDTH, MAX_MIN_WIDTH) }}
-        className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-3"
+        className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-3 @max-[1000px]:[&_td]:px-2 @max-[1000px]:[&_th]:px-2"
       >
         <thead>
           <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">

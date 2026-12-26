@@ -127,7 +127,7 @@ export default function AdminDealsView() {
       ) : claims.length === 0 ? (
         <EmptyState message="No deals match these filters." />
       ) : (
-        <DataTable columns={["Reported", "Listing", "Company", "Agent", "Deal", "Value", "Status"]}>
+        <DataTable columns={["Reported", "Listing", "Company and agent", "Deal", "Value", "Status"]}>
           {claims.map((c) => (
             <tr
               key={c.id}
@@ -144,10 +144,13 @@ export default function AdminDealsView() {
                 </p>
                 <p className="text-xs text-slate-500">{c.listing.publicRef}</p>
               </td>
-              <td>{c.company.name}</td>
-              <td>{c.agent.name}</td>
               <td>
-                {DEAL_TYPE_LABELS[c.dealType]} · {fmtDate(c.transactionDate)}
+                <p className="min-w-24">{c.company.name}</p>
+                <p className="text-xs text-slate-500">{c.agent.name}</p>
+              </td>
+              <td className="whitespace-nowrap">
+                <p>{DEAL_TYPE_LABELS[c.dealType]}</p>
+                <p className="text-xs text-slate-500">{fmtDate(c.transactionDate)}</p>
               </td>
               <td className="whitespace-nowrap">{fmtMoney(c.value, c.currency)}</td>
               <td>

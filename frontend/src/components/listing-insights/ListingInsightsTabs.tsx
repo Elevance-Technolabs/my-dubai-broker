@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
 import { DataTable } from "@/components/admin/DataTable";
+import { DateTime } from "@/components/admin/DateTime";
 import { Tabs } from "@/components/admin/Navigation";
 import { PagedList } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
@@ -412,7 +413,9 @@ function LeadsTab({ leads }: { leads: InsightLead[] }) {
         <DataTable columns={["Received", "Customer", "Stage", "Assigned to", "First response"]}>
           {shown.map((l) => (
             <tr key={l.id}>
-              <td>{fmtDateTime(l.createdAt)}</td>
+              <td>
+                <DateTime value={l.createdAt} />
+              </td>
               <td className="font-medium">
                 {l.customerName} {l.isDuplicate && <Pill tone="amber">Duplicate</Pill>}
               </td>

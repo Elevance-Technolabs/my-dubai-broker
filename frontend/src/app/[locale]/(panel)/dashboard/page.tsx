@@ -309,13 +309,15 @@ export default function DashboardPage() {
                             <Link href={l.href} className="hover:text-gold">
                               {l.label}
                             </Link>{" "}
-                            <span className="text-slate-500">· {fmtDate(l.date)}</span>
+                            <span className="whitespace-nowrap text-slate-500">· {fmtDate(l.date)}</span>
                           </li>
                         ))}
                         {e.documents.map((doc) => (
                           <li key={doc.id} className="capitalize">
                             {doc.label}{" "}
-                            <span className="text-slate-500 normal-case">· document · {fmtDate(doc.date)}</span>
+                            <span className="whitespace-nowrap text-slate-500 normal-case">
+                              · document · {fmtDate(doc.date)}
+                            </span>
                           </li>
                         ))}
                       </ul>

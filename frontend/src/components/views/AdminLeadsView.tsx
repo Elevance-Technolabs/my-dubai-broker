@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, StatGrid, StatTile } from "@/components/admin/Cards";
 import { DataTable } from "@/components/admin/DataTable";
+import { DateTime } from "@/components/admin/DateTime";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils/cn";
 import { today } from "@/lib/utils/dates";
 import { downloadCsv } from "@/lib/utils/downloadCsv";
 import { filtersFromUrl } from "@/lib/utils/filtersFromUrl";
-import { fmtDateTime, fmtGst, fmtMinutes, fmtPercent } from "@/lib/utils/format";
+import { fmtMinutes, fmtPercent } from "@/lib/utils/format";
 import { onRowKey } from "@/lib/utils/rowKey";
 import { AdminService } from "@/services/admin.service";
 import type { AdminLeadRow, AdminLeads } from "@/types/api/admin";
@@ -221,8 +222,7 @@ export default function AdminLeadsView() {
             "Received",
             "Customer",
             "Listing",
-            "Company",
-            "Assigned to",
+            "Company and agent",
             "Stage",
             "First response",
             "Next follow-up",
@@ -242,7 +242,7 @@ export default function AdminLeadsView() {
               )}
             >
               <td className="text-xs text-slate-600">
-                {fmtDateTime(l.createdAt)}
+                <DateTime value={l.createdAt} />
                 <span className="block text-slate-400">#{String(l.id).slice(-8).toUpperCase()}</span>
               </td>
               <td>
@@ -261,14 +261,16 @@ export default function AdminLeadsView() {
                 </p>
                 <p className="text-xs text-slate-500">{l.listing?.publicRef}</p>
               </td>
-              <td>{l.company?.name}</td>
               <td>
+                <p className="min-w-24">{l.company?.name}</p>
                 {l.assignedTo ? (
-                  <>
+                  <p className="text-xs text-slate-500">
                     {l.assignedTo.name} {l.assignedTo.banned && <Pill tone="red">Deactivated</Pill>}
-                  </>
+                  </p>
                 ) : (
-                  <Pill tone="amber">Unassigned</Pill>
+                  <Pill tone="amber" className="mt-1">
+                    Unassigned
+                  </Pill>
                 )}
               </td>
               <td>
@@ -276,22 +278,27 @@ export default function AdminLeadsView() {
               </td>
               <td>
                 {l.responseMinutes != null ? (
-                  <span className={l.respondedWithinSla ? "text-emerald-700" : "text-amber-700"}>
+                  <span
+                    className={cn("whitespace-nowrap", l.respondedWithinSla ? "text-emerald-700" : "text-amber-700")}
+                  >
                     {fmtMinutes(l.responseMinutes)}
                   </span>
                 ) : l.overdue ? (
                   <span
-                    className="text-rose-600 font-bold flex items-center gap-1"
+                    className="text-rose-600 font-bold flex items-start gap-1"
                     title={`Response window ${fmtMinutes(l.slaMinutes)}`}
                   >
-                    <AlertTriangle size={14} className="shrink-0" /> Overdue {fmtMinutes(l.overdueMinutes)}
+                    <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                    <span>
+                      Overdue <span className="whitespace-nowrap">{fmtMinutes(l.overdueMinutes)}</span>
+                    </span>
                   </span>
                 ) : (
                   <span className="text-slate-500">Waiting</span>
                 )}
               </td>
               <td className={cn("text-xs", l.followUpOverdue ? "text-rose-600 font-bold" : "text-slate-600")}>
-                {l.nextFollowUpAt ? fmtGst(l.nextFollowUpAt) : "—"}
+                <DateTime value={l.nextFollowUpAt} gst />
               </td>
               <td className="text-xs text-slate-600">
                 <p className="min-w-16 line-clamp-3 wrap-anywhere" title={leadSource(l) ?? undefined}>

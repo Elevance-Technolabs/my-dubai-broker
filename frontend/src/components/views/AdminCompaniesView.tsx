@@ -243,7 +243,7 @@ export default function AdminCompaniesView() {
                       <Building2 size={18} className="text-slate-400" />
                     )}
                   </div>
-                  <div className="min-w-32">
+                  <div className="min-w-36">
                     <p className="font-medium text-luxury-black hover:text-luxury-gold">{c.name}</p>
                     <p className="text-xs text-slate-500 wrap-anywhere">
                       {c.users?.[0]?.email ?? c.contactEmail ?? "—"}
@@ -268,25 +268,26 @@ export default function AdminCompaniesView() {
               <td className="whitespace-nowrap text-slate-700">{fmtDate(c.onboardingCompletedAt ?? c.createdAt)}</td>
               <td>
                 {AWAITING.includes(c.status) ? (
-                  <span
-                    className={cn(
-                      "font-medium flex flex-wrap items-center gap-1.5",
-                      c.overdue ? "text-rose-600" : "text-slate-700",
+                  <div className={cn("whitespace-nowrap", c.overdue ? "text-rose-600" : "text-slate-700")}>
+                    <p className="flex items-center gap-1.5 font-medium">
+                      {c.overdue && <AlertTriangle size={14} />}
+                      {fmtAge(c.ageHours)}
+                    </p>
+                    {c.overdue && (
+                      <Pill tone="red" className="mt-1">
+                        Overdue
+                      </Pill>
                     )}
-                  >
-                    {c.overdue && <AlertTriangle size={14} />}
-                    {fmtAge(c.ageHours)}
-                    {c.overdue && <Pill tone="red">Overdue</Pill>}
-                  </span>
+                  </div>
                 ) : (
                   <span className="text-slate-400">—</span>
                 )}
               </td>
-              <td>
+              <td className="@max-[1000px]:*:whitespace-normal">
                 <StatusPill status={c.status} />
               </td>
               <td>
-                <div className="flex flex-wrap justify-end gap-1.5 *:grow">
+                <div className="grid grid-cols-[6.75rem] justify-end gap-1.5 @min-[1150px]:grid-cols-[repeat(2,6.75rem)]">
                   {actionsFor(c.status).map((a) => (
                     <ActionButton
                       key={a}

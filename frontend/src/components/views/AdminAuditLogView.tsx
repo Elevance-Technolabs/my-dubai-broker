@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, SectionCard } from "@/components/admin/Cards";
 import { DataTable } from "@/components/admin/DataTable";
+import { DateTime } from "@/components/admin/DateTime";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -212,7 +213,9 @@ export default function AdminAuditLogView() {
               aria-label={`Open ${auditLabel(e.action)}`}
               className="cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50"
             >
-              <td className="whitespace-nowrap text-xs text-slate-600">{fmtGst(e.createdAt)}</td>
+              <td className="text-xs text-slate-600">
+                <DateTime value={e.createdAt} gst />
+              </td>
               <td>
                 <p className="font-medium text-luxury-black">{auditLabel(e.action)}</p>
                 <Pill tone={e.severity === "major" ? "gold" : "slate"} className="mt-1">
