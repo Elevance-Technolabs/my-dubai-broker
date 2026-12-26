@@ -263,6 +263,9 @@ export const getLeadById = async (id: string, requester: Requester) => {
 	});
 };
 
+/** The alerts about a lead that are dealt with once the customer has been contacted. */
+const answeredAlerts = (id: string) => [`lead:${id}:response`, `lead:${id}:new`, `lead:${id}:assigned`];
+
 // ─── UPDATE ──────────────────────────────────────────────────
 
 /** Ways of reaching the customer that count as a response (a status change alone does not). */
@@ -354,14 +357,9 @@ export const updateLeadStage = async (
 		return row;
 	});
 
-	if (contact) await resolveNotifications([`lead:${id}:response`, `lead:${id}:new`]);
+	if (contact) await resolveNotifications(answeredAlerts(id));
 	if (CLOSED_STAGES.includes(stage)) {
-		await resolveNotifications([
-			`lead:${id}:response`,
-			`lead:${id}:followup`,
-			`lead:${id}:unassigned`,
-			`lead:${id}:new`,
-		]);
+		await resolveNotifications([...answeredAlerts(id), `lead:${id}:followup`, `lead:${id}:unassigned`]);
 	}
 	return updated;
 };
@@ -387,7 +385,7 @@ export const addLeadActivity = async (id: string, requester: Requester, type: st
 		});
 	});
 
-	if (isContact(type)) await resolveNotifications([`lead:${id}:response`, `lead:${id}:new`]);
+	if (isContact(type)) await resolveNotifications(answeredAlerts(id));
 	return activity;
 };
 
@@ -434,7 +432,22 @@ export const assignLead = async (id: string, assigneeId: string, requester: Requ
 		});
 		return row;
 	});
-	await resolveNotifications([`lead:${id}:unassigned`]);
+	await resolveNotifications(`lead:${id}:unassigned`);
+	// The person who had the lead is done with it; the new one hears about it.
+	if (lead.assignedToId) {
+		await resolveNotifications([...answeredAlerts(id), `lead:${id}:followup`], lead.assignedToId);
+	}
+	if (assigneeId !== requester.userId) {
+		await notify({
+			userIds: [assigneeId],
+			type: "lead_assigned",
+			title: "Lead assigned to you",
+			body: `You now handle the enquiry from ${updated.customerName} about "${updated.listing.title}"`,
+			actionUrl: `/dashboard/leads?lead=${id}`,
+			priority: "HIGH",
+			dedupeKey: `lead:${id}:assigned`,
+		});
+	}
 	return updated;
 };
 

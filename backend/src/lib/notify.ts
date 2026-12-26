@@ -95,12 +95,12 @@ export const notify = async (input: NotifyInput) => {
 	}
 };
 
-/** Closes every open alert for an issue (for everyone it was sent to). */
-export const resolveNotifications = async (dedupeKey: string | string[]) => {
+/** Closes every open alert for an issue: for everyone it was sent to, or only for `userId`. */
+export const resolveNotifications = async (dedupeKey: string | string[], userId?: string) => {
 	const keys = Array.isArray(dedupeKey) ? dedupeKey : [dedupeKey];
 	if (!keys.length) return 0;
 	const { count } = await prisma.notification.updateMany({
-		where: { dedupeKey: { in: keys }, resolvedAt: null },
+		where: { dedupeKey: { in: keys }, resolvedAt: null, ...(userId ? { userId } : {}) },
 		data: { resolvedAt: new Date() },
 	});
 	return count;
