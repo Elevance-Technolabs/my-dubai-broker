@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
+import { DataTable } from "@/components/admin/DataTable";
 import { FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -126,46 +127,35 @@ export default function AdminDealsView() {
       ) : claims.length === 0 ? (
         <EmptyState message="No deals match these filters." />
       ) : (
-        <div className="bg-white border border-gray-100 overflow-x-auto">
-          <table className="w-full text-left text-sm min-w-[960px]">
-            <thead>
-              <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
-                {["Reported", "Listing", "Company", "Agent", "Deal", "Value", "Status"].map((h) => (
-                  <th key={h} className="px-4 py-3 font-bold">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {claims.map((c) => (
-                <tr
-                  key={c.id}
-                  tabIndex={0}
-                  onClick={() => setOpenId(c.id)}
-                  onKeyDown={(e) => onRowKey(e, () => setOpenId(c.id))}
-                  aria-label={`Open deal on ${c.listing.title}`}
-                  className="cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50"
-                >
-                  <td className="px-4 py-3 whitespace-nowrap">{fmtDate(c.createdAt)}</td>
-                  <td className="px-4 py-3">
-                    <p className="truncate max-w-[240px]">{c.listing.title}</p>
-                    <p className="text-xs text-slate-500">{c.listing.publicRef}</p>
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">{c.company.name}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">{c.agent.name}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {DEAL_TYPE_LABELS[c.dealType]} · {fmtDate(c.transactionDate)}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">{fmtMoney(c.value, c.currency)}</td>
-                  <td className="px-4 py-3">
-                    <Pill tone={STATUS_TONE[c.status]}>{DEAL_STATUS_LABELS[c.status]}</Pill>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable columns={["Reported", "Listing", "Company", "Agent", "Deal", "Value", "Status"]}>
+          {claims.map((c) => (
+            <tr
+              key={c.id}
+              tabIndex={0}
+              onClick={() => setOpenId(c.id)}
+              onKeyDown={(e) => onRowKey(e, () => setOpenId(c.id))}
+              aria-label={`Open deal on ${c.listing.title}`}
+              className="cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50"
+            >
+              <td className="whitespace-nowrap">{fmtDate(c.createdAt)}</td>
+              <td>
+                <p className="min-w-32 line-clamp-2" title={c.listing.title}>
+                  {c.listing.title}
+                </p>
+                <p className="text-xs text-slate-500">{c.listing.publicRef}</p>
+              </td>
+              <td>{c.company.name}</td>
+              <td>{c.agent.name}</td>
+              <td>
+                {DEAL_TYPE_LABELS[c.dealType]} · {fmtDate(c.transactionDate)}
+              </td>
+              <td className="whitespace-nowrap">{fmtMoney(c.value, c.currency)}</td>
+              <td>
+                <Pill tone={STATUS_TONE[c.status]}>{DEAL_STATUS_LABELS[c.status]}</Pill>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
       <Pagination paging={paging} total={data?.pagination?.total} />
 

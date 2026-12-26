@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
+import { DataTable } from "@/components/admin/DataTable";
 import { Tabs } from "@/components/admin/Navigation";
 import { PagedList } from "@/components/admin/Pagination";
 import { Pill, StatusPill } from "@/components/admin/Pill";
@@ -408,42 +409,27 @@ function LeadsTab({ leads }: { leads: InsightLead[] }) {
   return (
     <PagedList items={leads}>
       {(shown) => (
-        <div className="bg-white border border-gray-100 overflow-x-auto">
-          <table className="w-full text-left text-sm min-w-[640px]">
-            <thead>
-              <tr className="bg-slate-50/60 text-[10px] uppercase tracking-widest text-slate-500">
-                <th className="px-4 py-3">Received</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Stage</th>
-                <th className="px-4 py-3">Assigned to</th>
-                <th className="px-4 py-3">First response</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {shown.map((l) => (
-                <tr key={l.id}>
-                  <td className="px-4 py-3">{fmtDateTime(l.createdAt)}</td>
-                  <td className="px-4 py-3 font-medium">
-                    {l.customerName} {l.isDuplicate && <Pill tone="amber">Duplicate</Pill>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusPill status={l.stage} />
-                  </td>
-                  <td className="px-4 py-3">{l.assignedTo?.name ?? "Unassigned"}</td>
-                  <td className="px-4 py-3">
-                    {l.firstRespondedAt
-                      ? fmtMinutes(
-                          Math.round(
-                            (new Date(l.firstRespondedAt).getTime() - new Date(l.createdAt).getTime()) / 60000,
-                          ),
-                        )
-                      : "Not answered"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable columns={["Received", "Customer", "Stage", "Assigned to", "First response"]}>
+          {shown.map((l) => (
+            <tr key={l.id}>
+              <td>{fmtDateTime(l.createdAt)}</td>
+              <td className="font-medium">
+                {l.customerName} {l.isDuplicate && <Pill tone="amber">Duplicate</Pill>}
+              </td>
+              <td>
+                <StatusPill status={l.stage} />
+              </td>
+              <td>{l.assignedTo?.name ?? "Unassigned"}</td>
+              <td>
+                {l.firstRespondedAt
+                  ? fmtMinutes(
+                      Math.round((new Date(l.firstRespondedAt).getTime() - new Date(l.createdAt).getTime()) / 60000),
+                    )
+                  : "Not answered"}
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
     </PagedList>
   );

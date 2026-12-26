@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { EmptyState } from "@/components/admin/Cards";
+import { DataTable } from "@/components/admin/DataTable";
 import { FieldError, FieldLabel, inputClass } from "@/components/admin/Fields";
 import { FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import { Tabs } from "@/components/admin/Navigation";
@@ -153,89 +154,79 @@ export default function AdminUsersView() {
       ) : users.length === 0 ? (
         <EmptyState message="No users match these filters." />
       ) : (
-        <div className="bg-white border border-gray-100 overflow-x-auto">
-          <table className="w-full text-left text-sm min-w-[900px]">
-            <thead>
-              <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-gray-500">
-                <th className="px-5 py-4 font-medium">User</th>
-                {type === "partner" && <th className="px-5 py-4 font-medium">Company</th>}
-                <th className="px-5 py-4 font-medium">Role</th>
-                <th className="px-5 py-4 font-medium">Status</th>
-                <th className="px-5 py-4 font-medium">Joined</th>
-                <th className="px-5 py-4 font-medium text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {users.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50/50">
-                  <td className="px-5 py-4">
+        <DataTable
+          columns={[
+            "User",
+            ...(type === "partner" ? ["Company"] : []),
+            "Role",
+            "Status",
+            "Joined",
+            { label: "Actions", align: "right" },
+          ]}
+        >
+          {users.map((u) => (
+            <tr key={u.id} className="hover:bg-slate-50/50">
+              <td>
+                <Link href={`/admin/users/${u.id}`} className="font-medium text-luxury-black hover:text-luxury-gold">
+                  {u.name}
+                </Link>
+                <p className="min-w-36 text-xs text-slate-500 wrap-anywhere">{u.email}</p>
+              </td>
+              {type === "partner" && (
+                <td className="text-slate-700">
+                  {u.company ? (
                     <Link
-                      href={`/admin/users/${u.id}`}
-                      className="font-medium text-luxury-black hover:text-luxury-gold"
+                      href={`/admin/companies/${u.company.id}`}
+                      className="hover:text-luxury-gold underline-offset-2 hover:underline"
                     >
-                      {u.name}
+                      {u.company.name}
                     </Link>
-                    <p className="text-xs text-slate-500">{u.email}</p>
-                  </td>
-                  {type === "partner" && (
-                    <td className="px-5 py-4 text-slate-700">
-                      {u.company ? (
-                        <Link
-                          href={`/admin/companies/${u.company.id}`}
-                          className="hover:text-luxury-gold underline-offset-2 hover:underline"
-                        >
-                          {u.company.name}
-                        </Link>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
+                  ) : (
+                    "—"
                   )}
-                  <td className="px-5 py-4">
-                    <SelectBox
-                      value={u.role}
-                      disabled={u.id === me}
-                      title={u.id === me ? "You cannot change your own role" : undefined}
-                      onChange={(e) => e.target.value !== u.role && setRoleChange({ user: u, role: e.target.value })}
-                      wrapperClassName="min-w-[11rem]"
-                      className="h-9 border border-gray-200 text-sm bg-white focus:outline-none focus:border-luxury-gold disabled:opacity-50"
-                    >
-                      {roleOptions.map((r) => (
-                        <option key={r} value={r}>
-                          {ROLE_LABELS[r]}
-                        </option>
-                      ))}
-                    </SelectBox>
-                  </td>
-                  <td className="px-5 py-4">
-                    {u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}
-                    {u.banned && u.banReason && (
-                      <p className="text-xs text-slate-500 mt-1 max-w-[220px]">{u.banReason}</p>
-                    )}
-                  </td>
-                  <td className="px-5 py-4 text-slate-700">{fmtDate(u.createdAt)}</td>
-                  <td className="px-5 py-4 text-right">
-                    {type === "partner" &&
-                      (u.banned ? (
-                        <ActionButton tone="success" onClick={() => reactivate(u)}>
-                          Reactivate
-                        </ActionButton>
-                      ) : (
-                        <ActionButton tone="danger" onClick={() => setDeactivating(u)}>
-                          Deactivate
-                        </ActionButton>
-                      ))}
-                    {type === "staff" && (
-                      <span className="text-xs text-gray-400">
-                        {u.id === me ? "This is you" : "Change the role to update access"}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                </td>
+              )}
+              <td>
+                <SelectBox
+                  value={u.role}
+                  disabled={u.id === me}
+                  title={u.id === me ? "You cannot change your own role" : undefined}
+                  onChange={(e) => e.target.value !== u.role && setRoleChange({ user: u, role: e.target.value })}
+                  wrapperClassName="min-w-[11rem]"
+                  className="h-9 border border-gray-200 text-sm bg-white focus:outline-none focus:border-luxury-gold disabled:opacity-50"
+                >
+                  {roleOptions.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </option>
+                  ))}
+                </SelectBox>
+              </td>
+              <td>
+                {u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}
+                {u.banned && u.banReason && <p className="text-xs text-slate-500 mt-1 max-w-[220px]">{u.banReason}</p>}
+              </td>
+              <td className="whitespace-nowrap text-slate-700">{fmtDate(u.createdAt)}</td>
+              <td className="text-right">
+                {type === "partner" &&
+                  (u.banned ? (
+                    <ActionButton tone="success" onClick={() => reactivate(u)}>
+                      Reactivate
+                    </ActionButton>
+                  ) : (
+                    <ActionButton tone="danger" onClick={() => setDeactivating(u)}>
+                      Deactivate
+                    </ActionButton>
+                  ))}
+                {type === "staff" && (
+                  <span className="text-xs text-gray-400">
+                    {u.id === me ? "This is you" : "Change the role to update access"}
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
       <Pagination paging={paging} total={data?.pagination?.total} />
 

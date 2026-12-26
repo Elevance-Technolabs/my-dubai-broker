@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, StatGrid, StatTile } from "@/components/admin/Cards";
+import { DataTable } from "@/components/admin/DataTable";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
@@ -21,7 +22,7 @@ import { filtersFromUrl } from "@/lib/utils/filtersFromUrl";
 import { fmtDateTime, fmtGst, fmtMinutes, fmtPercent } from "@/lib/utils/format";
 import { onRowKey } from "@/lib/utils/rowKey";
 import { AdminService } from "@/services/admin.service";
-import type { AdminLeads } from "@/types/api/admin";
+import type { AdminLeadRow, AdminLeads } from "@/types/api/admin";
 
 const emptyFilters = {
   search: "",
@@ -37,6 +38,9 @@ const emptyFilters = {
 };
 
 /** Platform-wide enquiry volume, routing health and response times (Super Admin). */
+/** Where the enquiry came from: the form, else the campaign, else the page. */
+const leadSource = (l: AdminLeadRow) => l.sourceForm ?? l.utmSource ?? l.sourcePage;
+
 export default function AdminLeadsView() {
   const searchParams = useSearchParams();
   // Opened from an Overview card: start with its filter (e.g. ?response=unanswered).
@@ -212,101 +216,91 @@ export default function AdminLeadsView() {
       ) : leads.length === 0 ? (
         <EmptyState message="No enquiries match these filters." />
       ) : (
-        <div className="bg-white border border-gray-100 overflow-x-auto">
-          <table className="w-full text-left text-sm min-w-[1100px]">
-            <thead>
-              <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
-                {[
-                  "Received",
-                  "Customer",
-                  "Listing",
-                  "Company",
-                  "Assigned to",
-                  "Stage",
-                  "First response",
-                  "Next follow-up",
-                  "Source",
-                ].map((h) => (
-                  <th key={h} className="px-4 py-3 font-bold">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {leads.map((l) => (
-                <tr
-                  key={l.id}
-                  onClick={() => setOpenLeadId(l.id)}
-                  onKeyDown={(e) => onRowKey(e, () => setOpenLeadId(l.id))}
-                  tabIndex={0}
-                  aria-label={`Open enquiry from ${l.customerName}`}
-                  className={cn(
-                    "cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50",
-                    l.overdue ? "bg-rose-50/30" : "",
-                  )}
-                >
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {fmtDateTime(l.createdAt)}
-                    <span className="block text-xs text-slate-400">#{String(l.id).slice(-8).toUpperCase()}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-luxury-black">
-                      {l.customerName} {l.isDuplicate && <Pill tone="amber">Duplicate</Pill>}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {[l.customerEmail, l.customerPhone].filter(Boolean).join(" · ") || "—"}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="truncate max-w-[220px]">{l.listing?.title}</p>
-                    <p className="text-xs text-slate-500">{l.listing?.publicRef}</p>
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">{l.company?.name}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {l.assignedTo ? (
-                      <>
-                        {l.assignedTo.name} {l.assignedTo.banned && <Pill tone="red">Deactivated</Pill>}
-                      </>
-                    ) : (
-                      <Pill tone="amber">Unassigned</Pill>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusPill status={l.stage} />
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {l.responseMinutes != null ? (
-                      <span className={l.respondedWithinSla ? "text-emerald-700" : "text-amber-700"}>
-                        {fmtMinutes(l.responseMinutes)}
-                      </span>
-                    ) : l.overdue ? (
-                      <span
-                        className="text-rose-600 font-bold flex items-center gap-1"
-                        title={`Response window ${fmtMinutes(l.slaMinutes)}`}
-                      >
-                        <AlertTriangle size={14} /> Overdue {fmtMinutes(l.overdueMinutes)}
-                      </span>
-                    ) : (
-                      <span className="text-slate-500">Waiting</span>
-                    )}
-                  </td>
-                  <td
-                    className={cn(
-                      "px-4 py-3 whitespace-nowrap text-xs",
-                      l.followUpOverdue ? "text-rose-600 font-bold" : "text-slate-600",
-                    )}
+        <DataTable
+          columns={[
+            "Received",
+            "Customer",
+            "Listing",
+            "Company",
+            "Assigned to",
+            "Stage",
+            "First response",
+            "Next follow-up",
+            "Source",
+          ]}
+        >
+          {leads.map((l) => (
+            <tr
+              key={l.id}
+              onClick={() => setOpenLeadId(l.id)}
+              onKeyDown={(e) => onRowKey(e, () => setOpenLeadId(l.id))}
+              tabIndex={0}
+              aria-label={`Open enquiry from ${l.customerName}`}
+              className={cn(
+                "cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50",
+                l.overdue ? "bg-rose-50/30" : "",
+              )}
+            >
+              <td className="text-xs text-slate-600">
+                {fmtDateTime(l.createdAt)}
+                <span className="block text-slate-400">#{String(l.id).slice(-8).toUpperCase()}</span>
+              </td>
+              <td>
+                <p className="font-medium text-luxury-black">
+                  {l.customerName} {l.isDuplicate && <Pill tone="amber">Duplicate</Pill>}
+                </p>
+                <div className="min-w-28 text-xs text-slate-500">
+                  {l.customerEmail && <p className="wrap-anywhere">{l.customerEmail}</p>}
+                  {l.customerPhone && <p className="whitespace-nowrap">{l.customerPhone}</p>}
+                  {!l.customerEmail && !l.customerPhone && "—"}
+                </div>
+              </td>
+              <td>
+                <p className="min-w-28 line-clamp-2" title={l.listing?.title}>
+                  {l.listing?.title}
+                </p>
+                <p className="text-xs text-slate-500">{l.listing?.publicRef}</p>
+              </td>
+              <td>{l.company?.name}</td>
+              <td>
+                {l.assignedTo ? (
+                  <>
+                    {l.assignedTo.name} {l.assignedTo.banned && <Pill tone="red">Deactivated</Pill>}
+                  </>
+                ) : (
+                  <Pill tone="amber">Unassigned</Pill>
+                )}
+              </td>
+              <td>
+                <StatusPill status={l.stage} />
+              </td>
+              <td>
+                {l.responseMinutes != null ? (
+                  <span className={l.respondedWithinSla ? "text-emerald-700" : "text-amber-700"}>
+                    {fmtMinutes(l.responseMinutes)}
+                  </span>
+                ) : l.overdue ? (
+                  <span
+                    className="text-rose-600 font-bold flex items-center gap-1"
+                    title={`Response window ${fmtMinutes(l.slaMinutes)}`}
                   >
-                    {l.nextFollowUpAt ? fmtGst(l.nextFollowUpAt) : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 max-w-[180px] truncate">
-                    {l.sourceForm ?? l.utmSource ?? l.sourcePage ?? "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    <AlertTriangle size={14} className="shrink-0" /> Overdue {fmtMinutes(l.overdueMinutes)}
+                  </span>
+                ) : (
+                  <span className="text-slate-500">Waiting</span>
+                )}
+              </td>
+              <td className={cn("text-xs", l.followUpOverdue ? "text-rose-600 font-bold" : "text-slate-600")}>
+                {l.nextFollowUpAt ? fmtGst(l.nextFollowUpAt) : "—"}
+              </td>
+              <td className="text-xs text-slate-600">
+                <p className="min-w-16 line-clamp-3 wrap-anywhere" title={leadSource(l) ?? undefined}>
+                  {leadSource(l) ?? "—"}
+                </p>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
       <Pagination paging={paging} total={data?.pagination?.total} />
       <LeadDetailDrawer leadId={openLeadId} onClose={() => setOpenLeadId(null)} />

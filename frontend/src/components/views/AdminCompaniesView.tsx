@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ActionButton } from "@/components/admin/ActionButton";
 import { EmptyState, StatGrid, StatTile } from "@/components/admin/Cards";
 import { CompanyDrawer } from "@/components/admin/CompanyDrawer";
+import { DataTable } from "@/components/admin/DataTable";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import { overviewBack, PageHeader } from "@/components/admin/PageHeader";
@@ -214,108 +215,93 @@ export default function AdminCompaniesView() {
       ) : companies.length === 0 ? (
         <EmptyState message="No companies match these filters." />
       ) : (
-        <div className="bg-white border border-gray-100 overflow-x-auto">
-          <table className="w-full text-left min-w-[1100px]">
-            <thead>
-              <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
-                <th className="px-5 py-4 font-medium">Company</th>
-                <th className="px-5 py-4 font-medium">Category</th>
-                {isSuperAdmin && <th className="px-5 py-4 font-medium">Reviewer</th>}
-                <th className="px-5 py-4 font-medium">Submitted</th>
-                <th className="px-5 py-4 font-medium">Waiting</th>
-                <th className="px-5 py-4 font-medium">Status</th>
-                <th className="px-5 py-4 font-medium text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {companies.map((c) => (
-                <tr key={c.id} className={cn("hover:bg-slate-50/50", c.overdue && "bg-rose-50/30")}>
-                  <td className="px-5 py-4">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(c.id)}
-                      className="flex items-center gap-3 text-left"
-                    >
-                      <div className="w-10 h-10 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
-                        {c.companyLogoUrl ? (
-                          <img
-                            loading="lazy"
-                            decoding="async"
-                            src={c.companyLogoUrl}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Building2 size={18} className="text-slate-400" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-medium text-luxury-black hover:text-luxury-gold truncate max-w-[220px]">
-                          {c.name}
-                        </p>
-                        <p className="text-xs text-slate-500 truncate max-w-[220px]">
-                          {c.users?.[0]?.email ?? c.contactEmail ?? "—"}
-                        </p>
-                      </div>
-                    </button>
-                  </td>
-                  <td className="px-5 py-4">
-                    <Pill>{(c.category && CATEGORY_NAMES[c.category]) ?? "—"}</Pill>
-                  </td>
-                  {isSuperAdmin && (
-                    <td className="px-5 py-4">
-                      <ReviewerSelect
-                        value={c.assignedReviewer?.id}
-                        reviewers={reviewers}
-                        onSave={(id) => assignReviewer(c.id, id)}
-                        className="w-44"
-                        ariaLabel={`Reviewer for ${c.name}`}
+        <DataTable
+          columns={[
+            "Company",
+            "Category",
+            ...(isSuperAdmin ? ["Reviewer"] : []),
+            "Submitted",
+            "Waiting",
+            "Status",
+            { label: "Actions", align: "right" },
+          ]}
+        >
+          {companies.map((c) => (
+            <tr key={c.id} className={cn("hover:bg-slate-50/50", c.overdue && "bg-rose-50/30")}>
+              <td>
+                <button type="button" onClick={() => setSelectedId(c.id)} className="flex items-center gap-3 text-left">
+                  <div className="w-10 h-10 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
+                    {c.companyLogoUrl ? (
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        src={c.companyLogoUrl}
+                        alt=""
+                        className="w-full h-full object-cover"
                       />
-                    </td>
-                  )}
-                  <td className="px-5 py-4 text-sm text-slate-700">
-                    {fmtDate(c.onboardingCompletedAt ?? c.createdAt)}
-                  </td>
-                  <td className="px-5 py-4">
-                    {AWAITING.includes(c.status) ? (
-                      <span
-                        className={cn(
-                          "text-sm font-medium flex items-center gap-1.5",
-                          c.overdue ? "text-rose-600" : "text-slate-700",
-                        )}
-                      >
-                        {c.overdue && <AlertTriangle size={14} />}
-                        {fmtAge(c.ageHours)}
-                        {c.overdue && <Pill tone="red">Overdue</Pill>}
-                      </span>
                     ) : (
-                      <span className="text-slate-400 text-sm">—</span>
+                      <Building2 size={18} className="text-slate-400" />
                     )}
-                  </td>
-                  <td className="px-5 py-4">
-                    <StatusPill status={c.status} />
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex justify-end gap-1.5 flex-wrap">
-                      {actionsFor(c.status).map((a) => (
-                        <ActionButton
-                          key={a}
-                          tone={
-                            a === "APPROVED" ? "gold" : a === "REJECTED" || a === "SUSPENDED" ? "danger" : "outline"
-                          }
-                          onClick={() => setDecision({ company: c, status: a })}
-                        >
-                          {c.status === "SUSPENDED" && a === "APPROVED" ? "Reactivate" : ACTION_LABEL[a]}
-                        </ActionButton>
-                      ))}
-                      <ActionButton onClick={() => setSelectedId(c.id)}>Open</ActionButton>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                  <div className="min-w-32">
+                    <p className="font-medium text-luxury-black hover:text-luxury-gold">{c.name}</p>
+                    <p className="text-xs text-slate-500 wrap-anywhere">
+                      {c.users?.[0]?.email ?? c.contactEmail ?? "—"}
+                    </p>
+                  </div>
+                </button>
+              </td>
+              <td>
+                <Pill>{(c.category && CATEGORY_NAMES[c.category]) ?? "—"}</Pill>
+              </td>
+              {isSuperAdmin && (
+                <td>
+                  <ReviewerSelect
+                    value={c.assignedReviewer?.id}
+                    reviewers={reviewers}
+                    onSave={(id) => assignReviewer(c.id, id)}
+                    className="w-36"
+                    ariaLabel={`Reviewer for ${c.name}`}
+                  />
+                </td>
+              )}
+              <td className="whitespace-nowrap text-slate-700">{fmtDate(c.onboardingCompletedAt ?? c.createdAt)}</td>
+              <td>
+                {AWAITING.includes(c.status) ? (
+                  <span
+                    className={cn(
+                      "font-medium flex flex-wrap items-center gap-1.5",
+                      c.overdue ? "text-rose-600" : "text-slate-700",
+                    )}
+                  >
+                    {c.overdue && <AlertTriangle size={14} />}
+                    {fmtAge(c.ageHours)}
+                    {c.overdue && <Pill tone="red">Overdue</Pill>}
+                  </span>
+                ) : (
+                  <span className="text-slate-400">—</span>
+                )}
+              </td>
+              <td>
+                <StatusPill status={c.status} />
+              </td>
+              <td>
+                <div className="flex flex-wrap justify-end gap-1.5 *:grow">
+                  {actionsFor(c.status).map((a) => (
+                    <ActionButton
+                      key={a}
+                      tone={a === "APPROVED" ? "gold" : a === "REJECTED" || a === "SUSPENDED" ? "danger" : "outline"}
+                      onClick={() => setDecision({ company: c, status: a })}
+                    >
+                      {c.status === "SUSPENDED" && a === "APPROVED" ? "Reactivate" : ACTION_LABEL[a]}
+                    </ActionButton>
+                  ))}
+                  <ActionButton onClick={() => setSelectedId(c.id)}>Open</ActionButton>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
       <Pagination paging={paging} total={data?.pagination?.total} />
 

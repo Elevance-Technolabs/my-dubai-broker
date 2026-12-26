@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, SectionCard } from "@/components/admin/Cards";
+import { DataTable } from "@/components/admin/DataTable";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { DateField, FilterBar, FilterSelect, SearchField } from "@/components/admin/Filters";
 import { PageHeader } from "@/components/admin/PageHeader";
@@ -198,51 +199,45 @@ export default function AdminAuditLogView() {
       ) : entries.length === 0 ? (
         <EmptyState message="No recorded changes match these filters." />
       ) : (
-        <div className={cn("bg-white border border-gray-100 overflow-x-auto", loading ? "opacity-60" : "")}>
-          <table className="w-full text-left text-sm min-w-[1000px]">
-            <thead>
-              <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
-                {["When (GST)", "Event", "Record", "Company", "By", "Reason"].map((h) => (
-                  <th key={h} className="px-4 py-3 font-bold">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {entries.map((e) => (
-                <tr
-                  key={e.id}
-                  onClick={() => setOpen(e)}
-                  onKeyDown={(k) => onRowKey(k, () => setOpen(e))}
-                  tabIndex={0}
-                  aria-label={`Open ${auditLabel(e.action)}`}
-                  className="cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50"
-                >
-                  <td className="px-4 py-3 whitespace-nowrap text-xs text-slate-600">{fmtGst(e.createdAt)}</td>
-                  <td className="px-4 py-3 min-w-[200px]">
-                    <p className="font-medium text-luxury-black">{auditLabel(e.action)}</p>
-                    <Pill tone={e.severity === "major" ? "gold" : "slate"} className="mt-1">
-                      {e.severity === "major" ? "Major" : "Minor"}
-                    </Pill>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="truncate max-w-[260px]">
-                      {e.recordLabel ?? `${humanize(e.entityType)} ${e.entityId.slice(-8).toUpperCase()}`}
-                    </p>
-                    <p className="text-xs text-slate-400">{humanize(e.entityType)}</p>
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">{e.companyName ?? "—"}</td>
-                  <td className="px-4 py-3">
-                    <p className="text-luxury-black">{e.actor?.name ?? "System"}</p>
-                    {e.actor && <p className="text-xs text-slate-400">{humanize(e.actor.role)}</p>}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 max-w-[240px] truncate">{e.reason ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={["When (GST)", "Event", "Record", "Company", "By", "Reason"]}
+          className={cn(loading && "opacity-60")}
+        >
+          {entries.map((e) => (
+            <tr
+              key={e.id}
+              onClick={() => setOpen(e)}
+              onKeyDown={(k) => onRowKey(k, () => setOpen(e))}
+              tabIndex={0}
+              aria-label={`Open ${auditLabel(e.action)}`}
+              className="cursor-pointer hover:bg-slate-50/60 focus:outline-none focus-visible:bg-slate-50"
+            >
+              <td className="whitespace-nowrap text-xs text-slate-600">{fmtGst(e.createdAt)}</td>
+              <td>
+                <p className="font-medium text-luxury-black">{auditLabel(e.action)}</p>
+                <Pill tone={e.severity === "major" ? "gold" : "slate"} className="mt-1">
+                  {e.severity === "major" ? "Major" : "Minor"}
+                </Pill>
+              </td>
+              <td>
+                <p className="min-w-32 wrap-anywhere">
+                  {e.recordLabel ?? `${humanize(e.entityType)} ${e.entityId.slice(-8).toUpperCase()}`}
+                </p>
+                <p className="text-xs text-slate-400">{humanize(e.entityType)}</p>
+              </td>
+              <td>{e.companyName ?? "—"}</td>
+              <td>
+                <p className="text-luxury-black">{e.actor?.name ?? "System"}</p>
+                {e.actor && <p className="text-xs text-slate-400">{humanize(e.actor.role)}</p>}
+              </td>
+              <td className="text-xs text-slate-600">
+                <p className="min-w-28 line-clamp-2" title={e.reason ?? undefined}>
+                  {e.reason ?? "—"}
+                </p>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
       <Pagination paging={paging} total={data?.pagination?.total} />
 

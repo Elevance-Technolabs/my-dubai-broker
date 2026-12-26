@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { actionLinkClass } from "@/components/admin/ActionButton";
 import { EmptyState, SectionCard, StatGrid, StatTile } from "@/components/admin/Cards";
+import { DataTable } from "@/components/admin/DataTable";
 import LeadDetailDrawer from "@/components/admin/LeadDetailDrawer";
 import { Tabs } from "@/components/admin/Navigation";
 import { BackLink } from "@/components/admin/PageHeader";
@@ -238,50 +239,35 @@ export default function AdminCompany360View({ id }: { id: string }) {
       {tab === "team" && (
         <PagedList items={data.team}>
           {(shown) => (
-            <div className="bg-white border border-gray-100 overflow-x-auto">
-              <table className="w-full text-left text-sm min-w-[820px]">
-                <thead>
-                  <tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-slate-500">
-                    {["Member", "Role", "Status", "Listings (live)", "Enquiries (open)", "Avg first response", ""].map(
-                      (h) => (
-                        <th key={h} className="px-4 py-3 font-bold">
-                          {h}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {shown.map((u) => (
-                    <tr key={u.id}>
-                      <td className="px-4 py-3">
-                        <p className="text-luxury-black">{u.name}</p>
-                        <p className="text-xs text-slate-500">{u.email}</p>
-                      </td>
-                      <td className="px-4 py-3">{humanize(u.role)}</td>
-                      <td className="px-4 py-3">
-                        {u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}
-                      </td>
-                      <td className="px-4 py-3">
-                        {u.listings.total} ({u.listings.live})
-                      </td>
-                      <td className="px-4 py-3">
-                        {u.leads.total} ({u.leads.open})
-                      </td>
-                      <td className="px-4 py-3">{fmtMinutes(u.leads.avgFirstResponseMinutes)}</td>
-                      <td className="px-4 py-3 text-right">
-                        <Link
-                          href={`/admin/users/${u.id}`}
-                          className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold"
-                        >
-                          Profile
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={["Member", "Role", "Status", "Listings (live)", "Enquiries (open)", "Avg first response", ""]}
+            >
+              {shown.map((u) => (
+                <tr key={u.id}>
+                  <td>
+                    <p className="text-luxury-black">{u.name}</p>
+                    <p className="min-w-36 text-xs text-slate-500 wrap-anywhere">{u.email}</p>
+                  </td>
+                  <td>{humanize(u.role)}</td>
+                  <td>{u.banned ? <Pill tone="red">Deactivated</Pill> : <Pill tone="green">Active</Pill>}</td>
+                  <td>
+                    {u.listings.total} ({u.listings.live})
+                  </td>
+                  <td>
+                    {u.leads.total} ({u.leads.open})
+                  </td>
+                  <td>{fmtMinutes(u.leads.avgFirstResponseMinutes)}</td>
+                  <td className="text-right">
+                    <Link
+                      href={`/admin/users/${u.id}`}
+                      className="text-[10px] uppercase tracking-widest text-gray-500 hover:text-luxury-gold"
+                    >
+                      Profile
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
           )}
         </PagedList>
       )}
