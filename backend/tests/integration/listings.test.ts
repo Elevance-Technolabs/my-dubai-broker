@@ -233,6 +233,32 @@ describe("listings", () => {
 		assert.deepEqual((await app.request("GET", "/api/listings", rival)).body.data.listings, []);
 	});
 
+	it("pages, searches and counts a company's own listings", async () => {
+		const company = await app.signIn("company_owner", await app.createCompany("Paging Cars", "CARS"));
+		const ids: string[] = [];
+		for (const title of ["Paging one", "Paging two", "Paging three"]) ids.push(await createCar(company, { title }));
+		await act(ids[0] as string, "submit", company);
+		await app.request("DELETE", `/api/listings/${ids[1]}`, company, {});
+		const list = async (query: string, path = "/api/listings") => {
+			const { data } = (await app.request("GET", `${path}?${query}`, company)).body;
+			return { titles: data.listings.map((l: { title: string }) => l.title), ...data };
+		};
+
+		const first = await list("state=ACTIVE&limit=1");
+		assert.deepEqual(first.titles, ["Paging three"]);
+		assert.deepEqual(first.pagination, { total: 2, page: 1, limit: 1, totalPages: 2 });
+		assert.deepEqual((await list("state=ACTIVE&limit=1&page=2")).titles, ["Paging one"]);
+		assert.deepEqual((await list("state=PENDING", "/api/listings/my-listings")).titles, ["Paging one"]);
+
+		const found = await list("state=DELETED&search=TWO");
+		assert.deepEqual(found.titles, ["Paging two"]);
+		const { ACTIVE, DRAFT, PENDING, LIVE, DELETED } = found.counts;
+		assert.deepEqual(
+			{ ACTIVE, DRAFT, PENDING, LIVE, DELETED },
+			{ ACTIVE: 2, DRAFT: 1, PENDING: 1, LIVE: 0, DELETED: 1 },
+		);
+	});
+
 	it("edits a draft straight away", async () => {
 		const id = await createCar();
 		const res = await app.request("PUT", `/api/listings/${id}`, owner, {

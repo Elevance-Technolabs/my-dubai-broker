@@ -25,3 +25,6 @@ export const pageInfo = (total: number, { page, limit }: Page) => ({
 	limit,
 	totalPages: Math.ceil(total / limit),
 });
+
+/** Most rows of a list that a detail page gets in one go; the page itself splits them into pages. */
+export const DETAIL_ROWS = 300;

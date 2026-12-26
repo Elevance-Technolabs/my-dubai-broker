@@ -1,5 +1,6 @@
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
+import { DETAIL_ROWS } from "../../utils/pagination.js";
 import { DAY_MS } from "../../utils/time.js";
 import { verifiedTotals } from "../deals/deals.service.js";
 import { ratio } from "../scoring/metrics.service.js";
@@ -54,7 +55,7 @@ export const getUserProfile = async (id: string, opts: { companyId?: string } = 
 		prisma.listing.findMany({
 			where: { creatorId: id },
 			orderBy: { createdAt: "desc" },
-			take: 100,
+			take: DETAIL_ROWS,
 			select: {
 				id: true,
 				title: true,
@@ -84,7 +85,7 @@ export const getUserProfile = async (id: string, opts: { companyId?: string } = 
 		prisma.auditLog.findMany({
 			where: { OR: [{ actorId: id }, { entityId: id }] },
 			orderBy: { createdAt: "desc" },
-			take: 50,
+			take: DETAIL_ROWS,
 			include: { actor: { select: { name: true } } },
 		}),
 		verifiedTotals({ agentId: id }),
@@ -111,7 +112,7 @@ export const getUserProfile = async (id: string, opts: { companyId?: string } = 
 			? prisma.lead.findMany({
 					where: { assignedToId: id, companyId: opts.companyId },
 					orderBy: { createdAt: "desc" },
-					take: 30,
+					take: DETAIL_ROWS,
 					select: {
 						id: true,
 						customerName: true,
@@ -129,7 +130,7 @@ export const getUserProfile = async (id: string, opts: { companyId?: string } = 
 			? prisma.leadActivity.findMany({
 					where: { actorId: id, lead: { companyId: opts.companyId } },
 					orderBy: { createdAt: "desc" },
-					take: 50,
+					take: DETAIL_ROWS,
 					select: {
 						id: true,
 						type: true,

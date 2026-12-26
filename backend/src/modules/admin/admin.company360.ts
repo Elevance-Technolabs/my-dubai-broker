@@ -1,6 +1,7 @@
 import { toPublicUrl } from "../../lib/r2.js";
 import { prisma } from "../../prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
+import { DETAIL_ROWS } from "../../utils/pagination.js";
 import { DAY_MS } from "../../utils/time.js";
 import { verifiedTotals } from "../deals/deals.service.js";
 import { ratio } from "../scoring/metrics.service.js";
@@ -34,7 +35,7 @@ export const getCompany360 = async (id: string) => {
 		prisma.listing.findMany({
 			where: { companyId: id },
 			orderBy: { createdAt: "desc" },
-			take: 300,
+			take: DETAIL_ROWS,
 			select: {
 				id: true,
 				title: true,
@@ -70,7 +71,7 @@ export const getCompany360 = async (id: string) => {
 		prisma.lead.findMany({
 			where: { companyId: id },
 			orderBy: { createdAt: "desc" },
-			take: 20,
+			take: DETAIL_ROWS,
 			select: {
 				id: true,
 				createdAt: true,
@@ -84,7 +85,7 @@ export const getCompany360 = async (id: string) => {
 		prisma.dealClaim.findMany({
 			where: { companyId: id },
 			orderBy: { createdAt: "desc" },
-			take: 50,
+			take: DETAIL_ROWS,
 			select: {
 				id: true,
 				createdAt: true,
@@ -100,7 +101,7 @@ export const getCompany360 = async (id: string) => {
 		prisma.auditLog.findMany({
 			where: { OR: [{ companyId: id }, { entityId: id }] },
 			orderBy: { createdAt: "desc" },
-			take: 60,
+			take: DETAIL_ROWS,
 			include: { actor: { select: { id: true, name: true } } },
 		}),
 	]);

@@ -5,6 +5,7 @@ import type { Requester } from "../../utils/request.js";
 import { mapToListing } from "./listings.mapper.js";
 import { ON_WEBSITE, type PublicListingFilters, publicListingsWhere } from "./listings.search.js";
 import { assertListingAccess, DETAIL_RELATIONS, listingIncludes, PRICE_FIELDS } from "./listings.shared.js";
+import { countStates, inState, type ListingState } from "./listings.states.js";
 import type { PendingChanges } from "./listings.types.js";
 
 type ListingRecord = Prisma.ListingGetPayload<{
@@ -31,39 +32,29 @@ const withPendingApplied = (listing: ListingRecord): ListingRecord => {
 	return merged as ListingRecord;
 };
 
-export const getListings = async (
-	page: Page,
-	filters: {
-		companyId?: string;
-		creatorId?: string;
-		approvalStatus?: ApprovalStatus;
-		publicationStatus?: PublicationStatus;
-		category?: CompanyCategory;
-		search?: string;
-	} = {},
-) => {
+type CompanyListingFilters = {
+	companyId?: string;
+	creatorId?: string;
+	approvalStatus?: ApprovalStatus;
+	publicationStatus?: PublicationStatus;
+	category?: CompanyCategory;
+	state?: ListingState;
+	search?: string;
+};
+
+/** A page of listings, with the number in each state (whatever state or search is chosen). */
+export const getListings = async (page: Page, { state, search, ...fields }: CompanyListingFilters = {}) => {
+	const scope: Prisma.ListingWhereInput = fields;
+	const contains = { contains: search, mode: "insensitive" } as const;
 	const where: Prisma.ListingWhereInput = {
-		...(filters.companyId ? { companyId: filters.companyId } : {}),
-		...(filters.creatorId ? { creatorId: filters.creatorId } : {}),
-		...(filters.approvalStatus ? { approvalStatus: filters.approvalStatus } : {}),
-		...(filters.publicationStatus ? { publicationStatus: filters.publicationStatus } : {}),
-		...(filters.category ? { category: filters.category } : {}),
-		...(filters.search
-			? {
-					OR: [
-						{ title: { contains: filters.search, mode: "insensitive" } },
-						{ publicRef: { contains: filters.search, mode: "insensitive" } },
-						{
-							company: {
-								name: { contains: filters.search, mode: "insensitive" },
-							},
-						},
-					],
-				}
-			: {}),
+		AND: [
+			scope,
+			state ? inState(state) : {},
+			search ? { OR: [{ title: contains }, { publicRef: contains }, { city: contains }, { area: contains }] } : {},
+		],
 	};
 
-	const [listings, total] = await Promise.all([
+	const [listings, total, groups] = await Promise.all([
 		prisma.listing.findMany({
 			where,
 			include: listingIncludes,
@@ -72,15 +63,15 @@ export const getListings = async (
 			take: page.limit,
 		}),
 		prisma.listing.count({ where }),
+		prisma.listing.groupBy({ by: ["approvalStatus", "publicationStatus"], where: scope, _count: true }),
 	]);
 
 	return {
 		listings: listings.map((l) => mapToListing(l)),
+		counts: countStates(groups),
 		pagination: pageInfo(total, page),
 	};
 };
-
-export const getMyListings = (userId: string, page: Page) => getListings(page, { creatorId: userId });
 
 export const getListingById = async (id: string, requester: Requester, { withPending = false } = {}) => {
 	const listing = await prisma.listing.findUnique({

@@ -33,6 +33,7 @@ import * as queries from "./listings.queries.js";
 import * as review from "./listings.review.js";
 import { FEATURES, getPublicBrands } from "./listings.search.js";
 import * as listings from "./listings.service.js";
+import { LISTING_STATES } from "./listings.states.js";
 
 const APPROVAL_STATUSES = Object.values(ApprovalStatus);
 const PUBLICATION_STATUSES = Object.values(PublicationStatus);
@@ -43,6 +44,11 @@ const reasonOf = (req: Request): string | undefined =>
 
 /** Scores update after the response; it logs its own errors, and the Insights tab refreshes stale ones. */
 const refreshScoresLater = (listingId: string) => void refreshListingScores(listingId);
+
+const stateAndSearchOf = (req: Request) => ({
+	state: queryOneOf(req, "state", LISTING_STATES),
+	search: queryText(req, "search"),
+});
 
 // ─── Company listings ────────────────────────────────────────
 
@@ -61,12 +67,16 @@ export const getCompanyListingsHandler = async (req: Request, res: Response) => 
 		category: queryOneOf(req, "category", CATEGORIES),
 		companyId,
 		creatorId: queryText(req, "creatorId"),
+		...stateAndSearchOf(req),
 	});
 	sendSuccess(res, result);
 };
 
 export const getMyListingsHandler = async (req: Request, res: Response) => {
-	sendSuccess(res, await queries.getMyListings(req.user.id, parsePage(req.query, 20)));
+	sendSuccess(
+		res,
+		await queries.getListings(parsePage(req.query, 20), { creatorId: req.user.id, ...stateAndSearchOf(req) }),
+	);
 };
 
 export const getListingByIdHandler = async (req: Request, res: Response) => {
