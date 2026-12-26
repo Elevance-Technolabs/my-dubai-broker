@@ -90,8 +90,10 @@ export const createListing = async (userId: string, data: CreateListingData) => 
 				latitude: data.latitude,
 				longitude: data.longitude,
 				operatingBase: data.operatingBase,
+				primaryName: data.primaryName,
 				primaryEmail: data.primaryEmail,
 				primaryPhone: data.primaryPhone,
+				showPrimaryPhone: data.showPrimaryPhone ?? false,
 				// Real Estate has its permit instead (listing_permits).
 				licenseNumber: isRealEstate ? null : data.licenseNumber,
 				internalReferenceCode: data.internalReferenceCode,
@@ -198,8 +200,10 @@ export const buildListingUpdate = (category: CompanyCategory, data: UpdateListin
 	if (data.latitude !== undefined) listingData.latitude = data.latitude;
 	if (data.longitude !== undefined) listingData.longitude = data.longitude;
 	if (data.operatingBase !== undefined) listingData.operatingBase = data.operatingBase;
+	if (data.primaryName !== undefined) listingData.primaryName = data.primaryName;
 	if (data.primaryEmail !== undefined) listingData.primaryEmail = data.primaryEmail;
 	if (data.primaryPhone !== undefined) listingData.primaryPhone = data.primaryPhone;
+	if (data.showPrimaryPhone !== undefined) listingData.showPrimaryPhone = data.showPrimaryPhone;
 	if (data.videoUrl !== undefined) listingData.videoUrl = data.videoUrl;
 	if (data.vrTourUrl !== undefined) listingData.vrTourUrl = data.vrTourUrl;
 	// Real Estate has its permit instead (changed through the permit routes).

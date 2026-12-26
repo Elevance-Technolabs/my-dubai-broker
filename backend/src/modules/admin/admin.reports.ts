@@ -24,7 +24,7 @@ type Scope = {
 const MAX_ROWS = 5000;
 const MAX_CHART_DAYS = 366;
 const REVIEW_OVERDUE_MS = 48 * HOUR_MS;
-const CONTACT_EVENTS = ["PHONE_REVEAL", "CALL_CLICK", "WHATSAPP_CLICK", "EMAIL_CLICK"];
+const CONTACT_EVENTS = ["PHONE_REVEAL", "CALL_CLICK"];
 
 const scopeOf = (q: ReportQuery): Scope => {
 	const to = q.to ?? new Date();

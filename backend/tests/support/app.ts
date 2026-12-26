@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { mock } from "node:test";
 import { HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -8,7 +8,7 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import type { CompanyCategory, UserRole } from "../../generated/prisma/enums.js";
 
 const PASSWORD = "Test-only-passw0rd";
-const SCHEMA = new URL("../../prisma/migrations/0_init/migration.sql", import.meta.url);
+const MIGRATIONS = new URL("../../prisma/migrations/", import.meta.url);
 
 type Reply = {
 	status: number;
@@ -24,7 +24,10 @@ export type Caller = { id: string; token: string; companyId: string | null };
  */
 export const startTestApp = async () => {
 	const db = await PGlite.create();
-	await db.exec(await readFile(SCHEMA, "utf8"));
+	const folders = (await readdir(MIGRATIONS, { withFileTypes: true })).filter((entry) => entry.isDirectory());
+	for (const { name } of folders.sort((a, b) => a.name.localeCompare(b.name))) {
+		await db.exec(await readFile(new URL(`${name}/migration.sql`, MIGRATIONS), "utf8"));
+	}
 	const sockets = new PGLiteSocketServer({ db, port: 0, host: "127.0.0.1" });
 	await sockets.start();
 	process.env.DATABASE_URL = `postgresql://postgres:postgres@${sockets.getServerConn()}/postgres?sslmode=disable`;

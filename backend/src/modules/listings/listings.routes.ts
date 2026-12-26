@@ -25,6 +25,7 @@ import {
 	rejectPendingChangesHandler,
 	rejectPermitHandler,
 	republishListingHandler,
+	setAgentPhoneHandler,
 	setListingReviewerHandler,
 	soldOutListingHandler,
 	submitListingHandler,
@@ -41,6 +42,7 @@ import {
 	getPublicListingsQuerySchema,
 	permitSchema,
 	rejectPermitSchema,
+	setAgentPhoneSchema,
 	setReviewerSchema,
 	updateApprovalStatusSchema,
 	updateListingSchema,
@@ -135,6 +137,17 @@ router.patch(
 	requireAssignedToReviewer("listing"),
 	validate({ body: updateApprovalStatusSchema }),
 	asyncHandler(updateApprovalStatusHandler),
+);
+
+// Hide a listing's agent number from the website, or allow it again
+router.patch(
+	"/:id/agent-phone",
+	requireAuth,
+	requirePlatformStaff,
+	requireAssignedToReviewer("listing"),
+	requireCapability("admin.approve_listings"),
+	validate({ body: setAgentPhoneSchema }),
+	asyncHandler(setAgentPhoneHandler),
 );
 
 // Edits to an approved listing, held for review

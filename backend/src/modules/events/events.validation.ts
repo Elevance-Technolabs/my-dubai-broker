@@ -1,15 +1,6 @@
 import { z } from "zod";
 
-const TRACKED_EVENTS = [
-	"IMPRESSION",
-	"LISTING_VIEW",
-	"PHONE_REVEAL",
-	"CALL_CLICK",
-	"WHATSAPP_CLICK",
-	"EMAIL_CLICK",
-	"FAVOURITE",
-	"SHARE",
-] as const;
+const TRACKED_EVENTS = ["IMPRESSION", "LISTING_VIEW", "PHONE_REVEAL", "CALL_CLICK", "FAVOURITE", "SHARE"] as const;
 
 export const trackEventsSchema = z.object({
 	events: z

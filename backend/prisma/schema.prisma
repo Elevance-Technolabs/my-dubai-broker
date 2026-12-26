@@ -178,8 +178,6 @@ enum PerformanceEventType {
   LISTING_VIEW
   PHONE_REVEAL
   CALL_CLICK
-  WHATSAPP_CLICK
-  EMAIL_CLICK
   ENQUIRY_SUBMITTED
   FAVOURITE
   SHARE
@@ -555,9 +553,13 @@ model Listing {
   licenseNumber         String? // permit/RERA/registration
   internalReferenceCode String? // company internal ref
 
-  // Lead routing contact
-  primaryEmail String?
-  primaryPhone String?
+  // The agent to contact. The website shows the number only when the company
+  // asked for it and the platform has not blocked it; the name and email never.
+  primaryName         String?
+  primaryEmail        String?
+  primaryPhone        String?
+  showPrimaryPhone    Boolean @default(false)
+  primaryPhoneBlocked Boolean @default(false)
 
   // Ownership
   companyId String

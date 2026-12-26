@@ -40,8 +40,10 @@ const FIELD_LABELS: Record<string, string> = {
 	latitude: "Latitude",
 	longitude: "Longitude",
 	operatingBase: "Operating base",
+	primaryName: "Agent name",
 	primaryEmail: "Contact email",
-	primaryPhone: "Contact phone",
+	primaryPhone: "Agent number",
+	showPrimaryPhone: "Show agent number",
 	videoUrl: "Video",
 	vrTourUrl: "Virtual tour",
 	licenseNumber: "Permit / licence",
@@ -116,10 +118,15 @@ type PrismaListing = Listing & {
 
 // ─── Mapper ──────────────────────────────────────────────────
 
+/** The number visitors can call: only when the company asked to show it and the platform allows it. */
+const agentPhoneOf = (listing: PrismaListing) =>
+	listing.showPrimaryPhone && !listing.primaryPhoneBlocked ? listing.primaryPhone || null : null;
+
 /**
  * `forPublic`: the version shown on the website. When the company chose to
  * hide the exact location, the address is left out and the map pin is
- * rounded to about 1 km, so the area shows but not the building.
+ * rounded to about 1 km, so the area shows but not the building. Contact
+ * details are left out too, apart from an agent number that may be shown.
  */
 export const mapToListing = (listing: PrismaListing, { forPublic = false }: { forPublic?: boolean } = {}) => {
 	const hideExact = forPublic && listing.hideExactLocation;
@@ -217,10 +224,16 @@ export const mapToListing = (listing: PrismaListing, { forPublic = false }: { fo
 			: null,
 
 		// Contact
-		contact: {
-			email: listing.primaryEmail,
-			phone: listing.primaryPhone,
-		},
+		agentPhone: agentPhoneOf(listing),
+		contact: forPublic
+			? undefined
+			: {
+					name: listing.primaryName,
+					email: listing.primaryEmail,
+					phone: listing.primaryPhone,
+					showPhone: listing.showPrimaryPhone,
+					phoneBlocked: listing.primaryPhoneBlocked,
+				},
 
 		// Ownership
 		company: listing.company
@@ -236,7 +249,7 @@ export const mapToListing = (listing: PrismaListing, { forPublic = false }: { fo
 			? {
 					id: listing.creator.id,
 					name: listing.creator.name,
-					email: listing.creator.email,
+					email: forPublic ? undefined : listing.creator.email,
 					image: listing.creator.image,
 				}
 			: undefined,

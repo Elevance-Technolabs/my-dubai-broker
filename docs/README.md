@@ -46,7 +46,7 @@ Run in the package you changed: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnp
 
 Edit `prisma/schema.prisma`, then `pnpm prisma migrate dev --name what_changed` on a development database and commit the new folder in `prisma/migrations`. The live database is updated with `pnpm prisma migrate deploy`.
 
-The live database was made with `db push`, before migrations existed. Its tables equal `0_init` (compared on 2026-12-22). Tell Prisma so once, before the first `migrate deploy`: `pnpm prisma migrate resolve --applied 0_init`.
+The live database was made with `db push`, before migrations existed; `0_init` was marked as applied on it on 2026-12-26. Run `migrate deploy` before pushing code that needs the change.
 
 ## API
 
@@ -64,6 +64,8 @@ Every address starts with `/api`. Answers are `{ success, message, data }`; erro
 | `/uploads` | public / signed in | Upload links for photos and documents |
 | `/notifications`, `/profile`, `/events` | signed in / public (events) | Notifications, agent profile, view tracking |
 | `/admin` | platform staff | Companies, users, leads, reports, configuration, audit log |
+
+A listing's agent number is public only when the company ticked "show" and the platform has not hidden it (`PATCH /listings/:id/agent-phone`). The agent's name and email are never public.
 
 The exact routes, permissions and input rules are in each module's `*.routes.ts` and `*.validation.ts`.
 

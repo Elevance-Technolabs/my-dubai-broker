@@ -33,8 +33,10 @@ export interface CreateListingData {
 	operatingBase?: string;
 
 	// Contact
+	primaryName?: string;
 	primaryEmail?: string;
 	primaryPhone?: string;
+	showPrimaryPhone?: boolean;
 
 	// Media
 	photoUploadIds: string[];

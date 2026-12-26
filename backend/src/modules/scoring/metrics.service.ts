@@ -7,7 +7,7 @@ import { DEFAULT_SLA_MINUTES, tallyResponses } from "./responseStats.js";
  * Staff and suspicious events are excluded; enquiries come from real leads.
  */
 
-const CONTACT_EVENTS = ["PHONE_REVEAL", "CALL_CLICK", "WHATSAPP_CLICK", "EMAIL_CLICK"] as const;
+const CONTACT_EVENTS = ["PHONE_REVEAL", "CALL_CLICK"] as const;
 
 export type ListingMetrics = {
 	impressions: number;

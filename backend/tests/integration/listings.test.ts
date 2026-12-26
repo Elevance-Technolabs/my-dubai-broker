@@ -35,8 +35,9 @@ describe("listings", () => {
 	const photos = (caller: Caller, count = 5) =>
 		Promise.all(Array.from({ length: count }, () => app.upload(caller, "listing-photo")));
 
-	const createCar = async (caller = owner): Promise<string> => {
-		const res = await app.request("POST", "/api/listings", caller, { ...CAR, photoUploadIds: await photos(caller) });
+	const createCar = async (caller = owner, extra: object = {}): Promise<string> => {
+		const body = { ...CAR, ...extra, photoUploadIds: await photos(caller) };
+		const res = await app.request("POST", "/api/listings", caller, body);
 		assert.equal(res.status, 201, JSON.stringify(res.body));
 		return res.body.data.id;
 	};
@@ -65,6 +66,50 @@ describe("listings", () => {
 		const row = await app.prisma.listing.findUniqueOrThrow({ where: { id } });
 		assert.equal(row.publicationStatus, "LIVE");
 		assert.equal(row.photoUrls.length, 5);
+	});
+
+	it("shows the agent's number only when the company asks and the platform allows it", async () => {
+		const agentFields = { primaryName: "Sara Khan", primaryEmail: "sara@example.test", primaryPhone: "+971501234567" };
+		const id = await createCar(owner, agentFields);
+		await act(id, "submit");
+		await decide(id, { status: "APPROVED" });
+		const onWebsite = async () => {
+			const { data } = (await app.request("GET", `/api/listings/public/${id}`)).body;
+			const list = await app.request("GET", "/api/listings/public?limit=100");
+			const text = JSON.stringify([data, list.body.data]);
+			return {
+				agentPhone: data.agentPhone,
+				leaks: Object.values(agentFields).filter((v) => text.includes(v)),
+			};
+		};
+		const setBlocked = (blocked: unknown, caller: Caller) =>
+			app.request("PATCH", `/api/listings/${id}/agent-phone`, caller, { blocked });
+
+		assert.deepEqual(await onWebsite(), { agentPhone: null, leaks: [] }, "hidden until the company asks");
+
+		await app.request("PUT", `/api/listings/${id}`, owner, { showPrimaryPhone: true });
+		assert.equal((await onWebsite()).agentPhone, null, "asking for it on a live listing waits for review");
+		assert.equal((await act(id, "changes/approve", admin)).status, 200);
+		const shown = await onWebsite();
+		assert.deepEqual(shown.agentPhone, "+971501234567");
+		assert.deepEqual(shown.leaks, ["+971501234567"], "the name and email are never public");
+
+		for (const caller of [owner, agent, rival]) assert.equal((await setBlocked(true, caller)).status, 403);
+		assert.equal((await setBlocked("yes", admin)).status, 400);
+		assert.equal((await setBlocked(true, admin)).status, 200);
+		assert.deepEqual(await onWebsite(), { agentPhone: null, leaks: [] }, "hidden by the platform");
+
+		await app.request("PUT", `/api/listings/${id}`, owner, { showPrimaryPhone: true, primaryPhoneBlocked: false });
+		assert.equal((await onWebsite()).agentPhone, null, "the company cannot undo it");
+		const own = await app.request("GET", `/api/listings/${id}`, owner);
+		assert.equal(own.body.data.contact.phoneBlocked, true, "the company sees that it is hidden");
+
+		assert.equal((await setBlocked(false, admin)).status, 200);
+		assert.equal((await onWebsite()).agentPhone, "+971501234567");
+		const log = await app.prisma.auditLog.count({
+			where: { entityId: id, action: { startsWith: "listing.agent_phone" } },
+		});
+		assert.equal(log, 2);
 	});
 
 	it("is found by its public reference, in any case", async () => {

@@ -10,7 +10,6 @@ Only what is still open; finished work is in the git history. Last checked 2026-
 - Set `NEXT_PUBLIC_SITE_URL` on Vercel once the site has its own domain, and redeploy: until then Google is told to skip the whole site. Then add the site to Search Console and send it the sitemap.
 - Fill in `frontend/src/core/company.ts`: phone, address, licence, social pages.
 - Replace the made-up parts: the author, quote and figures in the 2026 market report, the testimonials on `/stories` and the placeholder brand logos.
-- Mark the first migration as applied on the live database (README, "Database changes").
 
 ## Looks finished to visitors but is not
 

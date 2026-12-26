@@ -209,6 +209,12 @@ export const updateApprovalStatusHandler = async (req: Request, res: Response) =
 	sendSuccess(res, listing, "Listing approval status updated");
 };
 
+export const setAgentPhoneHandler = async (req: Request, res: Response) => {
+	const { blocked } = req.body;
+	const listing = await review.setAgentPhoneBlocked(idOf(req), blocked, req.user.id);
+	sendSuccess(res, listing, blocked ? "Agent number hidden" : "Agent number allowed");
+};
+
 export const approvePendingChangesHandler = async (req: Request, res: Response) => {
 	await review.approvePendingChanges(idOf(req), req.user.id, reasonOf(req));
 	refreshScoresLater(idOf(req));

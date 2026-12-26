@@ -91,8 +91,10 @@ export const createListingSchema = z.object({
 	operatingBase: z.string().optional(),
 
 	// Contact
+	primaryName: z.string().trim().max(100, "Agent name must be at most 100 characters").optional(),
 	primaryEmail: z.preprocess(emptyToUndefined, z.string().email("Enter a valid email address").optional()),
 	primaryPhone: z.string().optional(),
+	showPrimaryPhone: z.boolean().optional(),
 
 	// Media
 	photoUploadIds: z
@@ -155,6 +157,10 @@ export const addReviewNoteSchema = z.object({
 		.min(2, "Note must be at least 2 characters")
 		.max(2000, "Note must be at most 2000 characters"),
 	isInternal: z.boolean().optional(),
+});
+
+export const setAgentPhoneSchema = z.object({
+	blocked: z.boolean("Choose whether the number is hidden"),
 });
 
 export const confirmAvailabilitySchema = z.object({

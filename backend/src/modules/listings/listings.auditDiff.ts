@@ -30,8 +30,10 @@ const AUDIT_FIELDS = [
 	"vrTourUrl",
 	"licenseNumber",
 	"internalReferenceCode",
+	"primaryName",
 	"primaryEmail",
 	"primaryPhone",
+	"showPrimaryPhone",
 ] as const;
 
 const plain = (v: unknown): unknown => {

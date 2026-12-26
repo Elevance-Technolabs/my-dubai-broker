@@ -144,6 +144,33 @@ export const updateApprovalStatus = async (
 	return mapToListing(updated);
 };
 
+/** The platform hides a listing's agent number from the website, or allows it again; the company cannot undo it. */
+export const setAgentPhoneBlocked = async (listingId: string, blocked: boolean, actorId: string) => {
+	const listing = await prisma.listing.findUnique({ where: { id: listingId } });
+	if (!listing) throw new AppError("Listing not found", 404);
+	assertNotDeleted(listing);
+
+	const [updated] = await prisma.$transaction([
+		prisma.listing.update({
+			where: { id: listingId },
+			data: { primaryPhoneBlocked: blocked },
+			include: listingIncludes,
+		}),
+		prisma.auditLog.create({
+			data: {
+				actorId,
+				companyId: listing.companyId,
+				action: blocked ? "listing.agent_phone_blocked" : "listing.agent_phone_allowed",
+				entityType: "listing",
+				entityId: listingId,
+				previousValue: { primaryPhoneBlocked: listing.primaryPhoneBlocked },
+				newValue: { primaryPhoneBlocked: blocked },
+			},
+		}),
+	]);
+	return mapToListing(updated);
+};
+
 /** A reviewer approves pending changes: they replace the live version. */
 export const approvePendingChanges = async (listingId: string, actorId: string, note?: string) => {
 	const listing = await prisma.listing.findUnique({ where: { id: listingId } });
